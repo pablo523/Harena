@@ -8,12 +8,12 @@ const XPNEXT=[100,335,508,687,872,1063,1261,1467,1680,1901,2130,2369,2616,2873,3
 const STATS=[
  ['hal','Hälsa','Fler kroppspoäng (KP). Max 5,5 × styrka.'],
  ['str','Styrka','Mer skada, bär tyngre utrustning, minskar viktens nackdelar.'],
- ['uth','Uthållighet','Fler rundor i strid innan du kollapsar och mer tid.'],
+ ['uth','Uthållighet','Fler rundor i strid innan du kollapsar, mindre trötthet och mer tid.'],
  ['ini','Initiativstyrka','Avgör vem som anfaller först varje runda.'],
  ['und','Undvika anfall','Chans att ducka undan attacker.'],
  ['inl','Inlärningsförmåga','Mer erfarenhet från strider.'],
- ['tur','Tur','Fler delträffar och perfekta träffar.'],
- ['dis','Disciplin','Lägre risk att fumla och mindre formförlust.'],
+ ['tur','Tur','Högre chans till perfekta träffar och delträffar.'],
+ ['dis','Disciplin','Lägre risk att fumla och tappa fokus, mindre trötthet och formförlust.'],
  ['led','Ledarskap','Stärker laget i lagspel.'],
  ['pro','Provokation','Drar fiendens attacker till dig i lagspel.']];
 const SKILLS=[['yxa','Yxor'],['sva','Svärd'],['ham','Hammare'],['sta','Stavar'],['sti','Stickvapen'],['kat','Kättingvapen'],['sko','Sköldar']];
@@ -62,11 +62,11 @@ const BRKN=['mycket låg','låg','ganska låg','medel','ganska hög','hög','myc
 const ITEMS={};
 function addItem(o){ITEMS[o.id]=o;return o}
 WTYPES.forEach(t=>{[0,1].forEach(two=>{const names=WN[t][two];if(!names)return;names.forEach((n,i)=>{
- const m=two?(t==='sta'?1.2:1.45):1;let d=[Math.round(WD[i][0]*m),Math.round(WD[i][1]*m)];
+ const m=two?(t==='sta'?.68:t==='sva'?1.26:1.33):1;let d=[Math.round(WD[i][0]*m),Math.round(WD[i][1]*m)];
  const o={id:`w_${t}_${two}_${i}`,cat:'weapon',type:t,n,two:!!two,offOk:!two,act:t==='sta'?2:1,defx:(t==='sva'&&two)?1:0,d,
   pot:Math.round(d[1]*2.1+WLV[i]*1.3)*(t==='yxa'?1.1:1),wt:WWT[i]+(two?3:0)+(t==='ham'?1:0)-(t==='sti'&&!two?1:0),brk:Math.round(WBRK[i]*5*(t==='ham'?1.3:1)*(two?1.2:1)),
   req:{lv:WLV[i],str:Math.round(WSTR[i]*(two?1.25:1)*(t==='sta'?.6:1)),sk:WSK[i]},crit:{ch:t==='sva'?.5:0,max:t==='sva'?.5:0,dmg:t==='yxa'?.12:t==='sti'?.06:.03},
-  bon:t==='sti'?{ini:2+i}:t==='sta'?{und:1+i}:{},kat:t==='kat'?1:0,price:Math.round(WPR[i]*(two?1.3:1)),slots:two?2:1,gems:t==='ham'?['onyx','topas','opal']:t==='yxa'?['onyx','safir','rubin']:t==='sva'?['rubin','smaragd','safir']:t==='sti'?['smaragd','topas','rubin']:t==='kat'?['safir','opal','smaragd']:['topas','onyx','smaragd'],tier:i};
+  bon:t==='sti'?{ini:1+Math.floor(i/2)}:t==='sta'?{und:1+i}:{},kat:t==='kat'?1:0,price:Math.round(WPR[i]*(two?1.3:1)),slots:two?2:1,gems:t==='ham'?['onyx','topas','opal']:t==='yxa'?['onyx','safir','rubin']:t==='sva'?['rubin','smaragd','safir']:t==='sti'?['smaragd','topas','rubin']:t==='kat'?['safir','opal','smaragd']:['topas','onyx','smaragd'],tier:i};
  o.pot=Math.round(o.pot);addItem(o)})})});
 addItem({id:'w_knuck',cat:'weapon',type:'none',n:'knytnäven',two:false,offOk:false,act:1,defx:0,d:[1,2],pot:4,wt:0,brk:999,req:{lv:1,str:0,sk:0},crit:{ch:0,max:0,dmg:0},bon:{},price:0,slots:0,gems:[],tier:-1});
 addItem({id:'w_fist',cat:'weapon',type:'none',n:'Nävarna',two:false,offOk:false,act:1,defx:0,d:[1,3],pot:6,wt:0,brk:999,req:{lv:1,str:0,sk:0},crit:{ch:0,max:0,dmg:0},bon:{},price:0,slots:0,gems:[],tier:-1});
