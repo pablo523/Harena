@@ -51,7 +51,7 @@ const TAC2={nor:{dmg:1,hit:0,ini:1,crit:1},tun:{dmg:1.15,hit:.07,ini:.95,crit:.7
 function battle(A,B,opt={}){
  const all=[...A,...B],out=[],dm=!!opt.death,watch=opt.watch||all.find(f=>f.isP)||null;let round=0;
  const nm=f=>`<span class="${f.side===0?'p':'e'}">${esc(f.name)}</span>`,gen=f=>`<span class="${f.side===0?'p':'e'}">${esc(f.name)}${/[sxz]$/i.test(f.name)?'':'s'}</span>`;
- const wn=w=>`<i>${w.n}</i>`;
+ const wn=w=>`<i>${w.n.toLowerCase()}</i>`,wc=w=>`<i>${w.n[0].toUpperCase()+w.n.slice(1).toLowerCase()}</i>`;
  let buf=[];const say=s=>buf.push(s);const flush=()=>{if(buf.length)out.push(`<p>${buf.join(' ')}</p>`);buf=[]};
  const alive=t=>t.filter(f=>!f.out);
  const favL=v=>v<10?'iskall':v<30?'ljum':v<55?'varm':v<80?'het':'extatisk';
@@ -68,21 +68,28 @@ function battle(A,B,opt={}){
    if(p.ab==='burn')T.burn=2;check(T)}}
  function petTakes(A0,T,w,hand){const p=T.pet,pn=`<span class="${T.side===0?'p':'e'}"><i>${esc(p.name)}</i></span>`;if(Math.random()<.2){say(`${pn} kastar sig emellan, men ${nm(A0)} missar ${p.n.toLowerCase()}.`);return}
   const dmg=Math.max(1,Math.round(dmgRoll(A0,w,false,hand)*.8));p.hp=Math.max(0,p.hp-dmg);say(`${pn} kastar sig emellan och tar smällen åt ${nm(T)} (${dmg}).${p.hp<=0?` ${pn} haltar skadad ut ur striden.`:''}`)}
- all.forEach(f=>{Object.assign(f.st,{dd:0,dt:0,maxhit:0,dodge:0,dodgeP:0,par:0,blk:0,blkP:0,miss:0,missP:0,crit:0,att:0,abs:0});f.rs={dd:0,dt:0,max:0,dodge:0,par:0,blk:0,miss:0};
+ all.forEach(f=>{Object.assign(f.st,{dd:0,dt:0,maxhit:0,dodge:0,dodgeP:0,par:0,blk:0,blkP:0,miss:0,missP:0,crit:0,att:0,abs:0,hits:0});f.rs={dd:0,dt:0,max:0,dodge:0,par:0,blk:0,miss:0};
   if(!f.off&&!f.main.t.two&&f.main.t.cat==='weapon'&&f.race!=='best')f.off={t:ITEMS.w_knuck,brk:999,dead:false}});
  const lead=team=>{const ls=alive(team).map(f=>({f,l:f.k.e.led*(f.role==='lead'?1.4:1)*(f.buff.led||1)})).sort((a,b)=>b.l-a.l);team.forEach(f=>f.lb=0);if(team.length<2||!ls[0])return;const top=Math.min(20,ls[0].l/12);team.forEach(f=>{if(f!==ls[0].f)f.lb=top});if(ls[1])ls[0].f.lb=Math.min(20,ls[1].l/12)};
  const skillOf=(f,w)=>{if(!w||w.type==='none')return 8;const s=f.k.e[w.type]||0;return s*(1-f.k.wpen*.5)*(1+(f.lb||0)/100)*(f.buff.sk||1)};
  function target(f){const en=alive(f.side===0?B:A);if(!en.length)return null;if(en.length===1)return en[0];
   const w=en.map(x=>10+x.k.e.pro*TAC[x.tac.p].pro*(x.role==='prov'?1.6:1)+(opt.focus&&x.role===opt.focus[x.side]?40:0));let s=w.reduce((a,b)=>a+b,0),r=Math.random()*s;for(let i=0;i<en.length;i++){if((r-=w[i])<0)return en[i]}return en[0]}
  function finish(T,how){T.out=how;
-  if(how==='down')say(dm?`<b>${nm(T)} segnar ner i sanden och rör sig inte mer.</b>`:`<b>${nm(T)} segnar ner i sanden och orkar inte resa sig.</b>`);
+  if(how==='down'){const L=lastHit&&lastHit.A!==T?lastHit:null;say(`<span class="finb">${L?pick([`Det avgörande slaget! ${wc(L.w)} i ${gen(L.A)} hand träffar en sista gång.`,`${nm(L.A)} samlar sina sista krafter till ett förödande slag.`,`Ett sista, tungt slag från ${nm(L.A)} avgör striden.`])+' ':''}${dm?`${nm(T)} segnar ner i sanden och rör sig inte mer.`:`${nm(T)} segnar ner i sanden och orkar inte resa sig.`}</span>`)}
   if(how==='give')say(pick([`${nm(T)} kastar vapnet i sanden och ger upp.`,`${nm(T)} höjer handen och ger upp striden.`]));
   if(how==='tired'){say(dm?`${nm(T)} tappar andan helt och faller ihop. Motståndaren ger det sista slaget.`:`${nm(T)} tappar andan helt och faller ner på alla fyra. Orken är slut och striden är över.`);if(dm)T.out='down'}}
  const SEV=q=>q<.05?'mycket lätt':q<.1?'lätt':q<.17?'måttligt':q<.26?'allvarligt':q<.38?'svårt':'mycket svårt';const nat=w=>w.type==='nat'||w.type==='none';
- const PART={huv:['huvudet'],axl:['axlarna'],bro:['bröstkorgen','magen'],han:['armen','handen'],ben:['benen','låret'],fot:['fötterna','foten']};
+ const PART={huv:[['huvudet','mot huvudet'],['tinningen','mot tinningen'],['käken','över käken'],['pannan','i pannan']],axl:[['axeln','i axeln'],['nyckelbenet','över nyckelbenet']],bro:[['bröstkorgen','över bröstkorgen'],['magen','i magen'],['revbenen','mellan revbenen'],['sidan','i sidan']],han:[['armen','i armen'],['handen','över handen'],['underarmen','över underarmen']],ben:[['låret','i låret'],['knät','mot knät'],['vaden','över vaden']],fot:[['foten','över foten'],['vristen','mot vristen']]};
+ const VERB={yxa:['klyver','hugger i','biter sig in i'],sva:['hugger','skär','snittar'],ham:['krossar','dundrar in i','mosar'],sta:['dundrar in i','slår','drämmer till'],sti:['spetsar','genomborrar','sticker'],kat:['piskar','slår','river'],none:['slår','drämmer till','klipper till'],nat:['river','biter','klöser']};
+ const verb=w=>pick(VERB[w.type]||VERB.none);
+ const dh=(n,T,crit)=>{const q=n/T.max;return `<b class="dmg ${crit?'dc':q>=.15?'d3':q>=.07?'d2':'d1'}">${n}</b>`};
+ const bar=f=>{const q=Math.max(0,f.hp)/f.max,n=Math.round(q*10);return `<span class="hpb">${nm(f)} <span class="bar ${q<.25?'b1':q<.5?'b2':'b3'}">${'▰'.repeat(n)}<i>${'▱'.repeat(10-n)}</i></span> ${Math.max(0,f.hp)}/${f.max}</span>`};
+ const CROWD=['Publiken vrålar!','Ett dån går genom läktarna.','Åskådarna reser sig ur bänkarna.','Någon på läktaren tappar sin vinbägare av förtjusning.','”Mer blod!” skriker publiken.','Läktarna skakar av jubel.'];
+ const HURT2=[f=>`${nm(f)} vacklar till och blodet rinner fritt.`,f=>`${nm(f)} andas tungt och blod droppar ner i sanden.`,f=>`Det syns att ${nm(f)} har ont. Rörelserna blir stela.`],HURT4=[f=>`${nm(f)} står på darrande ben, blodig från topp till tå.`,f=>`${nm(f)} spottar blod och knappt orkar lyfta vapnet.`,f=>`${nm(f)} vinglar och ser ut att kunna falla när som helst.`];
+ let lastHit=null,big={n:0};const ADJ={'mycket lätt':'mycket lätt','lätt':'lätt','måttligt':'måttlig','allvarligt':'allvarlig','svårt':'svår','mycket svårt':'mycket svår'};
  const OPEN=[a=>`${a} sätter igång en attack mot`,a=>`Med ett vrål kastar sig ${a} över`,a=>`${a} väntar ut rätt ögonblick och gör sedan ett utfall mot`,a=>`Sanden sprutar när ${a} tar sats mot`,a=>`${a} rusar fram och anfaller`,a=>`Med full kraft går ${a} till angrepp mot`,a=>`${a} ser en öppning och slår mot`];
  function attack(A0,T,hand){
-  const w=hand.t,S=skillOf(A0,w),req=w.req?w.req.sk:0,loc=hitLoc(),part=pick(PART[loc]);A0.st.att++;T.attd=(T.attd||0)+1;
+  const w=hand.t,S=skillOf(A0,w),req=w.req?w.req.sk:0,loc=hitLoc(),pt=pick(PART[loc]),part=pt[0],pp=pt[1];lastHit={A:A0,w};A0.st.att++;T.attd=(T.attd||0)+1;
   const intro=(A0.cont?pick([a=>`Utan att tveka fortsätter ${a} anfallet mot`,a=>`${a} kontrar direkt mot`,a=>`Med förnyad kraft attackerar ${a} igen och siktar på`]):pick(OPEN))(nm(A0))+' '+nm(T)+(w.id==='w_knuck'?' med knytnäven':w.id==='w_fist'?' med bara nävarna':'')+'.';A0.cont=1;
   const fumP=A0.k.fum+(w.id==='w_knuck'?15:0);
   if(petAlive(T)&&Math.random()<T.pet.taunt){say(intro);petTakes(A0,T,w,hand);return}
@@ -93,7 +100,7 @@ function battle(A,B,opt={}){
   let crit=!partial&&Math.random()*100<Math.min(A0.k.critMax,A0.k.critCh*TAC2[A0.tac.s].crit+(A0.sharp?75:0));if(A0.sharp&&!partial)A0.sharp=0;
   const scared=round===1&&A0.race==='tro'&&Math.random()<.65;
   if(!scared){const D=T.k.e.und*(1-T.k.wpen*1.6)*(1+(T.lb||0)/100)*TAC[T.tac.p].def;const dc=clamp(D/(D+S*1.6+12),0,.7);
-   if(Math.random()<dc){T.st.dodge++;T.rs.dodge++;fav(T,4);say(intro+' '+pick([`${nm(T)} vrider sig undan i sista stund.`,`${nm(T)} duckar smidigt och attacken går i tomma luften.`,`${nm(T)} tar ett snabbt kliv åt sidan och undviker.`]));
+   if(Math.random()<dc){T.st.dodge++;T.rs.dodge++;fav(T,4);say(intro+' '+pick([`${nm(T)} vrider sig undan i sista stund.`,`${nm(T)} duckar smidigt och attacken går i tomma luften.`,`${nm(T)} tar ett snabbt kliv åt sidan och undviker.`])+(Math.random()<.2?' '+pick(['Publiken applåderar.','Ett imponerat sus går genom läktarna.']):''));
     if(T.race==='alv'&&!T.alvUp&&T.st.dodge>=(dm?4:2)){T.alvUp=true;T.buff.str=(T.buff.str||0)+Math.round(T.k.e.und*.15);say(`${nm(T)} fylls av självförtroende och slår nu hårdare!`)}
     if(T.race==='gob'&&Math.random()<.2){A0.sand=1;say(`${nm(T)} kastar sand i ögonen på ${nm(A0)}.`)}return}
    if(Math.random()<.06*dc*3){mult*=.5;partial=partial||'dodge';T.st.dodgeP++;T.st.dodge++;T.rs.dodge++}}
@@ -113,13 +120,14 @@ function battle(A,B,opt={}){
   let d=dmgRoll(A0,w,crit,hand)*mult;if(A0.role==='dmg')d=d*1.07+A0.lvl/10;d*=A0.buff.dmg||1;if(T.tac.p==='ber')d*=1.05;
   d=Math.round(d);const blk=T.k.armor[loc]||0,abs=T.k.abs;const dealt=Math.max(0,d-blk-abs);
   T.hp=Math.max(0,T.hp-dealt);T.st.dt+=dealt;T.rs.dt+=dealt;A0.st.dd+=dealt;A0.rs.dd+=dealt;A0.st.abs+=d-dealt;A0.st.maxhit=Math.max(A0.st.maxhit,dealt);A0.rs.max=Math.max(A0.rs.max,dealt);if(crit)A0.st.crit++;
-  const sev=SEV(dealt/T.max),dmgS=crit?`<b>${dealt}</b>`:dealt;let res;
-  if(!dealt)res=`Slaget träffar ${part} men rustningen tar hela smällen.`;
-  else if(defTxt&&!crit&&!partial)res=`${nm(T)} träffas på ${part} och skadas ${sev} (${dealt}).`;
-  else if(crit)res=`<b>Perfekt träff!</b> ${nm(A0)} hittar en lucka i försvaret och träffar ${nm(T)} på ${part}, som skadas ${sev} (${dmgS}).`;
-  else if(partial==='del')res=`${nm(A0)} får bara in ett snett slag, men det träffar ${nm(T)} på ${part}, som skadas ${sev} (${dealt}).`;
-  else if(partial==='dodge')res=`${nm(T)} hinner nästan undan men snuddas vid ${part} och skadas ${sev} (${dealt}).`;
-  else res=pick([`${nm(T)} hinner varken undvika eller parera och träffas på ${part}. ${nm(T)} skadas ${sev} (${dealt}).`,`${nm(T)} försöker undvika men är för långsam, och ${wn(w)} träffar ${part}. ${nm(T)} skadas ${sev} (${dealt}).`,`${nm(T)} skriker till i smärta när ${wn(w)} träffar ${part} och skadas ${sev} (${dealt}).`]);
+  const sev=SEV(dealt/T.max),D=dh(dealt,T,crit),ab=d-dealt>0&&dealt?` <span class="arm">(rustningen tar ${d-dealt})</span>`:'';let res;if(dealt){A0.st.hits++;if(dealt>big.n)big={n:dealt,f:A0,w}}
+  if(!dealt)res=`Slaget träffar ${part}, men rustningen tar hela smällen <span class="arm">(${d})</span>.`;
+  else if(defTxt&&!crit&&!partial)res=`${wc(w)} ${verb(w)} ${nm(T)} ${pp}, som skadas ${sev}: ${D}.${ab}`;
+  else if(crit)res=`<br><span class="crit">PERFEKT TRÄFF!</span> ${nm(A0)} hittar en lucka i försvaret och ${wn(w)} ${verb(w)} ${nm(T)} ${pp}. ${nm(T)} skadas ${sev}: ${D}.${ab}`;
+  else if(partial==='del')res=`${nm(A0)} får bara in ett snett slag, men det träffar ${nm(T)} ${pp}, som skadas ${sev}: ${D}.${ab}`;
+  else if(partial==='dodge')res=`${nm(T)} hinner nästan undan men snuddas vid ${part} och skadas ${sev}: ${D}.${ab}`;
+  else res=pick([`${nm(T)} hinner varken undvika eller parera, och ${wn(w)} ${verb(w)} ${nm(T)} ${pp}. ${nm(T)} skadas ${sev}: ${D}.${ab}`,`${nm(T)} försöker vika undan men är för långsam. ${wc(w)} ${verb(w)} ${nm(T)} ${pp}, som skadas ${sev}: ${D}.${ab}`,`${wc(w)} ${verb(w)} ${nm(T)} ${pp}. Ett skrik av smärta hörs över arenan, och skadan är ${ADJ[sev]}: ${D}.${ab}`,`Innan försvaret hinner upp ${verb(w)} ${gen(A0)} ${w.n.toLowerCase()} ${nm(T)} ${pp}. Skadan är ${ADJ[sev]}: ${D}.${ab}`]);
+  if(dealt>=T.max*.15&&Math.random()<.5)res+=' '+pick(CROWD);
   say(intro+defTxt+' '+res);if(crit)fav(A0,12);else if(dealt>=T.max*.15)fav(A0,6);else if(dealt>0)fav(A0,1);if(dealt>=T.max*.15)fav(T,-2);
   if(A0.race==='odo'&&A0.drain<2&&Math.random()<.1&&T.hp>0){const s=Math.max(1,Math.round(T.hp*.05));T.hp-=s;A0.hp=Math.min(A0.max,A0.hp+s);A0.drain++;say(`${nm(A0)} dränerar livskraft ur ${nm(T)} (${s}).`)}
   check(T)}
@@ -128,8 +136,11 @@ function battle(A,B,opt={}){
   let P=(w.pot||10)*(A0.race==='tro'?1.15:1);if(crit)P+=hi*A0.k.critDmg/100*(1+str/(30+str*.25));
   if(raw>P){const x=raw-P;raw=P+x/(1+x/(P*.6))}
   raw*=TAC2[A0.tac.s].dmg;if(hand===A0.off)raw*=race(A0.race).off;return raw}
- function check(T){if(T.out)return;if(T.hp<=0){alive(T.side===0?B:A).forEach(x=>fav(x,15));return finish(T,'down')}if(!dm&&T.hp<=T.max*T.give){fav(T,-25);finish(T,'give')}}
+ function check(T){if(T.out)return;if(T.hp<=0){alive(T.side===0?B:A).forEach(x=>fav(x,15));return finish(T,'down')}if(T.hp<T.max*.25&&!T.h4){T.h4=T.h2=1;say(pick(HURT4)(T))}else if(T.hp<T.max*.5&&!T.h2){T.h2=1;say(pick(HURT2)(T))}if(!dm&&T.hp<=T.max*T.give){fav(T,-25);finish(T,'give')}}
  const INI=[(a,b)=>`${a} öppnar den blodiga bataljen.`,(a,b)=>`Med ett blixtsnabbt ryck tar ${a} kontroll över situationen.`,(a,b)=>`Ett ögonblick av distraktion hos ${b} räcker för att ${a} ska hinna före.`,(a,b)=>`Publiken vrålar när ${a} är först att röra sig.`,(a,b)=>`En vindpust virvlar upp sand och ${a} tar chansen att anfalla först.`,(a,b)=>`${a} läser motståndarens rörelser och slår till först.`,(a,b)=>`${b} verkar ofokuserad och ${a} tar genast initiativet.`];
+ {const gear=f=>{const a=[f.main.t,f.off&&f.off.t.id!=='w_knuck'?f.off.t:null].filter(x=>x&&x.id!=='w_fist').map(x=>x.n.toLowerCase());return a.length?(a.length===2&&a[0]===a[1]?`en ${a[0]} i varje hand`:a.join(' och ')):(f.race==='best'?'klor och tänder':'bara nävarna')};
+  const who=f=>`${nm(f)}${f.race==='best'?'':`, ${(RACES.find(r=>r.id===f.race)||{n:''}).n.toLowerCase()} av grad ${f.lvl}`}, beväpnad med ${gear(f)}`;
+  out.push(`<p class="ropen">${A.length===1&&B.length===1?`I det östra hörnet står ${who(A[0])}. Mittemot, i det västra hörnet, väntar ${who(B[0])}.`:`Lag 1: ${A.map(who).join('; ')}.<br>Lag 2: ${B.map(who).join('; ')}.`} ${pick(['Domaren höjer armen. Striden kan börja!','Ett horn ljuder över arenan.','Publiken håller andan när portarna slår igen.','Trummorna tystnar. Nu gäller det.'])}</p>`)}
  while(alive(A).length&&alive(B).length&&round<200){round++;out.push(`<p class="rd">Runda ${round}</p>`);lead(A);lead(B);
   for(const f of alive(all)){f.drain=0;f.buff.sk=1;f.buff.led=1;f.rs={dd:0,dt:0,max:0,dodge:0,par:0,blk:0,miss:0};if(f.pet)f.pet.acted=0;if(f.burn>0&&f.hp>0){f.burn--;f.hp=Math.max(0,f.hp-3);say(`${nm(f)} brinner (3).`);check(f)}
    if(petAlive(f)&&f.pet.ab==='fire'&&round%3===0){const pn=esc(f.pet.name);for(const T of alive(f.side===0?B:A)){const v=rnd(2,5)+Math.floor(f.lvl/5);T.hp=Math.max(0,T.hp-v);say(`<i>${pn}</i> andas eld över ${nm(T)} (${v}).`);check(T)}}}
@@ -142,7 +153,7 @@ function battle(A,B,opt={}){
   flush();
   const act=alive(all).map(f=>({f,i:(f.k.ini+(f.iniB||0))*(1+(f.lb||0)/100)*TAC[f.tac.p].ini*TAC2[f.tac.s].ini*(.6+Math.random()*.8)})).sort((a,b)=>b.i-a.i).map(x=>x.f);
   act.forEach(f=>{f.mainAct=f.main.dead?0:f.main.t.act;f.offAct=f.off&&f.off.t.cat==='weapon'&&!f.off.dead?f.off.t.act:0;f.shAct=f.off&&f.off.t.cat==='shield'&&!f.off.dead?2:0;f.defx=0;f.attacked=false;f.cont=0});
-  if(act[0]){const other=act.find(x=>x.side!==act[0].side)||act[1]||act[0];say(pick(INI)(nm(act[0]),nm(other)));flush()}
+  if(act[0]){const other=act.find(x=>x.side!==act[0].side);if(other)say(pick(INI)(nm(act[0]),nm(other)));flush()}
   if(Math.random()<.05){const f=pick(act);if(f&&f.race!=='best'){say(pick([`En irriterande humla? Något fångar ${gen(f)} uppmärksamhet.`,`Sand yr upp i ${gen(f)} ögon.`]));f.mainAct=0;flush()}}
   let guard=0,moved=true;
   while(moved&&guard++<40){moved=false;for(const f of act){if(f.out)continue;const T=target(f);if(!T)break;
@@ -150,11 +161,12 @@ function battle(A,B,opt={}){
     if(!hand)continue;moved=true;f.attacked=true;attack(f,T,hand);flush();petAct(f);flush();if(!alive(A).length||!alive(B).length)break}
    if(!alive(A).length||!alive(B).length)break}
   flush();
-  if(watch){const r=watch.rs;out.push(`<p class="rs">KP vid rundans slut: ${watch.hp}/${watch.max}<br>Delade ut totalt ${r.dd} i skada, tog emot ${r.dt} skada, hade en högsta skada på ${r.max}, undvek ${r.dodge} attacker, parerade ${r.par} attacker, blockerade ${r.blk} attacker och missade ${r.miss} attacker.<br>Publikens gunst: ${favL(watch.fav)} (${watch.fav}).${watch.pet?` ${esc(watch.pet.name)}: ${watch.pet.hp}/${watch.pet.max} KP.`:''}</p>`)}
+  out.push(`<p class="bars">${all.filter(f=>!f.out||f.hp<=0||true).map(bar).join('')}</p>`);
+  if(watch){const r=watch.rs;out.push(`<p class="rs">Delade ut totalt ${r.dd} i skada, tog emot ${r.dt} skada, hade en högsta skada på ${r.max}, undvek ${r.dodge} attacker, parerade ${r.par} attacker, blockerade ${r.blk} attacker och missade ${r.miss} attacker.<br>Publikens gunst: ${favL(watch.fav)} (${watch.fav}).${watch.pet?` ${esc(watch.pet.name)}: ${watch.pet.hp}/${watch.pet.max} KP.`:''}</p>`)}
  }
  const winA=alive(A).length>0&&!alive(B).length?true:alive(B).length>0&&!alive(A).length?false:(alive(A).reduce((s,f)=>s+f.hp/f.max,0)>=alive(B).reduce((s,f)=>s+f.hp/f.max,0));
  const mvp=[...(winA?A:B)].sort((a,b)=>b.st.dd-a.st.dd)[0];
- const sum=all.map(f=>{const s=f.st;return `<p class="sum">${nm(f)} delade ut ${s.dd} i skada (totalt ${s.dd+s.abs} inkl. pareringar/blockeringar), hade en högsta skada på ${s.maxhit}, tog emot ${s.dt} skada, blev attackerad ${f.attd||0} gånger, undvek ${s.dodge} attacker (varav ${s.dodgeP} partiella), parerade ${s.par} attacker, blockerade ${s.blk} attacker (varav ${s.blkP} partiella), missade ${s.miss} attacker (varav ${s.missP} partiella) och fick in ${s.crit} perfekta träffar.${f.race!=='best'?` Publikens gunst: ${favL(f.fav)}.`:''}</p>`});
+ const sum=[`<table class="rtab"><thead><tr><th>Gladiator</th><th>Skada ut</th><th>Tog emot</th><th>Träffar</th><th>Perfekta</th><th>Största</th><th>Undvek</th><th>Parerade</th><th>Blockerade</th></tr></thead><tbody>${all.map(f=>{const s=f.st;return `<tr><td>${nm(f)}</td><td><b>${s.dd}</b></td><td>${s.dt}</td><td>${s.hits}/${s.att}</td><td>${s.crit}</td><td>${s.maxhit}</td><td>${s.dodge}</td><td>${s.par}</td><td>${s.blk}</td></tr>`}).join('')}</tbody></table>${big.n?`<p class="sum">Matchens största slag: <b>${big.n}</b> av ${nm(big.f)} med ${wn(big.w)}.</p>`:''}${all.filter(f=>f.race!=='best').map(f=>`<span class="small">Publikens gunst för ${nm(f)}: ${favL(f.fav)}.</span>`).join(' ')}`];
  return{winA,out,rounds:round,mvp,A,B,sum}}
 
 
