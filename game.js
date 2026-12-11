@@ -431,7 +431,7 @@ if(NET.on){
 }
 
 /* ================= start ================= */
-const fit=()=>{const w=document.documentElement.clientWidth;document.documentElement.style.setProperty('--z',Math.min(1,(w-6)/906).toFixed(4))};fit();addEventListener('resize',fit);
+const fit=()=>{const de=document.documentElement,w=de.clientWidth;if(POP){const z=Math.min(2.2,w/900);de.style.setProperty('--z',z.toFixed(4));de.style.setProperty('--gh',Math.ceil(innerHeight/z)+'px');document.body.classList.add('pop');return}de.style.setProperty('--z',Math.min(1,(w-6)/906).toFixed(4))};fit();addEventListener('resize',fit);
 const RUM=['Har du silver att spendera men inget att spendera det på? Sätt in det på banken.','Rykten säger att stadsvakten håller ett öga på marknaden, där det sägs förekomma skumma auktioner.','Det sägs att ett ilsket troll har kommit till arenan för att utmana de tondöva rödbloden.','Ylva Vägfarare är på väg mot staden med en vagn full av exotiska varor.','Tränaren Brutus söker gladiatorer till en monsterjakt i utmarkerna.'];
 let ri=rnd(0,RUM.length-1);const rum=()=>{$('#rumor').textContent=RUM[ri++%RUM.length]};rum();setInterval(rum,15000);
 boot();
