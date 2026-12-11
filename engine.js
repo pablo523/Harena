@@ -28,7 +28,7 @@ function calc(c){
  const armor={};SLOTS.forEach(([s])=>{const t=tpl(getEq(c,s));armor[s]=t?t.blk:0});
  const kpRaw=Math.round(8+e.hal*.85+c.lvl);const kpCap=Math.round(5.5*Math.max(e.str,6));
  return{e,b,r,main,off,wt,wpen:wt/100,armor,kp:Math.min(kpRaw,kpCap),kpRaw,kpCap,
-  rounds:Math.round(5+3.2*Math.sqrt(e.uth+4)),tidMax:100+Math.round(e.uth*.5),
+  rounds:Math.max(3,Math.round(1+e.uth/4)),tidMax:100+Math.round(e.uth*.5),
   critCh:Math.max(0,clamp(r.pt[0]+e.tur*.03,r.pt[0],Math.max(r.pt[0],r.pt[1]))+(b.critCh||0)+(main.crit?main.crit.ch:0)),
   critMax:Math.max(0,r.pt[1]+(b.critMax||0)+(main.crit?main.crit.max:0)+3),critDmg:(main.crit?main.crit.dmg:0)*100+(b.critDmg||0)+(r.id==='ork'?7:0),
   fum:clamp(4-e.dis*.03+(b.fum||0),.3,6),abs:(r.id==='dva'?1+Math.floor(c.lvl/10):0),ini:e.ini*(1-wt/100*.8),xpP:(b.xpP||0)}}
@@ -162,7 +162,7 @@ function battle(A,B,opt={}){
 function bestOf(list,ok){let best=null;list.forEach(x=>{if(ok(x)&&(!best||x.tier>best.tier))best=x});return best}
 function genGlad(lv,o={}){
  const r=o.race||pick(PLAYABLE).id,style=o.style||pick(['sh','sh','two','dual','sta']),wt=o.wt||(style==='sta'?'sta':pick(['sva','yxa','ham','sti','kat'])),b=Object.fromEntries(ALLK.map(k=>[k,0]));
- const pts=Math.round((START_PTS+(lv-1)*PER_LVL)*(o.mult||.9));const w={hal:.27,str:.24,uth:.1,ini:.06,und:.06,[wt]:.2,sko:style==='sh'?.07:0};
+ const pts=Math.round((START_PTS+(lv-1)*PER_LVL)*(o.mult||.9));const w={hal:.24,str:.22,uth:.17,ini:.06,und:.06,[wt]:.2,sko:style==='sh'?.07:0};
  let s=0;for(const k in w)s+=w[k];for(const k in w)b[k]+=Math.round(pts*w[k]/s*(.85+Math.random()*.3));
  const c={name:o.n||`${pick(NPCN)} ${pick(NPCE)}`,race:r,lvl:lv,base:b,eq:{},tac:{p:pick(['nor','nor','off','def']),s:pick(['nor','nor','tun','lat'])},born:Date.now()-rnd(0,40)*864e5,form:100};
  const k0=calc(c),W=Object.values(ITEMS).filter(x=>x.cat==='weapon');
