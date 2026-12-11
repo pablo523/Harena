@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Harena – arenan</title>
+<meta name="claude:search" content="Harena är en webbspelsportal i klassisk svensk stil med ett textbaserat gladiatorspel. Du skapar en gladiator med 150 poäng, väljer bland sju raser med åldrande och rasförmågor, går gladiatorskolan, slumpdueller, lagspel, dagliga bataljer, turneringar, bestar och äventyr, handlar hos köpmän och på auktioner, smider i verkstaden och bygger staden. Pergament, tre kolumner. Liknar Arenan och Lanista.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: gammalt svenskt webbspel, tätt och berättande
+   IDEA: en sida i en sliten pergamentbok med en vit stridsrapport i mitten
+   PICTURE: blyertsporträtt, bestar och banderoll i sepia
+   COLOUR and TYPE: grå omgivning, fläckigt pergament, vitt papper, blå länkar; Cinzel i kapitäler, Verdana 11px, Trebuchet rubriker
+   LAYOUT: fast bredd, tre kolumner, förminskas i sin helhet på små skärmar */
+:root{color-scheme:light;--ink:#1a1410;--mute:#6a5a48;--blue:#1b3f8a;--red:#a8180c;--link:#1d4a8c;--gold:#7a5000;--tan:#e6dcc2;--z:1}
+*{box-sizing:border-box}
+html{background:#6e6e6e}
+body{margin:0;color:var(--ink);font:11px/1.4 Verdana,Tahoma,"DejaVu Sans",sans-serif;background:#6e6e6e;overflow-x:hidden}
+#portal,#game{zoom:var(--z)}
+h1,h2,h3{margin:0;font-weight:normal}
+button,input,select,textarea{font:11px Verdana,Tahoma,sans-serif;color:#000}
+a,.lnk{color:var(--link);font-weight:bold;text-decoration:none;cursor:pointer;background:none;border:0;padding:0;font-size:11px;font-family:Verdana,sans-serif}
+a:hover,.lnk:hover{text-decoration:underline}
+.parch{background-color:#d9c296;background-image:radial-gradient(ellipse 60% 50% at 25% 15%,#ecdcb8 0,transparent 70%),radial-gradient(ellipse 50% 40% at 80% 60%,#e6d3aa 0,transparent 70%),radial-gradient(ellipse 40% 30% at 10% 85%,#b8955e66 0,transparent 70%),radial-gradient(ellipse 35% 25% at 92% 10%,#b8955e55 0,transparent 70%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012' numOctaves='4' seed='3'/%3E%3CfeColorMatrix values='0 0 0 0 .4 0 0 0 0 .28 0 0 0 0 .12 0 0 0 -1.1 .62'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .2 0 0 0 0 .1 0 0 0 .18 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)'/%3E%3C/svg%3E")}
+.btn{min-height:21px;padding:2px 10px;border:1px solid #7f7f7f;border-radius:2px;background:linear-gradient(#ffffff,#ece9e2 60%,#dcd8cf);color:#000;font:11px Verdana,sans-serif;cursor:pointer}
+.btn:hover{border-color:#3a3a3a}.btn:disabled{opacity:.5;cursor:default}
+.btn:focus-visible,select:focus-visible,input:focus-visible,.lnk:focus-visible,button:focus-visible{outline:1px dotted #000;outline-offset:1px}
+select,input[type=text],input[type=password],input[type=number],textarea{height:20px;padding:1px 3px;border:1px solid #7f9db9;background:#fff;color:#000;border-radius:0;font-size:11px}
+textarea{height:auto}
+input[type=number]{width:46px;text-align:right}
+.small{font-size:10px;color:var(--mute)}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.scroll{overflow-x:auto}
+.hide-s{}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ---------- portal ---------- */
+#portal{width:900px;margin:12px auto 10px}
+.pframe{background:#4c4c4c;border-radius:8px;padding:7px;box-shadow:inset 0 0 0 1px #8a8a8a,inset 0 0 0 3px #3a3a3a,0 0 0 1px #2a2a2a,0 4px 16px #0007}
+.pbanner{position:relative;height:200px;overflow:hidden;border:1px solid #2a2016}
+.pbanner svg{position:absolute;inset:0;width:100%;height:100%}
+.pbanner .lg{position:absolute;left:22px;top:18px;font:400 34px Cinzel,"Trajan Pro",Georgia,serif;color:#f3e2b4;letter-spacing:1px;text-shadow:1px 1px 0 #3a2a10,0 0 10px #0009}
+.pbanner .lg small{font-size:26px}
+.pnav{display:flex;align-items:center;gap:0;height:26px;border:1px solid #2a2016;border-top:0;padding:0 8px}
+.pnav button{height:24px;padding:0 13px;border:0;background:none;font:400 15px Cinzel,Georgia,serif;color:#4a3a26;cursor:pointer;letter-spacing:.3px}
+.pnav button:hover,.pnav button[aria-current=true]{color:#120c06}
+.pnav .on{margin-left:auto;font:11px Verdana,sans-serif;color:#2a2016}
+.ppage{background:#fff;border:1px solid #2a2016;border-top:0;padding:16px 22px 26px;display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:26px;min-height:560px;font:13px/1.35 "Trebuchet MS",Tahoma,sans-serif}
+.ppage h2{font:bold 22px "Trebuchet MS",Tahoma,sans-serif;color:#1a1a1a;text-transform:uppercase;margin:0 0 4px}
+.ppage p{margin:0 0 12px;font-size:13px}
+.ppage .lnk{font:bold 13px "Trebuchet MS",sans-serif}
+.side h5{display:inline-block;margin:10px 0 0;padding:0 5px;background:var(--tan);font:bold 10px Verdana,sans-serif;color:#2a2016;text-transform:uppercase}
+.sbox{border:1px solid #cfc6b0;padding:8px 10px;margin:0 0 16px;font-size:12px}
+.sbox label{display:block;margin-top:4px;font-size:12px}
+.sbox input{width:100%;height:22px;margin-top:1px}
+.sbox .lnk{font-size:12px}
+.bubble{position:relative;background:var(--tan);border-radius:18px;padding:14px 18px;font-size:13px;line-height:1.35}
+.bubble::after{content:"";position:absolute;border:12px solid transparent}
+.bubble.bd{margin-top:14px}.bubble.bd::after{left:34px;bottom:-22px;border-top-color:var(--tan);border-left-width:4px;border-right-width:16px}
+.bubble.right::after{right:-22px;top:26px;border-left-color:var(--tan)}
+.hero svg{width:100%;height:auto;display:block}
+.thumbs{display:flex;gap:28px;margin:18px 0 18px 26px}
+.thumbs button{width:84px;height:72px;border:2px solid #8a8680;padding:0;background:#ddd;cursor:pointer;box-shadow:1px 1px 0 #bbb}
+.thumbs svg{width:100%;height:100%;display:block}
+.news h3{font:26px "Trebuchet MS",Tahoma,sans-serif;color:#3c5b88;margin:18px 0 0;letter-spacing:-.5px}
+.news .meta{font:bold 11px "Trebuchet MS",sans-serif;color:#7a7a7a;margin:0 0 3px}
+.news p{margin:0 0 5px;font-size:13px}
+.news .by{font-size:11px;color:#7a7a7a}
+.threads{width:100%;border-collapse:collapse;margin-top:4px;font-size:13px}
+.threads td{padding:4px 6px;border-bottom:2px solid #fff}
+.threads tr:nth-child(odd) td{background:#ededed}.threads tr:nth-child(even) td{background:#f7f7f7}
+.threads .t{color:#3c5b88;font-weight:bold}
+.threads .d{text-align:right;font-size:10px;color:#555;white-space:nowrap;line-height:1.15;width:90px}
+.poll button{display:block;width:100%;text-align:left;background:none;border:0;padding:3px 0;cursor:pointer;font:12px "Trebuchet MS",sans-serif;color:#222}
+.poll i{display:block;height:6px;background:#3a8a2a;border:1px solid #1e5a10;margin-top:2px}
+.tile{display:block;width:100%;border:3px solid #cbbd96;padding:0;margin:0 0 8px;background:#2a2016;cursor:pointer}
+.tile svg{display:block;width:100%}
+.pfoot{display:flex;justify-content:space-between;gap:10px;color:#c8c8c8;font-size:10px;padding:5px 4px}
+.pfoot button{color:#c8c8c8;background:none;border:0;text-decoration:underline;cursor:pointer;font-size:10px;padding:0}
+
+/* ---------- spel ---------- */
+#game{width:900px;margin:0 auto}
+.gframe{border:1px solid #1e1610;border-top:0;box-shadow:0 0 0 1px #8a8070,0 0 20px #0006}
+.ghead{height:72px;padding:12px 24px 0;position:relative}
+.ghead .lg{line-height:1;color:#2a1f14;text-shadow:0 1px 0 #f3e6c6}
+.ghead .lg small{display:block;font:400 21px Cinzel,"Trajan Pro",Georgia,serif;margin-left:52px;letter-spacing:.5px}
+.ghead .lg b{display:block;font:400 37px Cinzel,"Trajan Pro",Georgia,serif;letter-spacing:.5px;margin-top:-2px}
+.rumor{display:flex;gap:8px;align-items:center;height:24px;padding:0 20px;margin:0 6px;border-top:1px solid #b9a37a;border-bottom:1px solid #b9a37a;background:#f1e8d4b8;font-size:11px}
+.rumor span{flex:1}.rumor button{width:20px;height:20px;border:0;background:none;cursor:pointer;padding:0;opacity:.75}.rumor button svg{width:16px;height:16px}
+.mbar{display:none}
+.layout{display:grid;grid-template-columns:150px minmax(0,1fr) 150px;gap:5px;padding:6px 6px 8px}
+.nav,.me{border:1px solid #c7b088;box-shadow:inset 0 0 0 1px #ead9b4,inset 0 0 12px #a07a4422;padding:8px 10px 14px}
+.nav h3,.me h3{font:400 17px Cinzel,"Trajan Pro",Georgia,serif;color:#2a2016;margin:12px 0 1px;letter-spacing:.3px}
+.nav h3:first-child,.me h3:first-child{margin-top:2px}
+.nav ul,.me ul{list-style:none;margin:0;padding:0}
+.nav li button,.me li button,.tablinks button{display:flex;align-items:center;gap:4px;width:100%;padding:0;border:0;background:none;color:#1a1410;font:11px/16px Verdana,sans-serif;text-align:left;cursor:pointer}
+.nav li button::before,.me li button::before,.tablinks button::before{content:"";width:7px;height:7px;border:1px solid #5a5a5a;background:#f4f1ea;flex:none;margin-right:2px}
+.nav li button:hover,.me li button:hover{text-decoration:underline}
+.nav li button[aria-current=true]{font-weight:bold}
+.me .portrait{border:4px solid #fff;outline:1px solid #6a5a44;background:#fff;aspect-ratio:5/6;margin:4px 0 10px}
+.me .pet{display:flex;gap:6px;align-items:center;font-size:11px;margin:-4px 0 10px}.me .pet svg{width:42px;height:35px;background:#fff;border:1px solid #b9a37a}.me .portrait svg{display:block;width:100%;height:100%}
+.me dl{display:grid;grid-template-columns:auto 1fr;gap:0 10px;margin:0 0 10px;font-size:11px;line-height:16px}
+.me dt{font-weight:bold}.me dd{margin:0;font-variant-numeric:tabular-nums}.me .nm{grid-column:1/-1}
+.me ul{margin-left:8px}
+
+.panel{background:#fff;border:1px solid #2a2016;box-shadow:0 0 0 1px #d9c9a6;padding:12px 16px 20px;min-height:600px}
+.panel h2{font:22px "Trebuchet MS",Tahoma,sans-serif;color:#141414;margin:0 0 6px;text-transform:uppercase;letter-spacing:-.3px}
+.panel h4{font:bold 12px Verdana,sans-serif;margin:14px 0 4px}
+.panel p{margin:0 0 9px}
+.tablinks{display:flex;flex-wrap:wrap;gap:2px 22px;margin:0 0 12px 8px}
+.tablinks button{width:auto;color:var(--link);font-weight:bold}
+.tablinks button[aria-current=true]{color:#000}
+.form{display:grid;grid-template-columns:max-content minmax(0,220px);gap:6px 14px;align-items:center;margin:12px 0}
+.form label{font-weight:bold}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:0 10px;margin:0 0 8px;line-height:16px}
+.kv dt{font-weight:bold}.kv dd{margin:0}
+.kv .gap{grid-column:1/-1;height:9px}
+table.t{width:100%;border-collapse:collapse}
+table.t th{text-align:left;border-bottom:1px solid #999;padding:3px 5px;font-size:11px}
+table.t td{padding:2px 5px;border-bottom:1px dotted #ccc;vertical-align:middle}
+.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.sec td{font-weight:bold;padding-top:10px;border-bottom:1px solid #999}
+.pm{width:20px;height:20px;border:1px solid #7f7f7f;background:linear-gradient(#fff,#dcd8cf);cursor:pointer;font-weight:bold;border-radius:2px;padding:0;line-height:1}
+.up{color:#2a6a22}.down{color:var(--red)}
+.gold{color:var(--gold);font-weight:bold;white-space:nowrap}
+.p{color:var(--blue)}.e{color:var(--red)}
+.intro{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:14px;align-items:start}
+.intro em{display:block;font-style:italic;margin:0 0 14px 14px;font-size:12px;line-height:1.35}
+.art{max-width:260px}.art svg{width:100%;height:auto;display:block}
+.links{margin-top:14px}.links .lnk{display:block;margin:1px 0}.links .lnk::before{content:"▷ ";font-size:9px;color:#000}
+.back{font-size:20px;border:0;background:none;cursor:pointer;margin-top:14px;padding:0}
+.report{font-size:11px;line-height:1.45}
+.report .rd{font-weight:bold;margin:16px 0 4px}.report .rs{margin:8px 0 0;font-size:10px;color:#444}.report .hd{margin:0 0 10px}.report .sum{margin:8px 0 0;font-size:10px;color:#333}.report p{margin:0 0 4px}.report p{margin:0}.report .fin{margin-top:14px}.report .sys{font-style:italic;color:var(--mute)}
+.meter{height:8px}
+.sbox .lnk{display:block;margin-top:4px}
+#toast{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:#fffbe8;color:#000;border:1px solid #6a5a44;padding:6px 14px;font-size:12px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:40;box-shadow:0 2px 8px #0005}
+#toast.on{opacity:1}
+</style>
+</head>
+<body>
+
+<!-- ================= PORTAL ================= -->
+<div id="portal" hidden>
+<div class="pframe">
+<div class="pbanner" id="pbanner"></div>
+<nav class="pnav parch" id="pnav" aria-label="Portalmeny"></nav>
+<div class="ppage" id="ppage"></div>
+</div>
+<div class="pfoot"><span id="foottxt">Harena · testversion</span><span><button data-p="info">Om oss</button> | <button data-p="info">Regler &amp; villkor</button></span></div>
+</div>
+
+<!-- ================= SPEL ================= -->
+<div id="game" hidden>
+<div class="gframe parch">
+<header class="ghead"><div class="lg"><small>Harena</small><b>Gladiator</b></div></header>
+<div class="rumor"><span id="rumor"></span><button id="toPortal" title="Till portalen" aria-label="Till portalen"><svg viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="12" r="8" fill="none" stroke="#3a2a18" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="#3a2a18"/></svg></button><button id="snd" title="Ljud av/på" aria-label="Ljud av/på"></button><button id="toTop" title="Ärans sal" aria-label="Ärans sal"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M3 18V8l4 4 5-7 5 7 4-4v10z" fill="none" stroke="#3a2a18" stroke-width="2"/></svg></button></div>
+<div class="mbar"><button class="ham" id="ham" aria-label="Öppna menyn" aria-expanded="false">☰</button><div class="ttl">HARENA<small id="mrank"></small></div><div class="row" style="gap:8px;flex-wrap:nowrap"><div class="st" id="mst"></div><button class="pic" id="mpic" aria-label="Min gladiator"></button></div></div>
+<div class="layout">
+<nav class="nav parch" id="nav" aria-label="Spelmeny"></nav>
+
+<main class="panel" id="main"></main>
+<aside class="me parch" id="me"></aside>
+</div>
+</div>
+</div>
+
+<div id="toast" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="net.js"></script>
+<script src="data.js"></script>
+<script src="engine.js"></script>
+<script src="art.js"></script>
+<script src="portrait.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
