@@ -264,3 +264,14 @@ begin
 end $$;
 grant execute on function public.claim_notice(bigint) to authenticated;
 drop policy if exists "markera egna notiser" on public.notices;
+
+-- ---------- behörigheter för webbsidan ----------
+-- Nya Supabase-projekt ger inte längre automatiskt läsrätt till tabeller.
+-- Säkerhetsreglerna (row level security) ovan styr fortfarande vem som får se och ändra vad.
+grant usage on schema public to anon, authenticated;
+grant select on all tables in schema public to anon, authenticated;
+grant insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+alter default privileges in schema public grant select on tables to anon, authenticated;
+alter default privileges in schema public grant insert, update, delete on tables to authenticated;
+alter default privileges in schema public grant usage, select on sequences to authenticated;
