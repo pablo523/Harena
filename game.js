@@ -99,7 +99,7 @@ function gainXp(x){S.xp+=x;let up=0;while(S.lvl<60&&S.xp>=XPNEXT[S.lvl-1]){S.xp-
   [4,10,15,20,26,35,45].forEach(g=>{if(S.lvl>=g)ach('g'+g)});if(S.lvl===4)msg('Du har tagit gladiatorexamen och lämnar gladiatorskolan! Nu väntar arenan: slumpdueller, utmaningar, lagspel och bestar.')}return up}
 function ach(id){if(S.ach.includes(id))return;S.ach.push(id);const a=ACH.find(x=>x.id===id);if(a)msg(`Ny bedrift: ${a.n}!`)}
 function after(res,P,kind,opp,extra={}){ // P = spelarens fighter
- const won=res.winA,lvO=opp.lvl||1,ratio=clamp(lvO/S.lvl,.5,1.8);let g=0,xp=0,lines=[];
+ LASTWIN=res.winA;const won=res.winA,lvO=opp.lvl||1,ratio=clamp(lvO/S.lvl,.5,1.8);let g=0,xp=0,lines=[];
  const cost=Math.min(S.tid,Math.max(5,res.rounds));S.tid-=cost;
  st('fights');ach('first');if(kind==='team'||kind==='adv'||extra.team){st('team');ach('team');if(won)ach('teamwin');if(S.stats.team>=50)ach('team50');if(S.stats.team>=150)ach('team150')}
  if(won){st('wins');ach('firstwin')}else st('loss');
@@ -147,8 +147,11 @@ function thud(t0){const c=ac();if(!c)return;const o=c.createOscillator(),g=c.cre
 function bell(t0,f,vol=.16,dur=.9){const c=ac();if(!c)return;const m=c.createGain();m.gain.value=vol;m.connect(c.destination);
  [[1,1,1],[2,.45,.6],[2.76,.3,.45],[4.07,.16,.3],[5.4,.08,.2]].forEach(([r,a,d])=>{const o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=f*r;g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(a,t0+.004);g.gain.exponentialRampToValueAtTime(.0005,t0+dur*d);o.connect(g).connect(m);o.start(t0);o.stop(t0+dur*d+.05)});
  noise(t0,.03,vol*.25,4000,3000,1.5)}
-function sfxFight(rep){if(!sndOn())return;const c=ac();if(!c)return;const t=c.currentTime+.03;const won=/Lag 1 går segrande/.test(rep);
- if(won){bell(t,1046.5,.14,.7);bell(t+.11,1568,.13,.9)}else bell(t,784,.12,.8)}
+let LASTWIN=null;
+function pluck(t0,f,vol=.1,dur=.5){const c=ac();if(!c)return;const sr=c.sampleRate,n=Math.floor(sr*dur),b=c.createBuffer(1,n,sr),d=b.getChannelData(0),P=Math.round(sr/f);let buf=new Float32Array(P).map(()=>Math.random()*2-1);for(let i=0;i<n;i++){const j=i%P,nx=(j+1)%P;d[i]=buf[j];buf[j]=(buf[j]+buf[nx])*.497}const s=c.createBufferSource();s.buffer=b;const g=c.createGain();g.gain.value=vol;s.connect(g).connect(c.destination);s.start(t0)}
+function sfxFight(rep){if(!sndOn())return;const c=ac();if(!c)return;const t=c.currentTime+.03,won=LASTWIN;LASTWIN=null;
+ if(won===false){bell(t,784,.11,.8);pluck(t,196,.09,.7);bell(t+.16,587.3,.09,1)}
+ else{pluck(t,261.6,.1,.6);bell(t,1046.5,.12,.6);bell(t+.09,1318.5,.11,.6);bell(t+.18,1568,.13,1)}}
 function sfxPling(){if(!sndOn())return;const c=ac();if(!c)return;bell(c.currentTime+.02,1318.5,.12,.6)}
 function sndIcon(){const b=$('#snd');if(b)b.innerHTML=`<svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 9h4l5-4v14l-5-4H4z" fill="none" stroke="#3a2a18" stroke-width="2"/>${sndOn()?'<path d="M16 9q3 3 0 6M18 6q6 6 0 12" fill="none" stroke="#3a2a18" stroke-width="2"/>':'<path d="M16 9l5 6M21 9l-5 6" stroke="#3a2a18" stroke-width="2"/>'}</svg>`}
 $('#snd').onclick=()=>{DB.sound=!sndOn();persist();sndIcon();if(sndOn()){ac();sfxPling()}};sndIcon();
@@ -748,7 +751,7 @@ function tgFight(g){const st=g.settings,per=st.per||2,me=myId();let slots=g.slot
 function tgClaim(g,show){if(S.myTg&&S.myTg.id===g.id){S.myTg=null;save()}S.tgClaimed=S.tgClaimed||[];if(S.tgClaimed.includes(g.id))return;const me=(g.result&&g.result.per||{})[myId()];if(!me)return;S.tgClaimed=[g.id,...S.tgClaimed].slice(0,60);
  const lv=S.lvl,won=me.won,xp=won?Math.round(25+lv*7):Math.round(8+lv*2.5),gold=won?10+lv*3:0;S.gold+=gold;const up=gainXp(xp);st(won?'wins':'loss');st('team');ach('team');if(won)ach('teamwin');S.tid=Math.max(0,S.tid-Math.min(S.tid,g.result.rounds||5));S.hp=Math.max(1,Math.min(K().kp,me.hp));
  const extra=`<p class="fin"><b>${esc(S.name)}</b> ${won?`vann och får ${xp} erfarenhet och ${gold} silvermynt.`:`förlorade men får ${xp} erfarenhet för mödan.`}${up?` <b>${esc(S.name)} stiger till grad ${S.lvl}!</b>`:''}</p>`;
- S.hist.unshift({t:Date.now(),n:'Lagspel: '+g.name,w:won,rep:(g.report||'')+extra});S.hist=S.hist.slice(0,30);save();if(show)showReport((g.report||'')+extra,'lagspel');else msg(`Lagspelet "${g.name}" är avgjort: ${won?'ditt lag vann':'ditt lag förlorade'}.`)}
+ S.hist.unshift({t:Date.now(),n:'Lagspel: '+g.name,w:won,rep:(g.report||'')+extra});S.hist=S.hist.slice(0,30);save();if(show){LASTWIN=won;showReport((g.report||'')+extra,'lagspel')}else msg(`Lagspelet "${g.name}" är avgjort: ${won?'ditt lag vann':'ditt lag förlorade'}.`)}
 async function tgCheckMine(){if(!NET.on||!NET.user||!S)return;try{if(S.myTg){const g=await NET.tgGet(S.myTg.id);if(!g||g.status!=='open'||!g.slots.some(x=>x.uid===myId())){if(!g||g.status!=='done'){S.myTg=null;save();chrome()}}}const l=await NET.tgMine(Date.now()-3*864e5);l.forEach(g=>tgClaim(g,false))}catch(e){}}
 async function tgStart(id){try{let out=null;await TG.mutate(id,g=>{if(g.status!=='open')return false;const r=tgFight(g);g.status='done';g.report=r.rep;g.result=r.result;g.done_at=new Date().toISOString();out=g});const g=out||await TG.get(id);if(g&&g.status==='done'){sel.tg=null;tgClaim(g,true)}}catch(e){toast(e.message)}}
 let tgPoll=null;
