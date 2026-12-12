@@ -9,7 +9,7 @@
  if(css.length){const st=document.createElement('style');st.textContent=css.join('\n');document.head.appendChild(st)}
  const BN=bannerArt,HE=heroArt,KR=krax,u1=pick(B.banner,'bilder/banner.png'),u2=pick(B.hjalte,'bilder/hjalte.png'),u3=pick(B.maskot,'bilder/maskot.png');
  if(u1)window.bannerArt=bannerArt=()=>im(u1,'ban','Harena',BN());if(u2)window.heroArt=heroArt=()=>im(u2,'hero','Gladiatorer på arenan',HE());if(u3)window.krax=krax=()=>im(u3,'krax','Krax',KR());
- const P0=portrait,pr=B.portratt||{};window.portrait=portrait=(rid,o={})=>{const fem=o.g==='Kvinna',u=pick(fem?pr[rid+'_kvinna']:pr[rid],`bilder/${rid}${fem?'_kvinna':''}.png`);return u?im(u,'port','',P0(rid,o)):P0(rid,o)};
+ const P0=portrait,pr=B.portratt||{};const VA=B.varianter||{};window.HB_VARS=(rid,g)=>Math.max(1,VA[rid+(g==='Kvinna'?'_kvinna':'')]||1);window.portrait=portrait=(rid,o={})=>{const fem=o.g==='Kvinna',key=rid+(fem?'_kvinna':''),n=o.pv>1&&o.pv<=(VA[key]||1)?o.pv:'',u=pick(pr[key+n],`bilder/${key}${n}.png`);return u?im(u,'port','',P0(rid,o)):P0(rid,o)};
  const TA=tileArt,ut=pick(B.spela,'bilder/spela.png');if(ut)window.tileArt=tileArt=(t,sub)=>{const id='tl'+(++FB);return `<span class="tilew" id="${id}"><img class="uimg tilei" src="${q(ut)}" alt="" onerror="var w=document.getElementById('${id}');if(w)w.outerHTML=w.querySelector('template').innerHTML"><span class="tilet"><small>Harena</small><b>Gladiator</b></span><template>${TA(t,sub)}</template></span>`};const DA=duelArt,ud=pick(B.slumpduell,'bilder/slumpduell.png');if(ud)window.duelArt=duelArt=()=>im(ud,'duel','',DA());const BA=beastArt,bs=B.bestar||{};window.beastArt=beastArt=b=>{const u=pick(bs[b.n],`bilder/${slug(b.n)}.png`);return u?im(u,'beast',b.n,BA(b)):BA(b)};
  window.HB_P0=P0;const lg=pick(B.logga,'bilder/logga.png');if(lg){const l=document.querySelector('.ghead .lg');if(l){l.classList.add('withemb');l.insertAdjacentHTML('afterbegin',im(lg,'lgimg','',''))}}
  const km=B.kopman||{};window.HB_MERCH=id=>pick(km[id],`bilder/kopman-${id}.png`);window.HB_IM=im;window.HB_OK=ok;window.HB_AUTO=(path,c,fb)=>{const u=pick((B.sidor||{})[path],path);return u?im(u,c,'',fb):fb};}
@@ -248,12 +248,13 @@ VIEWS.skapa=function(){if(!draft)draft={step:1,name:'',race:'',gender:'Man',look
  const head=`${S&&S.dead?`<p class="e">${esc(S.name)} är död. Skapa en ny gladiator.</p>`:''}<div class="csteps">${STEPS.map((n,i)=>`<span class="${i+1===d.step?'on':i+1<d.step?'done':''}">${i+1}. ${n}</span>`).join('')}</div>`;
  const nav=(ok,lbl)=>`<div class="row" style="margin-top:10px">${d.step>1?`<button class="btn" id="cb">Tillbaka</button>`:''}<button class="btn" id="cn" ${ok?'':'disabled'}>${lbl||'Fortsätt'}</button></div>`;
  let body='';
+ const pvPick=()=>{const n=HB_VARS(d.race,d.gender);if(!d.pv||d.pv>n)d.pv=1;return `<div class="pvp"><b>${n>1?'Välj bild':'Bild'}</b><div class="pvl">${Array.from({length:n},(_,i)=>`<button class="pvb" data-pv="${i+1}" aria-pressed="${d.pv===i+1}" aria-label="Bild ${i+1}">${portrait(d.race,{g:d.gender,pv:i+1})}</button>`).join('')}</div></div>`};
  if(d.step===1){const ok=d.name.trim()&&d.race;
   body=`<h4>Allmän fakta</h4><p class="small">För att spela på Harena behöver du skapa en gladiator. Din gladiator är en krigare som du bygger upp med egenskaper och färdigheter.</p>
   <div class="cbox"><div class="cform"><label for="nm">Namn:</label><input type="text" id="nm" maxlength="20" value="${esc(d.name)}">
   <label for="gd">Kön:</label><select id="gd">${opt([['Man','Man'],['Kvinna','Kvinna']],d.gender)}</select>
   <span class="lb">Ras:</span><div class="rlist">${PLAYABLE.map(x=>`<label><input type="radio" name="rc" value="${x.id}" ${d.race===x.id?'checked':''}> ${x.n}</label>`).join('')}</div></div>
-  ${d.race?`<div class="rinfo"><b>${r.n}</b><p><i>${r.t}</i></p><dl class="kv"><dt>Grundvikt</dt><dd>${r.w}</dd><dt>Perfekt träff</dt><dd>${r.pt[0]}–${r.pt[1]} %</dd><dt>Skada i sköldhand</dt><dd>${Math.round(r.off*100)} %</dd><dt>Ålder</dt><dd>vuxen ${r.age[0]} d, medelålders ${r.age[1]} d, gammal ${r.age[2]} d${r.age[3]?`, uråldrig ${r.age[3]} d`:''}</dd></dl>${raceAb(r)}</div>`:'<div class="rinfo small">Välj en ras för att läsa om den.</div>'}</div>${nav(ok)}`}
+  ${d.race?`<div class="rinfo"><b>${r.n}</b><p><i>${r.t}</i></p><dl class="kv"><dt>Grundvikt</dt><dd>${r.w}</dd><dt>Perfekt träff</dt><dd>${r.pt[0]}–${r.pt[1]} %</dd><dt>Skada i sköldhand</dt><dd>${Math.round(r.off*100)} %</dd><dt>Ålder</dt><dd>vuxen ${r.age[0]} d, medelålders ${r.age[1]} d, gammal ${r.age[2]} d${r.age[3]?`, uråldrig ${r.age[3]} d`:''}</dd></dl>${raceAb(r)}${pvPick()}</div>`:'<div class="rinfo small">Välj en ras för att läsa om den.</div>'}</div>${nav(ok)}`}
  else if(d.step===2){const nmK=Object.fromEntries([...STATS,...SKILLS].map(x=>[x[0],x])),pk=calc({name:'',race:d.race,lvl:1,base:d.base,eq:{},inv:[],born:Date.now(),form:100});
   const row=k=>{const [,n]=nmK[k],v=d.base[k],m=r.m[k]||0,ef=Math.round(v*(1+m/100));return `<tr${v?' class="on"':''}><td><button class="cq" data-q="${k}" title="Vad gör ${n}?">${n}</button></td><td class="n rb ${m>0?'up':m<0?'dn':''}">${m?(m>0?'+':'')+m+'%':''}</td><td class="n"><input class="npin" type="text" inputmode="numeric" value="${v||''}" placeholder="0" data-k="${k}" aria-label="Poäng i ${n}"></td><td class="n ef">${v?ef:'–'}</td></tr>`};
   const sec=(t,ks)=>`<tr class="gh"><td colspan="4">${t}</td></tr>${ks.map(row).join('')}`;
@@ -266,11 +267,11 @@ VIEWS.skapa=function(){if(!draft)draft={step:1,name:'',race:'',gender:'Man',look
   <div class="scols"><div>${tb(sec('Fysik',['hal','str','uth'])+sec('Smidighet',['ini','und'])+sec('Intellekt',['inl','tur','dis','led','pro']))}</div><div>${tb(sec('Vapenfärdigheter',SKILLS.map(x=>x[0])))}</div></div>
   <p class="small" style="margin-top:4px">${left>0?`Lägg ut alla poäng för att kunna fortsätta (${left} kvar).`:left<0?'Du har lagt ut för många poäng.':'Alla poäng är utlagda.'}</p>${nav(!left)}`}
  else{const top=ALLK.filter(k=>d.base[k]>0).map(k=>{const n=[...STATS,...SKILLS].find(x=>x[0]===k)[1];return `<dt>${n}</dt><dd>${Math.round(d.base[k]*(1+r.m[k]/100))}</dd>`}).join('');
-  body=`<h4>Bekräftelse</h4><p class="small">Kontrollera din gladiator. När du trycker på Skapa gladiator går det inte att ändra ras, kön eller utseende.</p><div class="cbox"><div class="rinfo" style="flex:0 0 170px">${portrait(d.race,{g:d.gender,v:d.look})}</div><div><dl class="kv"><dt>Namn</dt><dd><b>${esc(d.name.trim())}</b></dd><dt>Kön</dt><dd>${d.gender}</dd><dt>Ras</dt><dd>${r.n}</dd>${top}</dl></div></div>${nav(true,'Skapa gladiator')}`}
+  body=`<h4>Bekräftelse</h4><p class="small">Kontrollera din gladiator. När du trycker på Skapa gladiator går det inte att ändra ras, kön eller utseende.</p><div class="cbox"><div class="rinfo" style="flex:0 0 170px">${portrait(d.race,{g:d.gender,v:d.look,pv:d.pv})}</div><div><dl class="kv"><dt>Namn</dt><dd><b>${esc(d.name.trim())}</b></dd><dt>Kön</dt><dd>${d.gender}</dd><dt>Ras</dt><dd>${r.n}</dd>${top}</dl></div></div>${nav(true,'Skapa gladiator')}`}
  render(P(head+body,'Skapa gladiator'));
  const nm=$('#nm');if(nm)nm.oninput=e=>{d.name=e.target.value;$('#cn').disabled=!d.name.trim()||!d.race};
- const gd=$('#gd');if(gd)gd.onchange=e=>{d.gender=e.target.value};
- $$('input[name=rc]').forEach(x=>x.onchange=()=>{d.race=x.value;VIEWS.skapa()});
+ const gd=$('#gd');if(gd)gd.onchange=e=>{d.gender=e.target.value;d.pv=1;VIEWS.skapa()};$$('[data-pv]').forEach(b=>b.onclick=()=>{d.pv=+b.dataset.pv;VIEWS.skapa()});
+ $$('input[name=rc]').forEach(x=>x.onchange=()=>{d.race=x.value;d.pv=1;VIEWS.skapa()});
  $$('[data-lk]').forEach(b=>b.onclick=()=>{d.look=+b.dataset.lk;VIEWS.skapa()});
  $$('[data-p]').forEach(b=>b.onclick=()=>{const k=b.dataset.p;d.base[k]+=Math.min(+b.dataset.n,left);VIEWS.skapa()});$$('[data-m]').forEach(b=>b.onclick=()=>{const k=b.dataset.m;d.base[k]=Math.max(0,d.base[k]-1);VIEWS.skapa()});
  $$('[data-q]').forEach(b=>b.onclick=()=>{const x=[...STATS,...SKILLS].find(y=>y[0]===b.dataset.q);toast(`${x[1]}: ${x[2]||(x[0]==='sko'?'Bättre blockering med sköld.':'Träffsäkerhet och parering med '+x[1].toLowerCase()+'.')}`)});
@@ -278,7 +279,7 @@ VIEWS.skapa=function(){if(!draft)draft={step:1,name:'',race:'',gender:'Man',look
  $$('[data-t]').forEach(b=>b.onclick=()=>{d.base=Object.fromEntries(ALLK.map(k=>[k,0]));Object.assign(d.base,TEMPL[b.dataset.t]);VIEWS.skapa()});const rs=$('#rs');if(rs)rs.onclick=()=>{d.base=Object.fromEntries(ALLK.map(k=>[k,0]));VIEWS.skapa()};
  const cb=$('#cb');if(cb)cb.onclick=()=>{d.step--;VIEWS.skapa()};
  $('#cn').onclick=()=>{if(d.step<3){if(d.step===1&&!S)d.name=d.name.trim();d.step++;VIEWS.skapa();return}
-  S=fix({name:d.name.trim().slice(0,20),race:d.race,gender:d.gender,look:d.look||0,lvl:1,xp:0,pts:0,base:{...d.base},born:Date.now(),gold:120,tid:100,form:100,laddT:Date.now(),formT:Date.now(),school:1});S.hp=K().kp;S.tid=K().tidMax;draft=null;S.stats={};save();msg('Välkommen till gladiatorskolan! Köp ett vapen hos Torvald och utrusta dig innan första striden.');go('info')}};
+  S=fix({name:d.name.trim().slice(0,20),race:d.race,gender:d.gender,look:d.look||0,pv:d.pv||1,lvl:1,xp:0,pts:0,base:{...d.base},born:Date.now(),gold:120,tid:100,form:100,laddT:Date.now(),formT:Date.now(),school:1});S.hp=K().kp;S.tid=K().tidMax;draft=null;S.stats={};save();msg('Välkommen till gladiatorskolan! Köp ett vapen hos Torvald och utrusta dig innan första striden.');go('info')}};
 const raceAb=r=>(r.ab||[]).reduce((h,x,i,a)=>i%2?h:h+`<p><b>${x}.</b> ${a[i+1]}</p>`,'');
 
 /* ================= min gladiator ================= */

@@ -97,7 +97,9 @@ window.HARENA_BILDER = {
   auto: true,      // sätt till false om spelet INTE ska leta efter bilder automatiskt
 
   slumpduell: 'bilder/slumpduell.jpg', spela: 'bilder/spela.jpg', bakgrund: 'bilder/bakgrund.jpg', pergament: false, banner: 'bilder/banner.jpg', hjalte: 'bilder/hjalte.jpg', maskot: 'bilder/maskot-liten.png', logga: 'bilder/logga-emblem.png',
-  portratt: { man:'bilder/sm/man.jpg', man_kvinna:'bilder/sm/man_kvinna.jpg', alv:'bilder/sm/alv.jpg', alv_kvinna:'bilder/sm/alv_kvinna.jpg' },
+  portratt: { man:'bilder/sm/man.jpg', man_kvinna:'bilder/sm/man_kvinna.jpg' },
+  // Fler bilder per ras: ork2.png, ork3.png ... (kvinna: ork_kvinna2.png). Skriv här hur många bilder rasen har.
+  varianter: { ork:2, tro:3 },
   bestar: {},      // t.ex. { 'Ung tiger': 'bilder/tiger.jpg' }
   kopman:{ torv:'bilder/sm/kopman-torv.jpg', eler:'bilder/sm/kopman-eler.jpg' },      // t.ex. { torv: 'bilder/torvald.jpg' }
   sidor: { 'bilder/marknad.png': 'bilder/marknad.jpg', 'bilder/lagspel.png': 'bilder/sm/lagspel.jpg', 'bilder/bataljer.png': 'bilder/sm/bataljer.jpg', 'bilder/turneringar.png': 'bilder/sm/turneringar.jpg', 'bilder/utmaningar.png': 'bilder/sm/utmaningar.jpg' },   // lättare versioner av sidbilder
