@@ -213,11 +213,16 @@ const POP=location.hash==='#spel';
 function openGame(v){if(POP||!DB.cur)return enterGame(v);sel.start=v;const w=window.open(location.href.split('#')[0]+'#spel','harena_spel','width=1010,height=820,menubar=no,toolbar=no,location=no,status=no,resizable=yes,scrollbars=yes');if(!w)return enterGame(v);try{w.focus()}catch(e){}}
 function enterGame(v){if(!DB.cur)return portal('medlem');mode='game';$('#portal').hidden=true;$('#game').hidden=false;go(S&&!S.dead?v:'skapa')}
 function bindV(scope){$$(scope+' [data-v]').forEach(b=>b.onclick=()=>go(b.dataset.v))}
-function chrome(){setTimeout(()=>{try{hdrIcons()}catch(e){}},0);const items=l=>l.map(([id,n])=>`<li><button data-v="${id}" aria-current="${id===view}">${n}</button></li>`).join('');
+function navEv(kinds){if(!S||S.dead)return[];const now=Date.now(),sm=signedMap();return Object.values(sm).filter(e=>e&&kinds.includes(e.kind)&&e.at>now-30*60000).sort((a,b)=>a.at-b.at)}
+function navBadge(id){if(!S||S.dead||!exam())return '';const now=Date.now(),sm=signedMap();const k=id==='batalj'?['daily']:id==='turnering'?['tour','legend']:null;if(!k)return '';const n=events(now).filter(e=>k.includes(e.kind)&&e.at>now&&!sm[e.id]&&S.lvl>=e.lo&&S.lvl<=e.hi).length;return n?` <span class="nbadge">${n}</span>`:''}
+function navSubs(id){if(!S||S.dead)return '';let l=[];if(id==='lagspel'&&S.myTg)l=[`<li class="nsub"><button data-tgo="${S.myTg.id}">Mitt lagspel</button></li>`];
+ if(id==='batalj')l=navEv(['daily']).map(e=>`<li class="nsub"><button data-v="batalj">${esc(e.n.replace('Daglig batalj – ',''))} <span class="small">${clock(e.at)}</span></button></li>`);
+ if(id==='turnering')l=navEv(['tour','legend']).map(e=>`<li class="nsub"><button data-v="turnering">${esc(e.n)} <span class="small">${clock(e.at)}</span></button></li>`);return l.join('')}
+function chrome(){setTimeout(()=>{try{hdrIcons()}catch(e){}},0);const items=l=>l.map(([id,n])=>`<li><button data-v="${id}" aria-current="${id===view}">${n}${navBadge(id)}</button></li>${navSubs(id)}`).join('');
  $('#nav').innerHTML=S&&!S.dead?MENU.map(([h,l])=>`<h3>${h}</h3><ul>${items(l.filter(([id])=>exam()?id!=='skola':true))}</ul>`).join(''):`<h3>Arenan</h3><ul><li><button data-v="skapa" aria-current="true">Skapa gladiator</button></li><li><button data-v="regler">Förtäljare</button></li></ul>`;
  if(S&&!S.dead){const k=K();$('#me').innerHTML=`<h3>Min gladiator</h3><div class="portrait" data-v="info" title="Info" style="cursor:pointer">${portrait(S.race,lookOf(S))}</div>${curPet()?`<div class="pet">${petArt(curPet().kind)}<span><b>${esc(petStats(curPet()).name)}</b><br>${PETS.find(x=>x.id===curPet().kind).n}, grad ${curPet().lvl}</span></div>`:''}<dl><dt class="nm">Namn</dt><dd class="nm">${esc(S.name)}</dd><dt style="margin-top:10px">Grad</dt><dd style="margin-top:10px">${S.lvl}</dd><dt>KP</dt><dd>${S.hp}/${k.kp}</dd><dt>EP</dt><dd>${S.xp} / ${XPNEXT[S.lvl-1]}</dd><dt>Tid</dt><dd>${S.tid} rundor</dd><dt>Mynt</dt><dd>${S.gold} sm</dd><dt>Form</dt><dd>${S.form}%</dd><dt>Ladd</dt><dd id="ladd">${fmtT(LADD-(Date.now()-S.laddT))}</dd>${S.sick>Date.now()?`<dt class="nm e" style="margin-top:6px">På sjukstugan ${fmtT(S.sick-Date.now())}</dt>`:''}</dl>${S.pts?`<div class="lvbox"><b>Ny grad!</b><br>Du har <b>${S.pts}</b> poäng att fördela.<br><button class="btn" data-v="poang">Fördela poäng</button></div>`:''}<ul>${items(ME)}</ul>`}else $('#me').innerHTML='';
  if(S&&!S.dead&&isAdmin())$('#nav').insertAdjacentHTML('beforeend',`<h3>Test</h3><ul>${items([['fusk','Fusk']])}</ul>`);
- bindV('#nav');bindV('#me')}
+ bindV('#nav');bindV('#me');$$('#nav [data-tgo]').forEach(b=>b.onclick=()=>{sel.tg=+b.dataset.tgo;sel.tgNew=false;go('lagspel')})}
 const toPortalF=()=>{if(POP&&window.opener&&!window.opener.closed){try{window.opener.focus()}catch(e){}window.close();return}portal('aktuellt')};$('.ghead').style.cursor='pointer';$('.ghead').title='Till startsidan';$('.ghead').onclick=toPortalF;
 $('#toPortal').onclick=()=>{if(S&&!S.dead)go('utmaning')};$('#toTop').onclick=()=>{if(S&&!S.dead)go('turnering')};
 const tourOpen=()=>{if(!S||S.dead||!exam())return 0;const now=Date.now(),sm=signedMap();return events(now).filter(e=>['tour','legend'].includes(e.kind)&&e.at>now&&!sm[e.id]&&S.lvl>=e.lo&&S.lvl<=e.hi).length};
@@ -719,9 +724,9 @@ const tgAge=g=>(Date.now()-Date.parse(g.created_at))/60000;
 const TG={
  async list(){if(NET.on)return NET.tgList();DB.tg=(DB.tg||[]).filter(g=>g.status==='done'?Date.now()-Date.parse(g.done_at)<864e5:tgAge(g)<30);return DB.tg},
  async get(id){if(NET.on)return NET.tgGet(id);return (DB.tg||[]).find(g=>g.id===id)||null},
- async create(name,settings){if(NET.on)return NET.tgCreate(name,settings,tgEntry());const g={id:Date.now(),host:'me',name,settings,slots:[{...tgEntry(),uid:'me',team:0,ready:false}],chat:[],status:'open',ver:0,created_at:new Date().toISOString()};DB.tg=[g,...(DB.tg||[])];persist();return g},
- async join(id,team){if(NET.on)return NET.rpc('tg_join',{gid:id,team,entry:tgEntry()});await TG.mutate(id,g=>{g.slots.push({...tgEntry(),uid:'me',team,ready:false})})},
- async leave(id){if(NET.on)return NET.rpc('tg_leave',{gid:id});DB.tg=(DB.tg||[]).filter(g=>g.id!==id);persist()},
+ async create(name,settings){if(NET.on){const g=await NET.tgCreate(name,settings,tgEntry());S.myTg={id:g.id,name};save();return g}const g={id:Date.now(),host:'me',name,settings,slots:[{...tgEntry(),uid:'me',team:0,ready:false}],chat:[],status:'open',ver:0,created_at:new Date().toISOString()};DB.tg=[g,...(DB.tg||[])];S.myTg={id:g.id,name};save();persist();return g},
+ async join(id,team){S.myTg={id,name:''};save();if(NET.on)return NET.rpc('tg_join',{gid:id,team,entry:tgEntry()});await TG.mutate(id,g=>{g.slots.push({...tgEntry(),uid:'me',team,ready:false})})},
+ async leave(id){S.myTg=null;save();if(NET.on)return NET.rpc('tg_leave',{gid:id});DB.tg=(DB.tg||[]).filter(g=>g.id!==id);persist()},
  async mutate(id,fn){if(!NET.on){const g=(DB.tg||[]).find(x=>x.id===id);if(!g)throw new Error('Lagspelet finns inte längre.');const r=fn(g);if(r===false)return false;g.ver++;persist();return g}
   for(let i=0;i<4;i++){const g=await NET.tgGet(id);if(!g)throw new Error('Lagspelet finns inte längre.');const c=JSON.parse(JSON.stringify(g));if(fn(c)===false)return false;const ok=await NET.tgSave(id,g.ver,{slots:c.slots,chat:c.chat,status:c.status,report:c.report||null,result:c.result||null,done_at:c.done_at||null});if(ok)return ok}throw new Error('Någon annan ändrade samtidigt. Försök igen.')}};
 function tgFight(g){const st=g.settings,per=st.per||2,me=myId();let slots=g.slots.map(x=>({...x}));
@@ -733,11 +738,11 @@ function tgFight(g){const st=g.settings,per=st.per||2,me=myId();let slots=g.slot
  const who=f=>`<span class="${f.side===0?'p':'e'}">${esc(f.name)}</span> ( ${f.race==='best'?'odjur':race(f.race).n.toLowerCase()+', grad '+f.lvl} )`;
  const rep=`<p class="hd"><b>typ:</b> lagspel – ${esc(g.name)}<br><b>info:</b> En match mellan ${T[0].length+T[1].length} deltagare. Utspelades ${new Date().toLocaleString('sv-SE')}.</p><p class="hd"><b>Lag 1</b><br>${T[0].map(who).join('<br>')}</p><p class="hd"><b>Lag 2</b><br>${T[1].map(who).join('<br>')}</p>${res.out.join('')}<div class="rcard rend"><p class="fin"><b>Lag ${won+1} går segrande ur striden!</b></p>${res.sum.join('')}</div>`;
  return {rep,result:{win:won,rounds:res.rounds,per:per2}}}
-function tgClaim(g,show){S.tgClaimed=S.tgClaimed||[];if(S.tgClaimed.includes(g.id))return;const me=(g.result&&g.result.per||{})[myId()];if(!me)return;S.tgClaimed=[g.id,...S.tgClaimed].slice(0,60);
+function tgClaim(g,show){if(S.myTg&&S.myTg.id===g.id){S.myTg=null;save()}S.tgClaimed=S.tgClaimed||[];if(S.tgClaimed.includes(g.id))return;const me=(g.result&&g.result.per||{})[myId()];if(!me)return;S.tgClaimed=[g.id,...S.tgClaimed].slice(0,60);
  const lv=S.lvl,won=me.won,xp=won?Math.round(25+lv*7):Math.round(8+lv*2.5),gold=won?10+lv*3:0;S.gold+=gold;const up=gainXp(xp);st(won?'wins':'loss');st('team');ach('team');if(won)ach('teamwin');S.tid=Math.max(0,S.tid-Math.min(S.tid,g.result.rounds||5));S.hp=Math.max(1,Math.min(K().kp,me.hp));
  const extra=`<p class="fin"><b>${esc(S.name)}</b> ${won?`vann och får ${xp} erfarenhet och ${gold} silvermynt.`:`förlorade men får ${xp} erfarenhet för mödan.`}${up?` <b>${esc(S.name)} stiger till grad ${S.lvl}!</b>`:''}</p>`;
  S.hist.unshift({t:Date.now(),n:'Lagspel: '+g.name,w:won,rep:(g.report||'')+extra});S.hist=S.hist.slice(0,30);save();if(show)showReport((g.report||'')+extra,'lagspel');else msg(`Lagspelet "${g.name}" är avgjort: ${won?'ditt lag vann':'ditt lag förlorade'}.`)}
-async function tgCheckMine(){if(!NET.on||!NET.user||!S)return;try{const l=await NET.tgMine(Date.now()-3*864e5);l.forEach(g=>tgClaim(g,false))}catch(e){}}
+async function tgCheckMine(){if(!NET.on||!NET.user||!S)return;try{if(S.myTg){const g=await NET.tgGet(S.myTg.id);if(!g||g.status!=='open'||!g.slots.some(x=>x.uid===myId())){if(!g||g.status!=='done'){S.myTg=null;save();chrome()}}}const l=await NET.tgMine(Date.now()-3*864e5);l.forEach(g=>tgClaim(g,false))}catch(e){}}
 async function tgStart(id){try{let out=null;await TG.mutate(id,g=>{if(g.status!=='open')return false;const r=tgFight(g);g.status='done';g.report=r.rep;g.result=r.result;g.done_at=new Date().toISOString();out=g});const g=out||await TG.get(id);if(g&&g.status==='done'){sel.tg=null;tgClaim(g,true)}}catch(e){toast(e.message)}}
 let tgPoll=null;
 VIEWS.lagspel=function(){if(!exam())return render(P(lockExam(),'Lagspel'));if(tgPoll){clearInterval(tgPoll);tgPoll=null}
@@ -762,7 +767,7 @@ VIEWS.lagspel=function(){if(!exam())return render(P(lockExam(),'Lagspel'));if(tg
  $('#lq').oninput=e=>{sel.lq=e.target.value;if(sel.tgL)draw(sel.tgL)};$('#lmine').onchange=e=>{sel.lmine=e.target.checked;if(sel.tgL)draw(sel.tgL)};$('#lfree').onchange=e=>{sel.lfree=e.target.checked;if(sel.tgL)draw(sel.tgL)}};
 async function tgRoom(id,intro,bindIntro){let g;try{g=await TG.get(id)}catch(e){return toast(e.message)}
  if(view!=='lagspel'||sel.tg!==id)return;
- if(!g){sel.tg=null;toast('Lagspelet finns inte längre.');return go('lagspel')}
+ if(!g){sel.tg=null;if(S.myTg&&S.myTg.id===id){S.myTg=null;save()}toast('Lagspelet finns inte längre.');return go('lagspel')}
  if(g.status==='done'){sel.tg=null;tgClaim(g,true);return}
  const st=g.settings,per=st.per,me=g.slots.find(x=>x.uid===myId()),host=g.host===myId(),cap=per*(st.beast?1:2),full=g.slots.length>=cap,allReady=g.slots.length>0&&g.slots.every(x=>x.ready);
  if(full&&allReady&&me)return tgStart(id);
