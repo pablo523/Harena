@@ -18,6 +18,7 @@
      maskot.png         korpen Krax (genomskinlig)
      logga.png          loggan i spelet (genomskinlig, bred)
      slumpduell.png     bilden på slumpduell-sidan (kvadratisk)
+     spela.png          knappen Spela Gladiator på startsidan (bred, 2:1)
 
    PORTRÄTT (stående 5:6)
      man.png  alv.png  dva.png  gob.png  ork.png  tro.png  odl.png  odo.png
@@ -90,7 +91,7 @@
 window.HARENA_BILDER = {
   auto: true,      // sätt till false om spelet INTE ska leta efter bilder automatiskt
 
-  slumpduell: '', bakgrund: 'bilder/bakgrund.jpg', pergament: false, banner: 'bilder/banner.jpg', hjalte: 'bilder/hjalte.jpg', maskot: 'bilder/maskot-liten.png', logga: 'bilder/logga-emblem.png',
+  slumpduell: '', spela: '', bakgrund: 'bilder/bakgrund.jpg', pergament: false, banner: 'bilder/banner.jpg', hjalte: 'bilder/hjalte.jpg', maskot: 'bilder/maskot-liten.png', logga: 'bilder/logga-emblem.png',
   portratt: { man:'bilder/sm/man.jpg', man_kvinna:'bilder/sm/man_kvinna.jpg', alv:'bilder/sm/alv.jpg', alv_kvinna:'bilder/sm/alv_kvinna.jpg' },
   bestar: {},      // t.ex. { 'Ung tiger': 'bilder/tiger.jpg' }
   kopman: {},      // t.ex. { torv: 'bilder/torvald.jpg' }
