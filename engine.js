@@ -29,8 +29,8 @@ function calc(c){
  const kpRaw=Math.round(10+e.hal*.6+c.lvl*2.5);const kpCap=Math.round(5.5*Math.max(e.str,6));
  return{e,b,r,main,off,wt,wpen:wt/100,armor,kp:Math.min(kpRaw,kpCap),kpRaw,kpCap,
   rounds:Math.max(3,Math.round(1+e.uth/4)),tidMax:100+Math.round(e.uth*.5),
-  critCh:Math.max(0,Math.min(r.pt[1]+9,r.pt[0]+e.tur*.13/(1+e.tur/300))+(b.critCh||0)+(main.crit?main.crit.ch:0)),
-  critMax:Math.max(0,r.pt[1]+(b.critMax||0)+(main.crit?main.crit.max:0)+9),critDmg:(main.crit?main.crit.dmg:0)*100+(b.critDmg||0)+(r.id==='ork'?7:0),
+  critCh:Math.max(0,Math.min(r.pt[1]+18,r.pt[0]+e.tur*.16/(1+e.tur/250))+(b.critCh||0)+(main.crit?main.crit.ch:0)),
+  critMax:Math.max(0,r.pt[1]+(b.critMax||0)+(main.crit?main.crit.max:0)+18),critDmg:(main.crit?main.crit.dmg:0)*100+(b.critDmg||0)+(r.id==='ork'?7:0),
   fum:clamp(5-e.dis*.05+(b.fum||0),.3,7),abs:(r.id==='dva'?1+Math.floor(c.lvl/10):0),ini:e.ini*(1-wt/100*.8),xpP:(b.xpP||0)}}
 
 /* ---------- strid ---------- */
@@ -72,7 +72,7 @@ function battle(A,B,opt={}){
  all.forEach(f=>{Object.assign(f.st,{dd:0,dt:0,maxhit:0,dodge:0,dodgeP:0,par:0,blk:0,blkP:0,miss:0,missP:0,crit:0,att:0,abs:0,hits:0});f.rs={dd:0,dt:0,max:0,dodge:0,par:0,blk:0,miss:0};
   if(!f.off&&!f.main.t.two&&f.main.t.cat==='weapon'&&f.race!=='best')f.off={t:ITEMS.w_knuck,brk:999,dead:false}});
  const lead=team=>{const ls=alive(team).map(f=>({f,l:f.k.e.led*(f.role==='lead'?1.4:1)*(f.buff.led||1)})).sort((a,b)=>b.l-a.l);team.forEach(f=>f.lb=0);if(team.length<2||!ls[0])return;const top=Math.min(20,ls[0].l/12);team.forEach(f=>{if(f!==ls[0].f)f.lb=top});if(ls[1])ls[0].f.lb=Math.min(20,ls[1].l/12)};
- const skillOf=(f,w)=>{if(!w||w.type==='none')return 8;const s=f.k.e[w.type]||0;return s*(1-f.k.wpen*.5)*(1+(f.lb||0)/100)*(f.buff.sk||1)};
+ const skillOf=(f,w)=>{if(!w||w.type==='none')return 8;const s=f.k.e[w.type]||0;return s*(1-f.k.wpen*.3)*(1+(f.lb||0)/100)*(f.buff.sk||1)};
  function target(f){const en=alive(f.side===0?B:A);if(!en.length)return null;if(en.length===1)return en[0];
   const w=en.map(x=>10+x.k.e.pro*TAC[x.tac.p].pro*(x.role==='prov'?1.6:1)+(opt.focus&&x.role===opt.focus[x.side]?40:0));let s=w.reduce((a,b)=>a+b,0),r=Math.random()*s;for(let i=0;i<en.length;i++){if((r-=w[i])<0)return en[i]}return en[0]}
  function finish(T,how){T.out=how;
@@ -95,12 +95,12 @@ function battle(A,B,opt={}){
   const fumP=A0.k.fum+(w.id==='w_knuck'?15:0);
   if(petAlive(T)&&Math.random()<T.pet.taunt){say(intro);petTakes(A0,T,w,hand);return}
   if(Math.random()*100<fumP){A0.st.miss++;A0.rs.miss++;fav(A0,-6);say(intro+' '+pick([`Svetten gör greppet halt och ${nm(A0)} fumlar med ${w.id==='w_knuck'?'sin knytnäve':wn(w)} mitt i hugget.`,`Publiken skrattar högt när ${nm(A0)} fumlar och nästan tappar balansen.`]));return}
-  let miss=fat(A0)+(hand===A0.off&&w.id!=='w_knuck'?.12:0)+.07+.6*Math.max(0,1-S/(req*1.5+15))+A0.k.wpen*.25+TAC2[A0.tac.s].hit+TAC[A0.tac.p].hit+(A0.sand?.05:0)+(petAlive(T)&&T.pet.ab==='eyes'?.08:0);A0.sand=0;miss=clamp(miss,.02,.92);
+  let miss=fat(A0)+(hand===A0.off&&w.id!=='w_knuck'?.12:0)+.07+.6*Math.max(0,1-S/(req*1.5+15))+A0.k.wpen*.15+TAC2[A0.tac.s].hit+TAC[A0.tac.p].hit+(A0.sand?.05:0)+(petAlive(T)&&T.pet.ab==='eyes'?.08:0);A0.sand=0;miss=clamp(miss,.02,.92);
   let mult=1,partial='';
   if(Math.random()<miss){A0.st.miss++;A0.rs.miss++;if(Math.random()<.4*clamp(S/(S+40)+A0.k.e.tur/150,.1,1)){mult=.4;partial='del';A0.st.missP++}else{fav(A0,-2);say(intro+' '+pick([`Slaget viner långt förbi ${nm(T)}.`,`${nm(A0)} missar med bred marginal.`,`Attacken träffar bara luft.`]));return}}
   let crit=!partial&&Math.random()*100<Math.min(A0.k.critMax,A0.k.critCh*TAC2[A0.tac.s].crit+(A0.sharp?75:0));if(A0.sharp&&!partial)A0.sharp=0;
   const scared=round===1&&A0.race==='tro'&&Math.random()<.65;
-  if(!scared){const D=T.k.e.und*(1-fat(T)*1.5)*(1-T.k.wpen*1.6)*(1+(T.lb||0)/100)*TAC[T.tac.p].def;const dc=clamp(D/(D+S*1.8+15),0,.7);
+  if(!scared){const D=T.k.e.und*(1-fat(T)*1.5)*(1-T.k.wpen*1.3)*(1+(T.lb||0)/100)*TAC[T.tac.p].def;const dc=clamp(D/(D+S*1.8+15),0,.7);
    if(Math.random()<dc){T.st.dodge++;T.rs.dodge++;fav(T,4);say(intro+' '+pick([`${nm(T)} vrider sig undan i sista stund.`,`${nm(T)} duckar smidigt och attacken går i tomma luften.`,`${nm(T)} tar ett snabbt kliv åt sidan och undviker.`])+(Math.random()<.2?' '+pick(['Publiken applåderar.','Ett imponerat sus går genom läktarna.']):''));
     if(T.race==='alv'&&!T.alvUp&&T.st.dodge>=(dm?4:2)){T.alvUp=true;T.buff.str=(T.buff.str||0)+Math.round(T.k.e.und*.15);say(`${nm(T)} fylls av självförtroende och slår nu hårdare!`)}
     if(T.race==='gob'&&Math.random()<.2){A0.sand=1;say(`${nm(T)} kastar sand i ögonen på ${nm(A0)}.`)}return}
@@ -108,18 +108,18 @@ function battle(A,B,opt={}){
   else say(`${nm(T)} stelnar av skräck inför trollets väldiga gestalt och kan inte undvika.`);
   if(T.race==='gob'&&Math.random()<.2)A0.sand=1;
   const sh=T.off&&T.off.t.cat==='shield'&&!T.off.dead&&T.shAct>0?T.off:null;let defTxt='';
-  if(sh){T.shAct--;const bc=clamp(T.k.e.sko*2.4/(T.k.e.sko*2.4+S+10)*(1-T.k.wpen*1.2-fat(T))*TAC[T.tac.p].def,0,.75)*(w.kat?.75:1)*(1+(T.k.b.parP||0)/100);const raw=Math.round(dmgRoll(A0,w,crit,hand)*mult);
+  if(sh){T.shAct--;const bc=clamp(T.k.e.sko*2.4/(T.k.e.sko*2.4+S+10)*(1-T.k.wpen*.6-fat(T))*TAC[T.tac.p].def,0,.75)*(w.kat?.75:1)*(1+(T.k.b.parP||0)/100);const raw=Math.round(dmgRoll(A0,w,crit,hand)*mult);
    if(Math.random()<bc){const abs=sh.t.abs+(T.k.b.abs||0),wear=Math.max(0,raw-abs);sh.brk-=wear;T.st.blk++;T.rs.blk++;A0.st.abs+=raw;fav(T,2);
     say(intro+' '+`${nm(T)} tar emot slaget med ${wn(sh.t)}${crit?' trots en perfekt träff':''}. ${wear?`Skölden tar ${wear} i skada.`:'Skölden absorberar hela smällen.'}`);if(sh.brk<=0){sh.dead=true;say(`<b>${gen(T)} ${sh.t.n.toLowerCase()} spricker och faller i bitar!</b>`)}return}
    if(Math.random()<.12){mult*=.5;sh.brk-=Math.round(raw*.5);T.st.blkP++;defTxt=` ${nm(T)} får bara delvis upp skölden.`;if(sh.brk<=0)sh.dead=true}}
   else if(!crit){const offOk=T.off&&T.off.t.cat==='weapon'&&T.off.t.id!=='w_knuck'&&!T.off.dead&&T.offAct>0;const ph=offOk?'off':(!T.main.dead&&T.mainAct>0&&T.main.t.id!=='w_fist'?'main':(T.defx>0?'defx':null));
    if(ph){const hw=ph==='off'?T.off:T.main;const use=()=>{if(ph==='off')T.offAct--;else if(ph==='main')T.mainAct--;else T.defx--};
-    const Sd=skillOf(T,hw.t)*(ph==='off'?.5:1);const pc=clamp(Sd/(Sd+S*1.8+10)*(1-T.k.wpen*1.2-fat(T))*TAC[T.tac.p].def,0,.6)*(1+(T.k.b.parP||0)/100);
+    const Sd=skillOf(T,hw.t)*(ph==='off'?.5:1);const pc=clamp(Sd/(Sd+S*1.8+10)*(1-T.k.wpen*.6-fat(T))*TAC[T.tac.p].def,0,.6)*(1+(T.k.b.parP||0)/100);
     if(Math.random()<pc){use();T.st.par++;T.rs.par++;fav(T,3);const raw=Math.round(dmgRoll(A0,w,false,hand)*mult);hw.brk-=raw;A0.st.abs+=raw;say(intro+' '+(nat(hw.t)?`${nm(T)} slår undan anfallet med ${wn(hw.t)}.`:pick([`${nm(T)} vrider ${wn(hw.t)} i rätt vinkel och parerar.`,`${nm(T)} möter anfallet och lyckas parera med ${wn(hw.t)}.`])+(nat(w)?'':' Stål gnistrar mot stål')+(nat(hw.t)?'':` och ${wn(hw.t)} tar ${raw} i skada.`)));
      if(hw.brk<=0&&hw.t.id!=='w_fist'){hw.dead=true;say(`<b>${gen(T)} ${hw.t.n.toLowerCase()} går sönder!</b>`);if(hw===T.main)T.main={t:ITEMS.w_fist,brk:999,dead:false}}return}
     defTxt=` ${nm(T)} försöker parera med ${wn(hw.t)} men misslyckas.`}}
   let d=dmgRoll(A0,w,crit,hand)*mult;if(A0.role==='dmg')d=d*1.07+A0.lvl/10;d*=A0.buff.dmg||1;if(T.tac.p==='ber')d*=1.05;
-  d=Math.round(d);const blk=Math.floor((T.k.armor[loc]||0)*(w.type==='ham'?.4:1)),abs=T.k.abs;const dealt=Math.max(0,d-blk-abs);
+  d=Math.round(d);const blk=Math.floor((T.k.armor[loc]||0)*(w.type==="ham"?.65:1)),abs=T.k.abs;const dealt=Math.max(0,d-blk-abs);
   T.hp=Math.max(0,T.hp-dealt);T.st.dt+=dealt;T.rs.dt+=dealt;A0.st.dd+=dealt;A0.rs.dd+=dealt;A0.st.abs+=d-dealt;A0.st.maxhit=Math.max(A0.st.maxhit,dealt);A0.rs.max=Math.max(A0.rs.max,dealt);if(crit)A0.st.crit++;
   const sev=SEV(dealt/T.max),D=dh(dealt,T,crit),ab=d-dealt>0&&dealt?` <span class="arm">(rustningen tar ${d-dealt})</span>`:'';let res;if(dealt){A0.st.hits++;if(dealt>big.n)big={n:dealt,f:A0,w}}
   if(!dealt)res=`Slaget träffar ${part}, men rustningen tar hela smällen <span class="arm">(${d})</span>.`;
@@ -132,7 +132,7 @@ function battle(A,B,opt={}){
   say(intro+defTxt+' '+res);if(crit)fav(A0,12);else if(dealt>=T.max*.15)fav(A0,6);else if(dealt>0)fav(A0,1);if(dealt>=T.max*.15)fav(T,-2);
   if(A0.race==='odo'&&A0.drain<2&&Math.random()<.1&&T.hp>0){const s=Math.max(1,Math.round(T.hp*.05));T.hp-=s;A0.hp=Math.min(A0.max,A0.hp+s);A0.drain++;say(`${nm(A0)} dränerar livskraft ur ${nm(T)} (${s}).`)}
   check(T)}
- function dmgRoll(A0,w,crit,hand){const b=A0.k.b;let lo=w.d[0]+(b.mind||0),hi=w.d[1]+(b.maxd||0);let base=crit?hi*(1.35+A0.k.critDmg/100):rnd(lo,Math.max(lo,hi));
+ function dmgRoll(A0,w,crit,hand){const b=A0.k.b;let lo=w.d[0]+(b.mind||0),hi=w.d[1]+(b.maxd||0);let base=crit?hi*(1.5+A0.k.critDmg/100):rnd(lo,Math.max(lo,hi));
   let str=A0.k.e.str+(A0.buff.str||0);if(A0.race==='ork'&&A0.hp<A0.max*.9)str*=1.1;let raw=base*(1+str/(35+str*.18));
   let P=(w.pot||10)*(A0.race==='tro'?1.15:1);if(crit)P+=hi*A0.k.critDmg/100*(1+str/(35+str*.18));
   if(raw>P){const x=raw-P;raw=P+x/(1+x/P)}
@@ -154,6 +154,8 @@ function battle(A,B,opt={}){
   flush();
   const act=alive(all).map(f=>({f,i:(f.k.ini+(f.iniB||0))*(1+(f.lb||0)/100)*TAC[f.tac.p].ini*TAC2[f.tac.s].ini*(.6+Math.random()*.8)})).sort((a,b)=>b.i-a.i).map(x=>x.f);
   act.forEach(f=>{f.mainAct=f.main.dead?0:f.main.t.act;f.offAct=f.off&&f.off.t.cat==='weapon'&&!f.off.dead?f.off.t.act:0;f.shAct=f.off&&f.off.t.cat==='shield'&&!f.off.dead?2:0;f.defx=0;f.attacked=false;f.cont=0});
+  act.forEach(f=>{if(f.race==='best'||!f.mainAct)return;const o=alive(all).filter(x=>x.side!==f.side);if(!o.length)return;const oi=Math.max(...o.map(x=>x.k.ini)),mi=f.k.ini;const ch=clamp((mi-oi)/(mi+oi+60)*.5,0,.25);if(Math.random()<ch){f.mainAct++;f.quick=1}else f.quick=0});
+  act.filter(f=>f.quick).forEach(f=>say(pick([`${nm(f)} är snabbare och hinner med ett extra anfall.`,`${nm(f)} rör sig blixtsnabbt och får in ett extra anfall.`])));
   if(act[0]){const other=act.find(x=>x.side!==act[0].side);if(other)say(pick(INI)(nm(act[0]),nm(other)));flush()}
   {const f=act.find(x=>x.race!=='best'&&Math.random()<.05*40/(40+x.k.e.dis));if(f){say(pick([`En irriterande humla? Något fångar ${gen(f)} uppmärksamhet.`,`Sand yr upp i ${gen(f)} ögon.`]));f.mainAct=0;flush()}}
   let guard=0,moved=true;
@@ -174,7 +176,7 @@ function battle(A,B,opt={}){
 function bestOf(list,ok){let best=null;list.forEach(x=>{if(ok(x)&&(!best||x.tier>best.tier))best=x});return best}
 function genGlad(lv,o={}){
  const r=o.race||pick(PLAYABLE).id,style=o.style||pick(['sh','sh','two','dual','sta']),wt=o.wt||(style==='sta'?'sta':pick(['sva','yxa','ham','sti','kat'])),b=Object.fromEntries(ALLK.map(k=>[k,0]));
- const pts=Math.round((START_PTS+(lv-1)*PER_LVL)*(o.mult||.9));const w={hal:.24,str:.22,uth:.19,ini:.06,und:.06,[wt]:.2,sko:style==='sh'?.07:0};
+ const pts=Math.round((START_PTS+(lv-1)*PER_LVL)*(o.mult||.95));const w={hal:.24,str:.22,uth:.19,ini:.06,und:.06,[wt]:.2,sko:style==='sh'?.07:0};
  let s=0;for(const k in w)s+=w[k];for(const k in w)b[k]+=Math.round(pts*w[k]/s*(.85+Math.random()*.3));
  const c={name:o.n||`${pick(NPCN)} ${pick(NPCE)}`,race:r,lvl:lv,base:b,eq:{},tac:{p:pick(['nor','nor','off','def']),s:pick(['nor','nor','tun','lat'])},born:Date.now()-rnd(0,40)*864e5,form:100};
  const k0=calc(c),W=Object.values(ITEMS).filter(x=>x.cat==='weapon');
@@ -183,13 +185,13 @@ function genGlad(lv,o={}){
  c.eq.main={id:mw.id,ench:[]};
  if(style==='sh'){const s2=bestOf(Object.values(ITEMS).filter(x=>x.cat==='shield'),x=>x.req.lv<=lv&&x.req.str<=k0.e.str+5);if(s2)c.eq.off={id:s2.id,ench:[]}}
  if(style==='dual'&&!mw.two){const ow=bestOf(W,x=>x.type===wt&&!x.two&&x.offOk&&x.req.lv<=lv&&x.req.str*2<=k0.e.str+10);if(ow)c.eq.off={id:ow.id,ench:[]}}
- const at=clamp(Math.floor(lv/5),0,7);SLOTS.forEach(([sl])=>{if(Math.random()<.85)c.eq[sl]={id:`a_${sl}_${Math.max(0,at-rnd(0,1))}`,ench:[]}});
+ const at=clamp(Math.floor(lv/5),0,7);SLOTS.forEach(([sl])=>{if(Math.random()<.95)c.eq[sl]={id:`a_${sl}_${Math.max(0,at-(Math.random()<.3?1:0))}`,ench:[]}});
  return c}
 const LOOKW={cat:['klor och tänder',1.05],gob:['rostig kniv',.9],man:['svärd',1],horn:['horn',1.1],boar:['betar',1.1],troll:['klubba',1.25],spirit:['spöklik beröring',.9],drake:['klor och eld',1.2],bear:['ramar',1.15],bird:['klor',.95],bug:['käkar',1.05]};
-function genBeast(b,lv,mult=1.1){lv=lv||b.lv;const pts=(START_PTS+(lv-1)*PER_LVL)*.9*mult;const base=Object.fromEntries(ALLK.map(k=>[k,0]));
+function genBeast(b,lv,mult=1.2){lv=lv||b.lv;const pts=(START_PTS+(lv-1)*PER_LVL)*.9*mult;const base=Object.fromEntries(ALLK.map(k=>[k,0]));
  Object.assign(base,{hal:Math.round(pts*.34),str:Math.round(pts*.27),uth:Math.round(pts*.1),ini:Math.round(pts*.08),und:Math.round(pts*.08)});
  const [wn,m]=LOOKW[b.look]||LOOKW.cat;const t=Math.min(9,Math.floor(lv/4.5));const nat={id:'nat_'+b.id,cat:'weapon',type:'nat',n:wn,two:false,act:1,defx:0,d:[Math.round(WD[t][0]*1.05*m),Math.round(WD[t][1]*1.05*m)],pot:Math.round(WD[t][1]*2.6*m+lv),wt:0,brk:999,req:{sk:0},crit:{ch:1,max:3,dmg:.05},bon:{}};
  base.nat=Math.round(pts*.13+lv*2);
  const c={name:b.n,race:'best',lvl:lv,base,eq:{},tac:{p:'off',s:'nor'},born:0,form:100,beast:b};
  return{c,nat}}
-function beastFighter(b,lv,side,mult){const {c,nat}=genBeast(b,lv,mult);const f=mkF(c,side,{give:0,natural:nat});f.k.e.nat=c.base.nat;f.k.critCh=2;f.k.critMax=5;SLOTS.forEach(([s])=>f.k.armor[s]=Math.floor(lv/5));return f}
+function beastFighter(b,lv,side,mult){const {c,nat}=genBeast(b,lv,mult);const f=mkF(c,side,{give:0,natural:nat});f.k.e.nat=c.base.nat;f.k.critCh=2;f.k.critMax=5;SLOTS.forEach(([s])=>f.k.armor[s]=Math.floor(lv*.35));return f}
