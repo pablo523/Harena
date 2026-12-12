@@ -27,7 +27,7 @@
      kopman-torv.png  Torvald Städhammare     kopman-eler.png  Elerin Lövsång
      kopman-grus.png  Grusk Benbrytare        kopman-ssar.png  Ssarik Glödtunga
      kopman-mast.png  Mästersmeden Kvirr      kopman-livi.png  Adelsdamen Livia
-     kopman-mort.png  Gravgrävaren Morte      kopman-djur.png  Djurtämjaren Brokk
+     kopman-mort.png  Gravgrävaren Morte
      kopman-ylva.png  Ylva Vägfarare
 
    BESTAR OCH SKOLANS MOTSTÅNDARE (kvadratiska)
