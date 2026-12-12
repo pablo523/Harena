@@ -100,4 +100,5 @@ window.HARENA_BILDER = {
   portratt: { man:'bilder/sm/man.jpg', man_kvinna:'bilder/sm/man_kvinna.jpg', alv:'bilder/sm/alv.jpg', alv_kvinna:'bilder/sm/alv_kvinna.jpg' },
   bestar: {},      // t.ex. { 'Ung tiger': 'bilder/tiger.jpg' }
   kopman: {},      // t.ex. { torv: 'bilder/torvald.jpg' }
+  sidor: { 'bilder/marknad.png': 'bilder/marknad.jpg' },   // lättare versioner av sidbilder
 };
