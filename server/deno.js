@@ -9,8 +9,7 @@ async function rest(path,opt={}){
   const t=await r.text();if(!r.ok)throw new Error(path+' '+r.status+' '+t);return t?JSON.parse(t):null;
 }
 const DB={
-  async action(rid){const r=await rest(`/rest/v1/actions?request_id=eq.${rid}&select=user_id,response`);return r&&r[0]||null},
-  async load(uid){const r=await rest(`/rest/v1/gladiators?user_id=eq.${uid}&select=data,ver`);return r&&r[0]||null},
+  async context(uid,rid){return rest('/rest/v1/rpc/fight_context',{method:'POST',body:JSON.stringify({p_uid:uid,p_request_id:rid})})},
   async apply(a){return rest('/rest/v1/rpc/apply_fight',{method:'POST',body:JSON.stringify({p_uid:a.uid,p_request_id:a.request_id,p_kind:a.kind,p_seed:a.seed,p_expected_ver:a.expected_ver,p_data:a.data,p_fight:a.fight,p_response:a.response})})}
 };
 // Vem är spelaren? Avgörs av Supabase Auth utifrån spelarens token, aldrig av något klienten skriver.

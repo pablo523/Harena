@@ -34,6 +34,7 @@ ok(true,'migrering 001 kan köras två gånger');
 // service_role får inga rättigheter automatiskt (så är det i det riktiga projektet)
 psql('revoke all on all tables in schema public from service_role');
 psql(null,join(ROOT,'supabase/migrations/002_server_las.sql'));
+psql(null,join(ROOT,'supabase/migrations/003_bestar.sql'));
 
 // ---- kärnan (samma kod som servern) för att räkna lokalt ----
 const tmp=mkdtempSync(join(tmpdir(),'harena-'));
@@ -90,7 +91,7 @@ try{
   // Samma strid räknad lokalt med samma seed och klocka
   let applied=null;
   const loc=await C.STRID.run({uid:A,body:{kind:'school',request_id:rid,tac:{p:'off',s:'nor'},give:40},nowMs:+fr.server_ms,seed:+fr.seed,
-    db:{action:async()=>null,load:async()=>before,apply:async a=>{applied=a;return {ok:true,ver:before.ver+1}}}});
+    db:{context:async()=>({glad:before,action:null,world:{}}),apply:async a=>{applied=a;return {ok:true,ver:before.ver+1}}}});
   ok(loc.ok&&loc.rep===r.j.rep&&canon(applied.data)===canon(after.data),'samma seed lokalt ger exakt samma strid, rapport och gladiator');
 
   // Upprepning med samma request_id
@@ -114,7 +115,7 @@ try{
   // Klientens sparning samtidigt som servern räknar: servern räknar om och skriver inte över
   {const g0=glad(A);g0.data.hp=9999;g0.data.tid=999;g0.data.sick=0;let first=true;
    const res=await C.STRID.run({uid:A,body:{kind:'school',request_id:randomUUID()},nowMs:Date.now(),seed:7,
-     db:{action:async()=>null,load:async()=>first?g0:{...g0,ver:g0.ver+1,data:{...g0.data,bio:'ändrad'}},
+     db:{context:async()=>({glad:first?g0:{...g0,ver:g0.ver+1,data:{...g0.data,bio:'ändrad'}},action:null,world:{}}),
          apply:async a=>{if(first){first=false;return {ok:false,conflict:true,ver:g0.ver+1}}return {ok:true,ver:a.expected_ver+1,_bio:a.data.bio}}}});
    if(!res.ok)console.log('   ',res.error);
    ok(res.ok&&res.data.bio==='ändrad','vid versionskonflikt läser servern om gladiatorn och räknar på nytt')}
@@ -144,10 +145,33 @@ try{
    for(let i=0;i<30;i++){const g=glad(A);g.data.tid=999;g.data.hp=9999;clientSave(A,g.data);const pre=glad(A),id=randomUUID();
      const rr=await call('tok-anna',{kind:'school',request_id:id});if(!rr.j.ok){console.log('   ',rr.j.error);continue}
      const f=JSON.parse(q1(`select row_to_json(f) from public.fights f where request_id='${id}'`));let ap;
-     const l=await C.STRID.run({uid:A,body:{kind:'school',request_id:id},nowMs:+f.server_ms,seed:+f.seed,db:{action:async()=>null,load:async()=>pre,apply:async a=>{ap=a;return {ok:true,ver:pre.ver+1}}}});
+     const l=await C.STRID.run({uid:A,body:{kind:'school',request_id:id},nowMs:+f.server_ms,seed:+f.seed,db:{context:async()=>({glad:pre,action:null,world:{}}),apply:async a=>{ap=a;return {ok:true,ver:pre.ver+1}}}});
      if(l.rep===rr.j.rep&&canon(ap.data)===canon(glad(A).data))same++;
      else{const x=canon(ap.data),y=canon(glad(A).data);let k=0;while(x[k]===y[k])k++;console.log('    skillnad strid',i,'rapport lika:',l.rep===rr.j.rep,'| lokalt:',x.slice(k-60,k+80),'| server:',y.slice(k-60,k+80))}}
    ok(same===30,`30 strider i följd: servern och lokal uträkning ger samma resultat i ${same} av 30 (skolnivå nu ${glad(A).data.school})`)}
+
+  // ---- Bestar ----
+  {const S=glad(A).data;S.lvl=1;S.hp=999;S.tid=999;clientSave(A,S);
+   r=await call('tok-anna',{kind:'beast',request_id:randomUUID(),beast:0});
+   ok(!r.j.ok&&/examen/.test(r.j.error),'bestar kräver gladiatorexamen');
+   S.lvl=6;clientSave(A,S);
+   for(const bad of [-1,45,1.5,'3',null]){r=await call('tok-anna',{kind:'beast',request_id:randomUUID(),beast:bad});if(r.j.ok||!/Okänd best/.test(r.j.error)){ok(false,'ogiltig best '+bad);break}}
+   ok(true,'ogiltigt bestnummer nekas (-1, 45, 1.5, "3", null)');
+   // Köpmännen på nivå 2: den som dör blir odöd. Kontrollera att servern läser staden.
+   psql(`update public.world set data='{"build":{"kop":{"lv":2}}}' where id=1`);
+   const world=JSON.parse(q1(`select data from public.world where id=1`));
+   let same=0,wins=0,deaths=0,undead=0,n=60;
+   for(let i=0;i<n;i++){const g=glad(A);Object.assign(g.data,{hp:9999,tid:999,sick:0,dead:0,race:'man',give:0});g.data.base.str=i%2?160:40;clientSave(A,g.data);
+     if(i===n/2)psql(`update public.world set data='{}' where id=1`);const w=i<n/2?world:{};
+     const pre=glad(A),id=randomUUID(),bi=i%2?3:6;
+     const rr=await call('tok-anna',{kind:'beast',request_id:id,beast:bi});if(!rr.j.ok){console.log('   ',rr.j.error);continue}
+     const f=JSON.parse(q1(`select row_to_json(f) from public.fights f where request_id='${id}'`));let ap;
+     const l=await C.STRID.run({uid:A,body:{kind:'beast',request_id:id,beast:bi},nowMs:+f.server_ms,seed:+f.seed,db:{context:async()=>({glad:pre,action:null,world:w}),apply:async a=>{ap=a;return {ok:true,ver:pre.ver+1}}}});
+     const post=glad(A).data;if(rr.j.won)wins++;if(post.dead)deaths++;if(post.race==='odo'&&pre.data.race!=='odo')undead++;
+     if(l.rep===rr.j.rep&&canon(ap.data)===canon(post))same++}
+   ok(same===n,`${n} bestar (lätt och svår): servern och lokal uträkning samma i ${same} av ${n} (vinster ${wins}, döda ${deaths}, odöda ${undead})`);
+   ok(+q1(`select count(*) from public.fights where kind='beast'`)>=n,'bestestriderna sparas med typen beast');
+   psql(`update public.world set data='{}' where id=1`)}
 
   // Skrivloggen märker serverns ändringar som server
   ok(q1(`select count(*) from public.write_log where user_id='${A}' and source='server' and actor='apply_fight'`)>'0','skrivloggen visar serverns ändringar med källan server');

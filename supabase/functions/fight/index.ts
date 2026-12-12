@@ -584,7 +584,10 @@ const SPEL={
       const b={n:sc[0],look:/goblin/i.test(sc[0])?'gob':/varg|tiger|hund|råtta/i.test(sc[0])?'cat':/gås/.test(sc[0])?'bird':'man',id:'sc'+lv};const f=beastFighter(b,sc[1],1,SPEL.SCM(lv));const Pf=mkF(S,0,tacOpt());const res=battle([Pf],[f]);
       const won=res.winA;if(won&&S.school<SCHOOL.length)S.school++;else if(!won&&S.school>1)S.school--;
       return {won,res,rep:after(res,Pf,'school',{name:sc[0],lvl:sc[1]},{title:'Gladiatorskolan: '+sc[0],noForm:true})}}
-    return {st,msg,ach,xpGain,gainXp,die,trackFight,after,fightBlock,schoolFight,tacOpt,exam,addMat,K};
+    // Bestar: samma flöde som duel() i game.js.
+    function beastFight(i){const b=BEASTS[i];const Pf=mkF(S,0,tacOpt());const f=beastFighter(b,b.lv,1);const res=battle([Pf],[f],{death:undefined});
+      return {won:res.winA,res,rep:after(res,Pf,'beast',{name:b.n,lvl:b.lv},{fighter:f,beast:b,title:'Best: '+b.n,foes:[f]})}}
+    return {beastFight,st,msg,ach,xpGain,gainXp,die,trackFight,after,fightBlock,schoolFight,tacOpt,exam,addMat,K};
   }
 };
 
@@ -607,6 +610,13 @@ const STRID={
       const lv=S.school,sc=SCHOOL[Math.min(lv,SCHOOL.length)-1];
       const r=g.schoolFight();
       return {won:r.won,rep:r.rep,rounds:r.res.rounds,events:r.res.events,opponent:{n:sc[0],lvl:sc[1],school:lv}};
+    },
+    beast(S,g,body){
+      if(!g.exam())return {error:'Du måste ta gladiatorexamen först.'};
+      const i=body.beast;if(!Number.isInteger(i)||i<0||i>=BEASTS.length)return {error:'Okänd best.'};
+      const e=g.fightBlock(10);if(e)return {error:e};
+      const b=BEASTS[i],r=g.beastFight(i);
+      return {won:r.won,rep:r.rep,rounds:r.res.rounds,events:r.res.events,opponent:{n:b.n,lvl:b.lv,beast:i}};
     }
   },
 
@@ -619,29 +629,31 @@ const STRID={
     if(Number.isFinite(give))S.give=Math.max(0,Math.min(100,Math.round(give)));
   },
 
-  // body: {kind, request_id, tac, give}
-  // db: {action(request_id) -> {user_id, response} | null, load(uid) -> {data, ver} | null,
-  //     apply(args) -> svar från apply_fight}
+  // body: {kind, request_id, tac, give, ...}
+  // db: {context(uid, request_id) -> {glad:{data, ver}|null, action:{user_id, response}|null, world},
+  //      apply(args) -> svar från apply_fight}
+  // context läser allt i en och samma ögonblicksbild av databasen. Är handlingen
+  // redan gjord skickas samma svar igen. Blir en annan begäran med samma request_id
+  // klar efter läsningen så räknar den här på det gamla läget, och apply_fight ger
+  // då det sparade svaret.
   async run({uid,body,db,nowMs,seed}){
     const kind=body&&body.kind,flow=STRID.FLOWS[kind];
     if(!flow)return {ok:false,error:'Okänd strid.'};
     const rid=String(body.request_id||'');
     if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rid))return {ok:false,error:'Ogiltigt request_id.'};
     for(let attempt=0;attempt<3;attempt++){
-      const row=await db.load(uid);
-      // Är handlingen redan gjord? Då skickas samma svar igen, innan något kontrolleras.
-      // Gladiatorn läses före kontrollen: blir en annan begäran med samma request_id klar
-      // efter kontrollen så räknar den här på det gamla läget och apply_fight ger det sparade svaret.
-      if(attempt===0){const prev=await db.action(rid);
-        if(prev){if(prev.user_id!==uid)return {ok:false,error:'Ogiltigt request_id.'};
-          const cur=await db.load(uid);return {ok:true,replay:true,ver:cur&&cur.ver,data:cur&&cur.data,...(prev.response||{})}}}
+      const ctx=await db.context(uid,rid),row=ctx&&ctx.glad,prev=ctx&&ctx.action,world=(ctx&&ctx.world)||{};
+      if(prev){if(prev.user_id!==uid)return {ok:false,error:'Ogiltigt request_id.'};
+        return {ok:true,replay:true,ver:row&&row.ver,data:row&&row.data,...(prev.response||{})}}
       if(!row)return {ok:false,error:'Du har ingen gladiator.'};
       const S=SPEL.fix(JSON.parse(JSON.stringify(row.data))),toasts=[];
+      const bLv=id=>((world.build||{})[id]||{}).lv||1;
       const out=withRng(seed,()=>{
         const k=calc(S);Object.assign(S,RULES.regen(S,k.kp,k.tidMax,nowMs));S.mix=S.mix.filter(m=>m.until>nowMs);
         STRID.applyTac(S,body.tac,body.give);
-        const g=SPEL.ctx(S,{toast:t=>toasts.push(t),clock:STRID.clock,bLv:()=>1,world:()=>null});
-        return flow(S,g);
+        // Gravgården sparas inte online (inte heller före fas 3), därför world:()=>null.
+        const g=SPEL.ctx(S,{toast:t=>toasts.push(t),clock:STRID.clock,bLv,world:()=>null});
+        return flow(S,g,body);
       },nowMs);
       if(out.error)return {ok:false,error:out.error};
       const response={won:out.won,rep:out.rep,toasts};
@@ -670,8 +682,7 @@ async function rest(path,opt={}){
   const t=await r.text();if(!r.ok)throw new Error(path+' '+r.status+' '+t);return t?JSON.parse(t):null;
 }
 const DB={
-  async action(rid){const r=await rest(`/rest/v1/actions?request_id=eq.${rid}&select=user_id,response`);return r&&r[0]||null},
-  async load(uid){const r=await rest(`/rest/v1/gladiators?user_id=eq.${uid}&select=data,ver`);return r&&r[0]||null},
+  async context(uid,rid){return rest('/rest/v1/rpc/fight_context',{method:'POST',body:JSON.stringify({p_uid:uid,p_request_id:rid})})},
   async apply(a){return rest('/rest/v1/rpc/apply_fight',{method:'POST',body:JSON.stringify({p_uid:a.uid,p_request_id:a.request_id,p_kind:a.kind,p_seed:a.seed,p_expected_ver:a.expected_ver,p_data:a.data,p_fight:a.fight,p_response:a.response})})}
 };
 // Vem är spelaren? Avgörs av Supabase Auth utifrån spelarens token, aldrig av något klienten skriver.

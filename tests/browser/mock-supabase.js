@@ -89,8 +89,8 @@
       if(!uid())return {data:null,error:{context:{status:401,json:async()=>({ok:false,error:'Inte inloggad.'})}}};
       const me=uid();
       const db={
-        action:async rid=>{const T=load();const a=(T.actions||{})[rid];return a?clone(a):null},
-        load:async u=>{const g=load().gladiators.find(x=>x.user_id===u);return g?{data:clone(g.data),ver:g.ver}:null},
+        context:async(u,rid)=>{const T=load();const g=T.gladiators.find(x=>x.user_id===u),a=(T.actions||{})[rid];
+          return {glad:g?{data:clone(g.data),ver:g.ver}:null,action:a?clone(a):null,world:clone((T.world[0]||{}).data||{})}},
         apply:async a=>{const T=load();T.actions??={};T.fights??=[];const g=T.gladiators.find(x=>x.user_id===a.uid);
           if(T.actions[a.request_id]){const p=T.actions[a.request_id];if(p.user_id!==a.uid)throw 'request_id tillhör en annan spelare';return {ok:true,replay:true,ver:g.ver,data:clone(g.data),response:p.response}}
           if(g.ver!==a.expected_ver)return {ok:false,conflict:true,ver:g.ver};

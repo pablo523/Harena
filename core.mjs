@@ -582,7 +582,10 @@ const SPEL={
       const b={n:sc[0],look:/goblin/i.test(sc[0])?'gob':/varg|tiger|hund|råtta/i.test(sc[0])?'cat':/gås/.test(sc[0])?'bird':'man',id:'sc'+lv};const f=beastFighter(b,sc[1],1,SPEL.SCM(lv));const Pf=mkF(S,0,tacOpt());const res=battle([Pf],[f]);
       const won=res.winA;if(won&&S.school<SCHOOL.length)S.school++;else if(!won&&S.school>1)S.school--;
       return {won,res,rep:after(res,Pf,'school',{name:sc[0],lvl:sc[1]},{title:'Gladiatorskolan: '+sc[0],noForm:true})}}
-    return {st,msg,ach,xpGain,gainXp,die,trackFight,after,fightBlock,schoolFight,tacOpt,exam,addMat,K};
+    // Bestar: samma flöde som duel() i game.js.
+    function beastFight(i){const b=BEASTS[i];const Pf=mkF(S,0,tacOpt());const f=beastFighter(b,b.lv,1);const res=battle([Pf],[f],{death:undefined});
+      return {won:res.winA,res,rep:after(res,Pf,'beast',{name:b.n,lvl:b.lv},{fighter:f,beast:b,title:'Best: '+b.n,foes:[f]})}}
+    return {beastFight,st,msg,ach,xpGain,gainXp,die,trackFight,after,fightBlock,schoolFight,tacOpt,exam,addMat,K};
   }
 };
 

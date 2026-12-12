@@ -29,6 +29,10 @@ http.createServer(async(req,res)=>{
     if(u.pathname==='/rest/v1/gladiators'&&req.method==='GET'){
       const uid=(u.searchParams.get('user_id')||'').replace(/^eq\./,'');
       const r=await asService(c=>c.query('select data,ver from public.gladiators where user_id=$1',[uid]));return send(res,200,r.rows)}
+    if(u.pathname==='/rest/v1/rpc/fight_context'&&req.method==='POST'){
+      const a=JSON.parse(body);
+      const r=await asService(c=>c.query('select public.fight_context($1,$2) as r',[a.p_uid,a.p_request_id]));
+      return send(res,200,r.rows[0].r)}
     if(u.pathname==='/rest/v1/rpc/apply_fight'&&req.method==='POST'){
       const a=JSON.parse(body);
       const r=await asService(c=>c.query('select public.apply_fight($1,$2,$3,$4,$5,$6,$7,$8) as r',[a.p_uid,a.p_request_id,a.p_kind,a.p_seed,a.p_expected_ver,a.p_data,a.p_fight,a.p_response]));

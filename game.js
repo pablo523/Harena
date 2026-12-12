@@ -463,7 +463,8 @@ VIEWS.bestar=function(){if(!exam())return render(P(lockExam(),'Bestar &amp; vidu
  const bind=()=>$$('[data-bt]').forEach(x=>x.onclick=()=>{sel.btab=x.dataset.bt;sel.beast=null;go('bestar')});
  if(tab==='t'){render(P(tabs+`<p>Du har besegrat ${S.stats.beasts||0} bestar.</p>`,'Bestar &amp; vidunder'));bind();return}
  if(sel.beast!=null){const b=BEASTS[sel.beast];render(P(tabs+`<h4 style="margin-top:4px">${b.n} (grad ${b.lv})</h4><p>Belöning: ${b.g} silvermynt och ${b.xp} erfarenhet. Möjligt byte: ${b.loot.map(l=>MAT[l].n).join(', ')||'inget'}.</p><div class="art" style="max-width:240px">${beastPic(b.n,b.look)}</div><p><b>Monster:</b><br><span class="lnk">· ${b.n}</span></p>${tacForm('Utmana')}<button class="back" id="bk" aria-label="Tillbaka">◀</button>`,'Bestar &amp; vidunder'));bind();bindTac();
-  $('#bk').onclick=()=>{sel.beast=null;go('bestar')};$('#tgo').onclick=()=>{if(!canFight())return;const f=beastFighter(b,b.lv,1);duel({name:b.n,lvl:b.lv},'beast','bestar',{fighter:f,beast:b,title:'Best: '+b.n})};return}
+  $('#bk').onclick=()=>{sel.beast=null;go('bestar')};$('#tgo').onclick=()=>{if(!canFight())return;const f=beastFighter(b,b.lv,1);duel({name:b.n,lvl:b.lv},'beast','bestar',{fighter:f,beast:b,title:'Best: '+b.n})};
+  if(serverFlow('beast'))$('#tgo').onclick=()=>{if(canFight())serverFight('beast','bestar',{beast:sel.beast})};return}
  render(P(tabs+`<table class="t"><thead><tr><th>Best</th><th class="n">Grad</th><th>Belöning</th><th></th></tr></thead><tbody>${BEASTS.map((b,i)=>`<tr><td>${b.n}</td><td class="n">${b.lv}</td><td class="small">${b.g} sm, ${b.xp} EP</td><td class="n"><button class="lnk" data-b="${i}">Beskåda</button></td></tr>`).join('')}</tbody></table>`,'Bestar &amp; vidunder'));bind();$$('[data-b]').forEach(x=>x.onclick=()=>{sel.beast=+x.dataset.b;go('bestar')})};
 
 /* ---------- bataljer och turneringar ---------- */

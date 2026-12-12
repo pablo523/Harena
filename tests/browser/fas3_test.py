@@ -108,6 +108,19 @@ with sync_playwright() as p:
         if canon(client_S(pg)) == canon(mine(pg)['data']) and pg.locator('.report').count() == 1: good += 1
     ok(good == 12, f'12 serverstrider i följd: webbläsaren och servern stämmer i {good} av 12 (skolnivå {mine(pg)["data"]["school"]})')
 
+    # --- Bestar på servern ---
+    pg.evaluate("(()=>{const S=window.__h.S;S.lvl=6;S.base.str=160})()")
+    pg.evaluate("window.HARENA_CONFIG.serverstrid={school:true,beast:true}")
+    c0 = pg.evaluate('window.__fnCalls'); n0 = len(db(pg)['fights']); good = 0
+    for i in range(6):
+        heal(pg); pg.evaluate("(()=>{window.__h.S.dead=0;window.__h.S.race='man'})()")
+        pg.evaluate("window.__h.go('bestar')"); pg.wait_for_timeout(150); pg.evaluate("window.__h.go('bestar')") if False else None
+        if pg.locator('[data-b="3"]').count(): pg.click('[data-b="3"]'); pg.wait_for_timeout(150)
+        pg.click('#tgo'); pg.wait_for_timeout(900)
+        if pg.locator('.report').count() == 1 and 'Vildhund' in pg.inner_text('.report') and canon(client_S(pg)) == canon(mine(pg)['data']): good += 1
+    ok(pg.evaluate('window.__fnCalls') == c0 + 6 and len(db(pg)['fights']) == n0 + 6, 'bestar skickas till servern och sparas')
+    ok(good == 6, f'bestar: rapporten visas och webbläsaren stämmer med servern i {good} av 6')
+
     ok(not errs, 'inga JavaScript-fel' + ('' if not errs else ': ' + '; '.join(errs[:3])))
     b.close()
 
