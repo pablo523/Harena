@@ -87,17 +87,19 @@ input[type=number]{width:46px;text-align:right}
 .pfoot button{color:#c8c8c8;background:none;border:0;text-decoration:underline;cursor:pointer;font-size:10px;padding:0}
 
 /* ---------- spel ---------- */
+#game .gframe.parch{background:#d5c5ad url(tex/pergament.jpg) 0 0/512px}
+body.pop{background:#d5c5ad url(tex/pergament.jpg) 0 0/512px}
 #game{width:900px;margin:0 auto}
 .gframe{border:1px solid #1e1610;border-top:0;box-shadow:0 0 0 1px #8a8070,0 0 20px #0006}
-.ghead{height:62px;padding:8px 22px 0;overflow:hidden;position:relative;background:radial-gradient(ellipse 70% 120% at 30% 40%,#e3cfa2 0,transparent 70%),radial-gradient(ellipse 40% 100% at 85% 30%,#c9a86e88 0,transparent 70%),linear-gradient(#b8975f,#cdb07a 35%,#c3a26a);border-bottom:1px solid #6a5434;box-shadow:inset 0 -6px 10px -6px #5a3e1a88,inset 0 0 40px #7a582a55}
+.ghead{height:62px;padding:8px 22px 0;overflow:hidden;position:relative;background:#cdb48e url(tex/huvud.jpg) 0 0/512px;border-bottom:1px solid #7d6a4e;box-shadow:inset 0 -8px 12px -10px #5a3e1a66}
 .ghead .lg{line-height:1;color:#2b1d0e;text-shadow:0 1px 0 #f0dfb5,0 -1px 0 #7a5a2a66}
 .ghead .lg small{display:block;font:700 12px Cinzel,"Trajan Pro",Georgia,serif;margin-left:34px;letter-spacing:2px;text-transform:uppercase}
 .ghead .lg b{display:block;font:500 29px/1.05 Cinzel,"Trajan Pro",Georgia,serif;letter-spacing:1.5px;margin-top:0;text-transform:uppercase}
-.rumor{display:flex;gap:8px;align-items:center;height:22px;padding:0 16px;margin:0;border-bottom:1px solid #8a7450;background:linear-gradient(#f4ecd8,#e9dcbd);font-size:11px}.rumor b{font-weight:bold}
+.rumor{display:flex;gap:8px;align-items:center;height:22px;padding:0 16px;margin:0;border-top:1px solid #f4ecdf;border-bottom:1px solid #9c8868;background:#e6dccb;font-size:11px}.rumor b{font-weight:bold}
 .rumor span{flex:1}.rumor button{color:#3a2a18;position:relative}.rumor button.hot{color:#1d5fd0;opacity:1}.rumor button.hot::after{content:'';position:absolute;top:0;right:0;width:6px;height:6px;border-radius:50%;background:#1d5fd0}.rumor button{width:20px;height:20px;border:0;background:none;cursor:pointer;padding:0;opacity:.75}.rumor button svg{width:16px;height:16px}
 .mbar{display:none}
-.layout{display:grid;grid-template-columns:150px minmax(0,1fr) 150px;gap:6px;padding:8px 6px 10px}
-.nav,.me{border:1px solid #9a805a;background:#c9ac7438;box-shadow:inset 0 0 0 1px #e8d6ae,inset 0 0 18px #7a582a33;padding:6px 10px 14px}
+.layout{display:grid;grid-template-columns:150px minmax(0,1fr) 150px;gap:9px;padding:10px 7px 12px}
+.nav,.me{border:1px solid #8b7759;background:transparent;box-shadow:inset 0 0 0 1px #efe5d4,1px 1px 0 #f3ebde;padding:6px 10px 14px}
 .nav h3,.me h3{font:500 16px Cinzel,"Trajan Pro",Georgia,serif;color:#3a2814;margin:12px 0 2px;letter-spacing:.5px;font-variant:small-caps;text-shadow:0 1px 0 #f0e2c0}
 .nav h3:first-child,.me h3:first-child{margin-top:2px}
 .nav ul,.me ul{list-style:none;margin:0;padding:0}
@@ -111,7 +113,7 @@ input[type=number]{width:46px;text-align:right}
 .me dt{font-weight:bold}.me dd{margin:0;font-variant-numeric:tabular-nums}.me .nm{grid-column:1/-1}
 .me ul{margin-left:8px}
 
-.panel{background:#fff;border:1px solid #111;box-shadow:0 0 0 1px #c9b083,0 0 0 2px #8a7450;padding:10px 14px 20px;min-height:600px;line-height:1.35}
+.panel{background:#fff;border:1px solid #2a2016;box-shadow:0 0 0 2px #e9dfcf,0 0 0 3px #9c8868;padding:10px 14px 20px;min-height:600px;line-height:1.35}
 .panel h2{font:17px "Arial Narrow","Liberation Sans Narrow","Trebuchet MS",Tahoma,sans-serif;font-stretch:condensed;color:#111;margin:0 0 4px;text-transform:uppercase;letter-spacing:0}
 .panel h4{font:bold 11px Verdana,sans-serif;margin:12px 0 3px}
 .panel p{margin:0 0 8px}
@@ -134,14 +136,14 @@ tr.sec td{font-weight:bold;padding-top:10px;border-bottom:1px solid #999}
 .p{color:var(--blue)}.e{color:var(--red)}
 .intro{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:14px;align-items:start}
 .intro em{display:block;font-style:italic;margin:0 0 14px 14px;font-size:12px;line-height:1.35}
-.art{max-width:260px}.art svg{width:100%;height:auto;display:block}
+.art{max-width:260px}.art svg,.art .uimg{width:100%;height:auto;display:block}
 .links{margin-top:14px}.links .lnk{display:block;margin:1px 0}.links .lnk::before{content:"▷ ";font-size:9px;color:#000}
 .back{font:bold 15px/1 Arial,sans-serif;border:0;background:none;cursor:pointer;margin-top:14px;padding:0;color:#000}
 .report{font-size:11px;line-height:1.45}
 .report .rd{font-weight:bold;margin:16px 0 4px}.report .rs{margin:8px 0 0;font-size:10px;color:#444}.report .hd{margin:0 0 10px}.report .sum{margin:8px 0 0;font-size:10px;color:#333}.report p{margin:0 0 4px}.report p{margin:0}.report .fin{margin-top:14px}.report .sys{font-style:italic;color:var(--mute)}
 .meter{height:8px}
 .sbox .lnk{display:block;margin-top:4px}
-body.pop,html:has(body.pop){background:#d9c296;overflow-x:hidden}
+body.pop,html:has(body.pop){background:#d5c5ad url(tex/pergament.jpg) 0 0/512px;overflow-x:hidden}
 body.pop #game{margin:0;width:900px;min-height:var(--gh)}
 body.pop .gframe{min-height:var(--gh);box-shadow:none;border:0;display:flex;flex-direction:column}
 body.pop .layout{flex:1}
@@ -272,13 +274,13 @@ table.shop2{width:100%;border-collapse:collapse}
 <div id="toast" role="status"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="bilder.js?v=1797068896"></script>
-<script src="config.js?v=1797068896"></script>
-<script src="net.js?v=1797068896"></script>
-<script src="data.js?v=1797068896"></script>
-<script src="engine.js?v=1797068896"></script>
-<script src="art.js?v=1797068896"></script>
-<script src="portrait.js?v=1797068896"></script>
-<script src="game.js?v=1797068896"></script>
+<script src="bilder.js?v=1797069150"></script>
+<script src="config.js?v=1797069150"></script>
+<script src="net.js?v=1797069150"></script>
+<script src="data.js?v=1797069150"></script>
+<script src="engine.js?v=1797069150"></script>
+<script src="art.js?v=1797069150"></script>
+<script src="portrait.js?v=1797069150"></script>
+<script src="game.js?v=1797069150"></script>
 </body>
 </html>
