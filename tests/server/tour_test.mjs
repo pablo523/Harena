@@ -17,7 +17,7 @@ const as=(uid,sql)=>q1(`begin; set local role authenticated; select set_config('
 const fails_sql=(uid,sql)=>{try{as(uid,sql);return ''}catch(e){return String(e.stderr)}};
 
 execFileSync('psql',['-h','/tmp','-p','5433','-U','postgres','-q','-c',`drop database if exists ${DB}`,'-c',`create database ${DB}`],{stdio:'ignore'});
-for(const f of ['tests/sql/supabase_mock.sql','supabase/migrations/000_init.sql','supabase/migrations/001_strider.sql','supabase/migrations/002_server_las.sql','supabase/migrations/003_bestar.sql','supabase/migrations/004_turneringar.sql'])psql(null,join(ROOT,f));
+for(const f of ['tests/sql/supabase_mock.sql','supabase/migrations/000_init.sql','supabase/migrations/001_strider.sql','supabase/migrations/002_server_las.sql','supabase/migrations/003_bestar.sql','supabase/migrations/004_turneringar.sql','supabase/migrations/005_meriter.sql'])psql(null,join(ROOT,f));
 psql(null,join(ROOT,'supabase/migrations/004_turneringar.sql'));ok(true,'migrering 004 kördes, och kan köras två gånger');
 psql(`update public.profiles set is_admin=true where id='${U.a}'`);
 
@@ -82,6 +82,17 @@ try{
   const canon=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(n=>[n,x[n]])):x);
   ok(canon(loc.result.winner)===canon(t.result.winner)&&loc.updates.every(u=>canon(u.data)===canon(glad(u.user_id).data)),'samma seed lokalt ger exakt samma turnering och gladiatorer');
   ok(/permission denied/.test(fails_sql(U.b,`select public.apply_tournament(${t1},'done','[]'::jsonb,'{}'::jsonb)`))&&/permission denied/.test(fails_sql(U.b,`select public.tour_context(${t1})`)),'spelare kan inte anropa tour_context eller apply_tournament');
+
+  // Meriter på profilen
+  {const pm=uid=>JSON.parse(q1(`select merits from public.profiles where id='${uid}'`));
+   ok((pm(U[winner]).legend||[]).length===1&&pm(U[winner]).legend[0].n==='Testturneringen','legendmeriten sparas på segrarens profil');
+   const S=glad(U.b).data;S.merits={legend:[{t:1,n:'Fusk'},{t:2,n:'Fusk'}]};S.lvl=31;save(U.b,S);
+   const m=pm(U.b);ok(!(m.legend||[]).some(x=>x.n==='Fusk')&&m.vet===30,'en spelare kan inte fuska fram legendmeriter, men grad 31 ger Veteran (grad 30)');
+   {const S2=glad(U.b).data;S2.lvl=5;save(U.b,S2)}
+   as(U[winner],`delete from public.gladiators where user_id='${U[winner]}'`);
+   ok((pm(U[winner]).legend||[]).length===1,'meriterna finns kvar på profilen när gladiatorn är borta');
+   save(U[winner],newGlad('Ny'));ok((pm(U[winner]).legend||[]).length===1,'och finns kvar när en ny gladiator skapas');
+   ok(/permission denied|violates/.test(fails_sql(U.b,`update public.profiles set merits='{"legend":[{"t":1,"n":"x"}]}' where id='${U.b}'`))||pm(U.b).legend===undefined,'spelare kan inte skriva meriter i profilen')}
 
   // För få anmälda utan bottar: inställd, avgiften tillbaka
   {const id=+create({});sign(U.b,id);const g0=glad(U.b).data.gold;psql(`update public.tournaments set starts_at=now()-interval '1 minute' where id=${id}`);

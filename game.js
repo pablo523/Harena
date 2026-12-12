@@ -313,16 +313,22 @@ VIEWS.skapa=function(){if(!draft)draft={step:1,name:'',race:'',gender:'Man',look
  $$('[data-t]').forEach(b=>b.onclick=()=>{d.base=Object.fromEntries(ALLK.map(k=>[k,0]));Object.assign(d.base,TEMPL[b.dataset.t]);VIEWS.skapa()});const rs=$('#rs');if(rs)rs.onclick=()=>{d.base=Object.fromEntries(ALLK.map(k=>[k,0]));VIEWS.skapa()};
  const cb=$('#cb');if(cb)cb.onclick=()=>{d.step--;VIEWS.skapa()};
  $('#cn').onclick=()=>{if(d.step<3){if(d.step===1&&!S)d.name=d.name.trim();d.step++;VIEWS.skapa();return}
-  S=fix({name:d.name.trim().slice(0,20),race:d.race,gender:d.gender,look:d.look||0,pv:d.pv||1,lvl:1,xp:0,pts:0,base:{...d.base},born:Date.now(),gold:120,tid:100,form:100,laddT:Date.now(),formT:Date.now(),school:1});S.hp=K().kp;S.tid=K().tidMax;draft=null;S.stats={};save();msg('Välkommen till gladiatorskolan! Köp ett vapen hos Torvald och utrusta dig innan första striden.');go('info')}};
+  const keep=keptMerits(S); // meriterna följer med till nästa gladiator
+  S=fix({name:d.name.trim().slice(0,20),race:d.race,gender:d.gender,look:d.look||0,pv:d.pv||1,lvl:1,xp:0,pts:0,base:{...d.base},born:Date.now(),gold:120,tid:100,form:100,laddT:Date.now(),formT:Date.now(),school:1,...(keep?{merits:keep}:{})});S.hp=K().kp;S.tid=K().tidMax;draft=null;S.stats={};save();msg('Välkommen till gladiatorskolan! Köp ett vapen hos Torvald och utrusta dig innan första striden.');go('info')}};
 const raceAb=r=>(r.ab||[]).reduce((h,x,i,a)=>i%2?h:h+`<p><b>${x}.</b> ${a[i+1]}</p>`,'');
 
 /* ================= min gladiator ================= */
 /* Meriter: synliga utmärkelser på profilen (inte samma sak som bedrifter).
    Legend: vinst i en legendturnering. Veteran: den högsta av grad 15, 30 och 45.
    Klanmeriter kommer när klanligorna finns. */
-function merits(S){const m=S.merits||{},out=[];
+// Meriterna hör till spelaren, inte till en enskild gladiator. Online ligger de på profilen
+// (profiles.merits, migrering 005) och finns kvar när gladiatorn dör eller raderas.
+// Offline följer de med till nästa gladiator. Veteran sparas som den högsta grad som har nåtts.
+function keptMerits(old){if(!old)return null;const m=JSON.parse(JSON.stringify(old.merits||{}));const v=[45,30,15].find(g=>old.lvl>=g)||0;
+ if(v>(m.vet||0))m.vet=v;return Object.keys(m).length?m:null}
+function merits(S){const m=(NET.on&&NET.user&&NET.profile&&NET.profile.merits)||S.merits||{},out=[];
  if(m.legend&&m.legend.length)out.push({n:'Legend',c:m.legend.length,d:m.legend.map(x=>`${dayStr(x.t)}: ${esc(x.n)}`)});
- const v=[45,30,15].find(g=>S.lvl>=g);if(v)out.push({n:`Veteran (grad ${v})`,c:1,d:[`Har nått grad ${v}.`]});
+ const v=Math.max(m.vet||0,[45,30,15].find(g=>S.lvl>=g)||0);if(v)out.push({n:`Veteran (grad ${v})`,c:1,d:[S.lvl>=v?`Har nått grad ${v}.`:`Nådde grad ${v} med en tidigare gladiator.`]});
  return out}
 function meritsHtml(S){const l=merits(S);return `<div class="merits"><h4 style="margin:8px 0 4px">Meriter</h4>${l.length?l.map(x=>`<details><summary>${x.n}<span class="mc">${x.c}</span></summary><div class="md">${x.d.join('<br>')}</div></details>`).join(''):'<p class="small">Inga meriter ännu.</p>'}</div>`}
 VIEWS.info=function(){const k=K(),stg=ageStage(S),days=Math.max(1,Math.ceil((Date.now()-S.born)/864e5));
@@ -495,7 +501,7 @@ let tourBusy=false;
 async function loadTours(){if(!NET.on||!NET.user||tourBusy)return false;tourBusy=true;
  try{let r=await NET.tours();const due=r.list.filter(t=>t.status==='open'&&tStart(t)<=Date.now());
   if(due.length){let mine=false;for(const t of due){mine=mine||r.sign.some(x=>x.tournament_id===t.id&&x.user_id===NET.user.id);try{await NET.fight({kind:'tour_run',tournament:t.id})}catch(e){console.warn('turnering',e)}}
-   r=await NET.tours();if(mine&&S){await saveNow();const d=await NET.loadGlad();if(d){takeServer(d);redraw()}}}
+   r=await NET.tours();if(mine&&S){await saveNow();const d=await NET.loadGlad();await NET.reloadProfile().catch(()=>{});if(d){takeServer(d);redraw()}}}
   const key=JSON.stringify([r.list.map(t=>[t.id,t.status]),r.sign.length]);const changed=key!==TOURS.key;TOURS={...r,at:Date.now(),key};return changed}
  catch(e){console.warn('turneringar',e);return false}finally{tourBusy=false}}
 function tourRefresh(){loadTours().then(ch=>{if(ch&&view==='turnering')redraw()})}

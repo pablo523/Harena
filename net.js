@@ -20,6 +20,7 @@ Object.assign(NET,{
    last=error;await new Promise(r=>setTimeout(r,600*(i+1)))}
   throw last||new Error('Servern svarar inte')},
  // Turneringar (migrering 004). Avgifter dras i databasen; svaret har gladiatorns nya läge.
+ async reloadProfile(){if(!NET.user)return null;const r=await nq(NET.sb.from('profiles').select('*').eq('id',NET.user.id).limit(1));if(r[0])NET.profile=r[0];return NET.profile},
  async tours(){const list=await nq(NET.sb.from('tournaments').select('*').order('starts_at',{ascending:false}).limit(60));
   const ids=list.map(t=>t.id);const sign=ids.length?await nq(NET.sb.from('tournament_signups').select('*').in('tournament_id',ids)):[];return {list,sign}},
  async tourCreate(p){const {data,error}=await NET.sb.rpc('tour_create',{p});if(error)throw new Error(error.message);return data},
