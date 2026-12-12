@@ -3,7 +3,7 @@
 /* ---------- egna bilder (bilder.js) ---------- */
 {const B=window.HARENA_BILDER||{},AUTO=B.auto!==false,ok=u=>typeof u==='string'&&u.trim(),q=u=>encodeURI(u.trim());
  const slug=n=>n.toLowerCase().replace(/[åä]/g,'a').replace(/ö/g,'o').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
- const pick=(u,auto)=>ok(u)?u:(AUTO?auto:'');
+ const pick=(u,auto)=>u===false?'':ok(u)?u:(AUTO?auto:'');
  let FB=0;const im=(u,c,a='',fb='')=>{if(!fb)return `<img class="uimg ${c}" src="${q(u)}" alt="${a}">`;const id='fb'+(++FB);return `<span class="ufb ${c}"><img class="uimg ${c}" src="${q(u)}" alt="${a}" onerror="var n=document.getElementById('${id}');if(n)n.hidden=false;this.remove()"><span id="${id}" hidden>${fb}</span></span>`};
  const css=[],bg=pick(B.bakgrund,'bilder/bakgrund.png'),pa=pick(B.pergament,'bilder/pergament.png');if(bg)css.push(`html,body{background-image:url("${q(bg)}");background-size:cover;background-position:center top;background-attachment:fixed}`);if(pa)css.push(`.parch{background-image:url("${q(pa)}") !important;background-size:600px !important;background-repeat:repeat !important}`);
  if(css.length){const st=document.createElement('style');st.textContent=css.join('\n');document.head.appendChild(st)}

@@ -1,6 +1,8 @@
 /* =====================================================================
    HARENA – DINA EGNA BILDER
    =====================================================================
+   Skriv false (utan citattecken) för att stänga av en bild helt.
+
    ENKLAST: Ladda upp dina bilder till mappen "bilder" i GitHub-repot
    (Add file → Upload files) med EXAKT de filnamn som står nedan.
    Spelet hittar dem automatiskt. Finns ingen bild används spelets
@@ -87,7 +89,7 @@
 window.HARENA_BILDER = {
   auto: true,      // sätt till false om spelet INTE ska leta efter bilder automatiskt
 
-  bakgrund: 'bilder/bakgrund.jpg', pergament: 'bilder/pergament-tile.jpg', banner: 'bilder/banner.jpg', hjalte: 'bilder/hjalte.jpg', maskot: 'bilder/maskot-liten.png', logga: '',
+  bakgrund: 'bilder/bakgrund.jpg', pergament: false, banner: 'bilder/banner.jpg', hjalte: 'bilder/hjalte.jpg', maskot: 'bilder/maskot-liten.png', logga: '',
   portratt: {},    // t.ex. { man: 'bilder/min-manniska.jpg' }
   bestar: {},      // t.ex. { 'Ung tiger': 'bilder/tiger.jpg' }
   kopman: {},      // t.ex. { torv: 'bilder/torvald.jpg' }
