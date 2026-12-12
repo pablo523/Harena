@@ -11,7 +11,7 @@
  if(u1)window.bannerArt=bannerArt=()=>im(u1,'ban','Harena',BN());if(u2)window.heroArt=heroArt=()=>im(u2,'hero','Gladiatorer på arenan',HE());if(u3)window.krax=krax=()=>im(u3,'krax','Krax',KR());
  const P0=portrait,pr=B.portratt||{};window.portrait=portrait=(rid,o={})=>{const fem=o.g==='Kvinna',u=pick(fem?pr[rid+'_kvinna']:pr[rid],`bilder/${rid}${fem?'_kvinna':''}.png`);return u?im(u,'port','',P0(rid,o)):P0(rid,o)};
  const BA=beastArt,bs=B.bestar||{};window.beastArt=beastArt=b=>{const u=pick(bs[b.n],`bilder/${slug(b.n)}.png`);return u?im(u,'beast',b.n,BA(b)):BA(b)};
- window.HB_P0=P0;const lg=pick(B.logga,'bilder/logga.png');if(lg){const l=document.querySelector('.ghead .lg');if(l){const t=l.innerHTML;l.innerHTML=im(lg,'lgimg','Harena Gladiator',t)}}
+ window.HB_P0=P0;const lg=pick(B.logga,'bilder/logga.png');if(lg){const l=document.querySelector('.ghead .lg');if(l){l.classList.add('withemb');l.insertAdjacentHTML('afterbegin',im(lg,'lgimg','',''))}}
  const km=B.kopman||{};window.HB_MERCH=id=>pick(km[id],`bilder/kopman-${id}.png`);window.HB_IM=im;window.HB_OK=ok;}
 const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
 function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>el.classList.remove('on'),3000)}
