@@ -91,7 +91,7 @@
 window.HARENA_BILDER = {
   auto: true,      // sätt till false om spelet INTE ska leta efter bilder automatiskt
 
-  slumpduell: '', spela: '', bakgrund: 'bilder/bakgrund.jpg', pergament: false, banner: 'bilder/banner.jpg', hjalte: 'bilder/hjalte.jpg', maskot: 'bilder/maskot-liten.png', logga: 'bilder/logga-emblem.png',
+  slumpduell: 'bilder/slumpduell.jpg', spela: 'bilder/spela.jpg', bakgrund: 'bilder/bakgrund.jpg', pergament: false, banner: 'bilder/banner.jpg', hjalte: 'bilder/hjalte.jpg', maskot: 'bilder/maskot-liten.png', logga: 'bilder/logga-emblem.png',
   portratt: { man:'bilder/sm/man.jpg', man_kvinna:'bilder/sm/man_kvinna.jpg', alv:'bilder/sm/alv.jpg', alv_kvinna:'bilder/sm/alv_kvinna.jpg' },
   bestar: {},      // t.ex. { 'Ung tiger': 'bilder/tiger.jpg' }
   kopman: {},      // t.ex. { torv: 'bilder/torvald.jpg' }
