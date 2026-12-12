@@ -116,11 +116,9 @@ document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.clos
 function reqTxt(t){const k=K();const o=[];if(t.req.lv)o.push(`<span class="${S.lvl>=t.req.lv?'':'e'}">grad ${t.req.lv}</span>`);if(t.req.str)o.push(`<span class="${k.e.str>=t.req.str?'':'e'}">styrka ${t.req.str}</span>`);return o.join(', ')}
 
 /* ================= tid: ladd, form, sjukstuga, världen ================= */
-const LADD=3*MIN;
+const LADD=RULES.LADD_MS;
 function tick(){const now=Date.now();
- if(S){const k=K();S.laddT??=now;const n=Math.floor((now-S.laddT)/LADD);if(n>0){S.hp=Math.min(k.kp,S.hp+Math.round(k.kp*.34*n));S.tid=Math.min(k.tidMax,S.tid+13*n);S.laddT+=n*LADD}
-  S.formT??=now;const f=Math.floor((now-S.formT)/(10*MIN));if(f>0){S.form=Math.min(100,S.form+5*f);S.formT+=f*10*MIN}
-  S.mix=S.mix.filter(m=>m.until>now);S.hp=Math.min(S.hp,k.kp);S.tid=Math.min(S.tid,k.tidMax)}
+ if(S){const k=K();Object.assign(S,RULES.regen(S,k.kp,k.tidMax,now));S.mix=S.mix.filter(m=>m.until>now)}
  worldTick(now);if(S)resolveEvents(now);save()}
 function worldTick(now){const w=W(),h=(now-w.t)/HOUR;if(h<.02)return;w.t=now;
  if(!NET.on)BUILD.forEach(b=>{const s=w.build[b.id],nx=b.lv[s.lv];if(!nx)return;s.p=Math.min(1,(s.p||0)+h*.04);if(s.p>=1&&(s.r||0)>=0){finishBuild(b,s)}});
@@ -146,35 +144,34 @@ const curPet=()=>null;
 const tacOpt=()=>({tac:S.tac,give:S.give/100,isP:true,hp:S.hp,maxR:K().rounds,pet:curPet()});
 function canFight(cost=10){tick();if(S.dead){toast('Din gladiator är död.');return false}if(S.sick&&S.sick>Date.now()){toast('Du ligger på sjukstugan.');return false}
  if(S.hp<K().kp*.2){toast('Du har för lite KP. Vänta på nästa ladd eller besök Läkekonstens sal.');return false}if(S.tid<cost){toast(`Du har för lite tid (${S.tid} rundor).`);return false}return true}
-function xpGain(x){const k=K();if(S.race==='odl')return Math.round(x);return Math.round(x*(1+k.e.inl/250+(k.xpP||0)/100))}
-function gainXp(x){S.xp+=x;let up=0;while(S.lvl<60&&S.xp>=XPNEXT[S.lvl-1]){S.xp-=XPNEXT[S.lvl-1];S.lvl++;S.pts+=PER_LVL;up++;const k=K();S.hp=k.kp;
-  [4,10,15,20,26,35,45].forEach(g=>{if(S.lvl>=g)ach('g'+g)});if(S.lvl===4)msg('Du har tagit gladiatorexamen och lämnar gladiatorskolan! Nu väntar arenan: slumpdueller, utmaningar, lagspel och bestar.')}return up}
+function xpGain(x){const k=K();return RULES.xpBonus(x,S.race,k.e.inl,k.xpP)}
+function gainXp(x){const l0=S.lvl,r=RULES.levelUp(S.lvl,S.xp,S.pts,x);S.lvl=r.lvl;S.xp=r.xp;S.pts=r.pts;if(r.up){S.hp=K().kp;
+  [4,10,15,20,26,35,45].forEach(g=>{if(S.lvl>=g)ach('g'+g)});if(l0<4&&S.lvl>=4)msg('Du har tagit gladiatorexamen och lämnar gladiatorskolan! Nu väntar arenan: slumpdueller, utmaningar, lagspel och bestar.')}return r.up}
 function ach(id){if(S.ach.includes(id))return;S.ach.push(id);const a=ACH.find(x=>x.id===id);if(a)msg(`Ny bedrift: ${a.n}!`)}
 function after(res,P,kind,opp,extra={}){ // P = spelarens fighter
- LASTWIN=res.winA;const won=res.winA,lvO=opp.lvl||1,ratio=clamp(lvO/S.lvl,.5,1.8);let g=0,xp=0,lines=[];
- const cost=Math.min(S.tid,Math.max(5,res.rounds));S.tid-=cost;
+ LASTWIN=res.winA;const won=res.winA,lvO=opp.lvl||1;let g=0,xp=0,lines=[];
+ const cost=RULES.fightCost(S.tid,res.rounds);S.tid-=cost;
  st('fights');ach('first');if(kind==='team'||kind==='adv'||extra.team){st('team');ach('team');if(won)ach('teamwin');if(S.stats.team>=50)ach('team50');if(S.stats.team>=150)ach('team150')}
  if(won){st('wins');ach('firstwin')}else st('loss');
  if(P.st.maxhit>=35)ach('hit35');if(P.st.maxhit>=90)ach('hit90');if(P.st.dodge>4)ach('dodge4');if(P.st.dodge>12)ach('dodge12');if(P.st.par>4)ach('par4');if(P.st.par>12)ach('par12');if(P.st.blk>6)ach('blk6');if(P.st.blk>16)ach('blk16');if(won&&P.st.dt===0)ach('untouch');
  if(res.mvp===P&&extra.team){ach('mvp');st('mvp')}
  if(P.role){st('role_'+P.role);const n=S.stats['role_'+P.role];if(P.role==='prov'){if(n>=25)ach('prov25');if(n>=75)ach('prov75')}if(P.role==='dmg'){if(n>=25)ach('dmg25');if(n>=75)ach('dmg75')}if(P.role==='lead'){if(n>=25)ach('lead25');if(n>=75)ach('lead75')}}
  st('dd',P.st.dd);st('dt',P.st.dt);
- if(kind==='school'){xp=won?18+S.school*7:5;g=won?2+S.school:0}
- else if(kind==='beast'){const b=extra.beast;xp=won?Math.round(b.xp*(1+lvO/10)):6;g=won?b.g+Math.round(lvO/3):0;if(won){st('beasts');if(S.stats.beasts>500)ach('beast500');const l=b.loot.length&&Math.random()<.45?pick(b.loot):null;if(l){addMat(l);lines.push(`Du hittar ${MAT[l].n.toLowerCase()} bland resterna.`)}}}
- else{xp=won?Math.round((40+lvO*9)*ratio*(extra.team?1.3:1)):12;g=won?Math.round((6+lvO*2.5)*ratio):0}
- if(extra.xpMult)xp=Math.round(xp*extra.xpMult);if(extra.gMult)g=Math.round(g*extra.gMult);
+ ({xp,g}=RULES.baseReward(kind,won,lvO,S.lvl,{school:S.school,beast:extra.beast,team:extra.team,xpMult:extra.xpMult,gMult:extra.gMult}));
+ if(kind==='beast'&&won){const b=extra.beast;st('beasts');if(S.stats.beasts>500)ach('beast500');const l=b.loot.length&&Math.random()<.45?pick(b.loot):null;if(l){addMat(l);lines.push(`Du hittar ${MAT[l].n.toLowerCase()} bland resterna.`)}}
  xp=xpGain(xp);S.gold+=g;
  S.hp=Math.max(0,P.hp);
- if(!extra.noForm){S.form=Math.max(30,S.form-Math.round((won?3:6)*(1-K().e.dis/400)))}
+ if(!extra.noForm){S.form=RULES.formAfter(S.form,won,K().e.dis)}
  // fallen?
- if(P.out==='down'&&kind!=='school'){if(extra.death){die(lines);}
-  else{const r=Math.random();if(r<.1)die(lines);else{S.sick=Date.now()+20*MIN;S.hp=1;st('sick');ach('sickself');lines.push(`<b class="e">${esc(S.name)} bärs ut på en bår och skickas till sjukstugan i 20 minuter.</b>`)}}}
- if(P.out==='down'&&kind==='school')S.hp=Math.max(1,Math.round(K().kp*.1));
+ if(P.out==='down'){const inj=kind==='school'?'school':extra.death?'die':RULES.injury(kind,false,Math.random());
+  if(inj==='die')die(lines);
+  else if(inj==='sick'){S.sick=Date.now()+RULES.SICK_MS;S.hp=1;st('sick');ach('sickself');lines.push(`<b class="e">${esc(S.name)} bärs ut på en bår och skickas till sjukstugan i 20 minuter.</b>`)}
+  else S.hp=Math.max(1,Math.round(K().kp*.1))}
  // fiender som föll
- (extra.real?[]:(extra.foes||[])).forEach(f=>{if(f.out==='down'&&f.race!=='best'&&kind!=='school'){if(extra.death||Math.random()<.08){ach('kill');st('kills');lines.push(`${esc(f.name)} andas inte längre.`)}else{ach('sick');st('sent');lines.push(`${esc(f.name)} bärs ut till sjukstugan.`)}}});
- if(P.fav!=null&&!S.dead){const fl=P.fav<10?'iskall':P.fav<30?'ljum':P.fav<55?'varm':P.fav<80?'het':'extatisk';const gift=P.fav>=40?Math.round(P.fav/100*(4+S.lvl*1.5)):0;S.gold+=gift;S.pop+=Math.round(P.fav/10);if(P.fav>=85)ach('crowd');lines.push(`Publiken var ${fl} (${P.fav})${gift?` och kastade ${gift} silvermynt ner på sanden`:''}. Popularitet +${Math.round(P.fav/10)}.`)}
+ (extra.real?[]:(extra.foes||[])).forEach(f=>{if(f.out==='down'&&f.race!=='best'&&kind!=='school'){if(RULES.foeDown(extra.death,extra.death?1:Math.random())==='kill'){ach('kill');st('kills');lines.push(`${esc(f.name)} andas inte längre.`)}else{ach('sick');st('sent');lines.push(`${esc(f.name)} bärs ut till sjukstugan.`)}}});
+ if(P.fav!=null&&!S.dead){const cw=RULES.crowd(P.fav,S.lvl),fl=cw.word,gift=cw.gift;S.gold+=gift;S.pop+=cw.pop;if(P.fav>=85)ach('crowd');lines.push(`Publiken var ${fl} (${P.fav})${gift?` och kastade ${gift} silvermynt ner på sanden`:''}. Popularitet +${Math.round(P.fav/10)}.`)}
  if(P.pet){const pp=S.pets.find(x=>x.u===S.petOn);if(pp){pp.xp=(pp.xp||0)+(won?2:1);if(pp.lvl<20&&pp.xp>=pp.lvl*5){pp.xp=0;pp.lvl++;lines.push(`<b>${esc(petStats(pp).name)} når grad ${pp.lvl}!</b>`);if(pp.lvl>=10)ach('petlv')}if(P.pet.hp<=0){pp.inj=Date.now()+15*MIN;lines.push(`${esc(petStats(pp).name)} är skadad och måste vila i 15 minuter.`)}}}
- if(S.clan&&S.clanLar)xp=Math.round(xp*(1+S.clanLar*.02));const up=S.dead?0:gainXp(xp);
+ if(S.clan)xp=RULES.clanXp(xp,S.clanLar);const up=S.dead?0:gainXp(xp);
  if(!S.dead)lines.unshift(won?`<b class="p">${esc(S.name)}</b> får ${xp} erfarenhetspoäng och ${g} silvermynt för bragden.`:`<b class="p">${esc(S.name)}</b> får ${xp} erfarenhetspoäng och 0 silvermynt som ersättning för mödan trots förlusten.`);
  if(!S.dead)lines.push(`Striden varade i ${res.rounds} rundor och kostade ${cost} rundor tid.`);
  if(up)lines.push(`<b class="p">${esc(S.name)} stiger till grad ${S.lvl}!</b>`);
@@ -185,7 +182,7 @@ function after(res,P,kind,opp,extra={}){ // P = spelarens fighter
  const rep=head+res.out.join('')+`<div class="rcard rend">${fin}<div class="fin">${lines.map(l=>`<p>${l}</p>`).join('')}</div>${res.sum.join('')}</div>`;
  const now=Date.now(),cat=histCat(kind,extra.title||'');trackFight(cat,won,res,P,opp,now,!!extra.real);
  S.hist.unshift({t:now,n:extra.title||opp.name,w:won,rep,c:cat,r:res.rounds,dd:P.st.dd,dt:P.st.dt,mx:P.st.maxhit,xp:S.dead?0:xp,g,ol:opp.lvl||null,or:opp.race||null,up:up||0});S.hist=S.hist.slice(0,50);lastRep=rep;save();saveNow();return rep}
-function die(lines){const canUndead=bLv('kop')>=2;if(S.race!=='odo'&&canUndead){S.race='odo';S.hp=1;S.sick=Date.now()+30*MIN;lines.push(`<b class="e">${esc(S.name)} dör i sanden ... men reser sig igen som odöd!</b>`);msg('Din gladiator har dött och återuppstått som odöd.')}
+function die(lines){if(RULES.deathResult(S.race,bLv('kop')>=2)==='undead'){S.race='odo';S.hp=1;S.sick=Date.now()+RULES.UNDEAD_SICK_MS;lines.push(`<b class="e">${esc(S.name)} dör i sanden ... men reser sig igen som odöd!</b>`);msg('Din gladiator har dött och återuppstått som odöd.')}
  else{S.dead=Date.now();lines.push(`<b class="e">${esc(S.name)} har dött. Vila i frid.</b>`);W().grave??=[];W().grave.unshift({n:S.name,r:S.race,lv:S.lvl,at:Date.now()});msg('Din gladiator har dött.')}}
 function showReport(rep,back){sfxFight(rep);render(P(`<div class="report">${cleanReport(rep)}</div><div class="row" style="margin-top:12px"><button class="btn" id="back">Tillbaka</button>${S.pts?'<button class="btn" data-v="poang">Fördela poäng</button>':''}</div>`,'Stridsrapport'));chrome();$('#back').onclick=()=>go(back)}
 function duel(opp,kind,back,extra={}){if(!canFight())return;const P=mkF(S,0,tacOpt());const E=extra.fighter||mkF(opp,1,{give:extra.death?0:.15,tac:opp.tac});
@@ -845,7 +842,7 @@ function tgFight(g){const st=g.settings,per=st.per||2,me=myId();let slots=g.slot
  const rep=`<p class="hd"><b>typ:</b> lagspel – ${esc(g.name)}<br><b>info:</b> En match mellan ${T[0].length+T[1].length} deltagare. Utspelades ${new Date().toLocaleString('sv-SE')}.</p><p class="hd"><b>Lag 1</b><br>${T[0].map(who).join('<br>')}</p><p class="hd"><b>Lag 2</b><br>${T[1].map(who).join('<br>')}</p>${res.out.join('')}<div class="rcard rend"><p class="fin"><b>Lag ${won+1} går segrande ur striden!</b></p>${res.sum.join('')}</div>`;
  return {rep,result:{win:won,rounds:res.rounds,per:per2}}}
 function tgClaim(g,show){if(S.myTg&&S.myTg.id===g.id){S.myTg=null;save()}S.tgClaimed=S.tgClaimed||[];if(S.tgClaimed.includes(g.id))return;const me=(g.result&&g.result.per||{})[myId()];if(!me)return;S.tgClaimed=[g.id,...S.tgClaimed].slice(0,60);
- const lv=S.lvl,won=me.won,xp=won?Math.round(25+lv*7):Math.round(8+lv*2.5),gold=won?10+lv*3:0;S.gold+=gold;const up=gainXp(xp);st(won?'wins':'loss');st('team');ach('team');if(won)ach('teamwin');S.tid=Math.max(0,S.tid-Math.min(S.tid,g.result.rounds||5));S.hp=Math.max(1,Math.min(K().kp,me.hp));
+ const won=me.won,{xp,gold}=RULES.teamReward(S.lvl,won);S.gold+=gold;const up=gainXp(xp);st(won?'wins':'loss');st('team');ach('team');if(won)ach('teamwin');S.tid=Math.max(0,S.tid-Math.min(S.tid,g.result.rounds||5));S.hp=Math.max(1,Math.min(K().kp,me.hp));
  const extra=`<p class="fin"><b>${esc(S.name)}</b> ${won?`vann och får ${xp} erfarenhet och ${gold} silvermynt.`:`förlorade men får ${xp} erfarenhet för mödan.`}${up?` <b>${esc(S.name)} stiger till grad ${S.lvl}!</b>`:''}</p>`;
  S.hist.unshift({t:Date.now(),n:'Lagspel: '+g.name,w:won,rep:(g.report||'')+extra,c:'team'});S.hist=S.hist.slice(0,50);save();if(show){LASTWIN=won;showReport((g.report||'')+extra,'lagspel')}else msg(`Lagspelet "${g.name}" är avgjort: ${won?'ditt lag vann':'ditt lag förlorade'}.`)}
 async function tgCheckMine(){if(!NET.on||!NET.user||!S)return;try{if(S.myTg){const g=await NET.tgGet(S.myTg.id);if(!g||g.status!=='open'||!g.slots.some(x=>x.uid===myId())){if(!g||g.status!=='done'){S.myTg=null;save();chrome()}}}const l=await NET.tgMine(Date.now()-3*864e5);l.forEach(g=>tgClaim(g,false))}catch(e){}}

@@ -22,6 +22,19 @@ python3 tests/browser/fas1_test.py
 
 Testerna kör spelet mot en attrapp av Supabase (`tests/browser/mock-supabase.js`) som sparar sina tabeller i webbläsarens lagring, så att två flikar delar samma data. De täcker sparning med version, sanering av rapporter, skyddade fält, versionskonflikter, två flikar, utmaning av riktig spelare, klaner och lagspel.
 
+## Stridsmotorn och spelreglerna (fas 2)
+
+```
+node --test tests/engine/
+python3 tests/browser/fas2_regler_test.py
+```
+
+`tests/engine/motor.test.mjs` testar att samma seed ger samma strid, att motorn fungerar utan seed, att striderna blir exakt som före fas 2 (jämfört med `tests/engine/fixtures/`), att händelserna går ihop med KP i slutet, grova balansgränser, att `rules.js` räknar som den gamla koden och att `fix()` klarar gamla sparfiler.
+
+`fas2_regler_test.py` kör spelets belöningslogik i webbläsaren med koden före och efter fas 2, med samma slump och klocka, och jämför gladiatorn och rapporten efter varje strid.
+
+Om `data.js`, `engine.js` eller `rules.js` ändras måste `core.mjs` byggas om: `node tools/bygg-karna.mjs`. Testerna säger till om den är inaktuell.
+
 ## Balans
 
 ```
