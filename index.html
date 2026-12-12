@@ -94,7 +94,7 @@ input[type=number]{width:46px;text-align:right}
 .ghead .lg small{display:block;font:700 12px Cinzel,"Trajan Pro",Georgia,serif;margin-left:34px;letter-spacing:2px;text-transform:uppercase}
 .ghead .lg b{display:block;font:500 29px/1.05 Cinzel,"Trajan Pro",Georgia,serif;letter-spacing:1.5px;margin-top:0;text-transform:uppercase}
 .rumor{display:flex;gap:8px;align-items:center;height:22px;padding:0 16px;margin:0;border-bottom:1px solid #8a7450;background:linear-gradient(#f4ecd8,#e9dcbd);font-size:11px}.rumor b{font-weight:bold}
-.rumor span{flex:1}.rumor button{width:20px;height:20px;border:0;background:none;cursor:pointer;padding:0;opacity:.75}.rumor button svg{width:16px;height:16px}
+.rumor span{flex:1}.rumor button{color:#3a2a18;position:relative}.rumor button.hot{color:#1d5fd0;opacity:1}.rumor button.hot::after{content:'';position:absolute;top:0;right:0;width:6px;height:6px;border-radius:50%;background:#1d5fd0}.rumor button{width:20px;height:20px;border:0;background:none;cursor:pointer;padding:0;opacity:.75}.rumor button svg{width:16px;height:16px}
 .mbar{display:none}
 .layout{display:grid;grid-template-columns:150px minmax(0,1fr) 150px;gap:6px;padding:8px 6px 10px}
 .nav,.me{border:1px solid #9a805a;background:#c9ac7438;box-shadow:inset 0 0 0 1px #e8d6ae,inset 0 0 18px #7a582a33;padding:6px 10px 14px}
@@ -225,7 +225,7 @@ tr.det td{background:#fffbe9!important}
 <div id="game" hidden>
 <div class="gframe parch">
 <header class="ghead"><div class="lg"><small>Harena</small><b>Gladiator</b></div></header>
-<div class="rumor"><span id="rumor"></span><button id="toPortal" title="Till portalen" aria-label="Till portalen"><svg viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="12" r="8" fill="none" stroke="#3a2a18" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="#3a2a18"/></svg></button><button id="snd" title="Ljud av/på" aria-label="Ljud av/på"></button><button id="toTop" title="Ärans sal" aria-label="Ärans sal"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M3 18V8l4 4 5-7 5 7 4-4v10z" fill="none" stroke="#3a2a18" stroke-width="2"/></svg></button></div>
+<div class="rumor"><span id="rumor"></span><button id="toPortal" title="Utmaningar" aria-label="Utmaningar"><svg viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg></button><button id="snd" title="Ljud av/på" aria-label="Ljud av/på"></button><button id="toTop" title="Turneringar" aria-label="Turneringar"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M3 18V8l4 4 5-7 5 7 4-4v10z" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>
 <div class="mbar"><button class="ham" id="ham" aria-label="Öppna menyn" aria-expanded="false">☰</button><div class="ttl">HARENA<small id="mrank"></small></div><div class="row" style="gap:8px;flex-wrap:nowrap"><div class="st" id="mst"></div><button class="pic" id="mpic" aria-label="Min gladiator"></button></div></div>
 <div class="layout">
 <nav class="nav parch" id="nav" aria-label="Spelmeny"></nav>
@@ -239,13 +239,13 @@ tr.det td{background:#fffbe9!important}
 <div id="toast" role="status"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="bilder.js?v=1797068274"></script>
-<script src="config.js?v=1797068274"></script>
-<script src="net.js?v=1797068274"></script>
-<script src="data.js?v=1797068274"></script>
-<script src="engine.js?v=1797068274"></script>
-<script src="art.js?v=1797068274"></script>
-<script src="portrait.js?v=1797068274"></script>
-<script src="game.js?v=1797068274"></script>
+<script src="bilder.js?v=1797068331"></script>
+<script src="config.js?v=1797068331"></script>
+<script src="net.js?v=1797068331"></script>
+<script src="data.js?v=1797068331"></script>
+<script src="engine.js?v=1797068331"></script>
+<script src="art.js?v=1797068331"></script>
+<script src="portrait.js?v=1797068331"></script>
+<script src="game.js?v=1797068331"></script>
 </body>
 </html>
