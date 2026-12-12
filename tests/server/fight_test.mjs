@@ -31,7 +31,9 @@ psql(null,join(ROOT,'supabase/migrations/001_strider.sql'));
 ok(true,'migrering 001 kördes utan fel');
 psql(null,join(ROOT,'supabase/migrations/001_strider.sql'));
 ok(true,'migrering 001 kan köras två gånger');
-psql('grant select on all tables in schema public to service_role'); // som i Supabase
+// service_role får inga rättigheter automatiskt (så är det i det riktiga projektet)
+psql('revoke all on all tables in schema public from service_role');
+psql(null,join(ROOT,'supabase/migrations/002_server_las.sql'));
 
 // ---- kärnan (samma kod som servern) för att räkna lokalt ----
 const tmp=mkdtempSync(join(tmpdir(),'harena-'));

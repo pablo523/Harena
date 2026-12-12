@@ -18,7 +18,8 @@ Alla filer körs i Supabase: **SQL Editor → New query**, klistra in hela filen
 
 1. `migrations/001_strider.sql` – tabellerna `actions` och `fights` och funktionen `apply_fight`. Rättar också att en död gladiator inte gick att spara. Ingen data töms.
 2. Edge Function **fight**: Supabase → **Edge Functions → Deploy a new function → Via Editor**. Döp den till `fight`, ersätt allt i `index.ts` med innehållet i `functions/fight/index.ts` och tryck **Deploy**. Låt "Verify JWT" vara påslaget.
-3. Servern används först när flödet slås på i `config.js` (`serverstrid`).
+3. `migrations/002_server_las.sql` – ger servern läsrätt till gladiatorerna.
+4. Servern används först när flödet slås på i `config.js` (`serverstrid`).
 
 Backa: sätt `serverstrid:{}` i `config.js`, kör `migrations/001_strider_down.sql` och ta bort funktionen.
 
