@@ -1,60 +1,94 @@
 /* =====================================================================
    HARENA – DINA EGNA BILDER
    =====================================================================
-   Så här byter du en bild:
-   1. Ladda upp bilden till mappen "bilder" i ditt GitHub-repo
-      (Add file → Upload files).
-   2. Skriv filnamnet mellan citattecknen här nedan, t.ex.
-         banner: 'bilder/banner.jpg',
-   3. Spara (Commit changes). Efter någon minut syns bilden i spelet.
+   ENKLAST: Ladda upp dina bilder till mappen "bilder" i GitHub-repot
+   (Add file → Upload files) med EXAKT de filnamn som står nedan.
+   Spelet hittar dem automatiskt. Finns ingen bild används spelets
+   egen ritade bild, så inget går sönder.
 
-   Lämnar du '' (tomt) används spelets egna ritade bild.
-   Stora och små bokstäver i filnamnet måste stämma exakt.
+   Alla filnamn: små bokstäver, inga å/ä/ö, inga mellanslag, .png
+
+   SIDAN
+     bakgrund.png       ytan runt hela sidan (stor bild)
+     pergament.png      pergamentet i sidokolumner/sidhuvud (mönster)
+     banner.png         stora bilden överst på startsidan (9:2)
+     hjalte.png         bilden under "Välkommen" (2:1)
+     maskot.png         korpen Krax (genomskinlig)
+     logga.png          loggan i spelet (genomskinlig, bred)
+
+   PORTRÄTT (stående 5:6)
+     man.png  alv.png  dva.png  gob.png  ork.png  tro.png  odl.png  odo.png
+     Kvinnor: man_kvinna.png, alv_kvinna.png, dva_kvinna.png osv.
+     (man=människa, dva=dvärg, gob=goblin, tro=troll, odl=ödleman, odo=odöd)
+
+   KÖPMÄN (kvadratiska)
+     kopman-torv.png  Torvald Städhammare     kopman-eler.png  Elerin Lövsång
+     kopman-grus.png  Grusk Benbrytare        kopman-ssar.png  Ssarik Glödtunga
+     kopman-mast.png  Mästersmeden Kvirr      kopman-livi.png  Adelsdamen Livia
+     kopman-mort.png  Gravgrävaren Morte      kopman-djur.png  Djurtämjaren Brokk
+     kopman-ylva.png  Ylva Vägfarare
+
+   BESTAR OCH SKOLANS MOTSTÅNDARE (kvadratiska)
+     halvsvulten-ratta.png        Halvsvulten råtta
+     ilsken-gas.png               Ilsken gås
+     vilsen-bonde.png             Vilsen bonde
+     hungrig-varg.png             Hungrig varg
+     ung-tiger.png                Ung tiger
+     bradmogen-goblin.png         Brådmogen goblin
+     desertor.png                 Desertör
+     vildhund.png                 Vildhund
+     goblin.png                   Goblin
+     gammal-arenaveteran.png      Gammal arenaveteran
+     enhorningsfol.png            Enhörningsföl
+     vildsvin.png                 Vildsvin
+     skogstroll.png               Skogstroll
+     sandvirvel.png               Sandvirvel
+     drakorm.png                  Drakorm
+     grottbjorn.png               Grottbjörn
+     tiger.png                    Tiger
+     erfaren-goblin.png           Erfaren goblin
+     harpya.png                   Harpya
+     rasande-svartalv.png         Rasande svartalv
+     drakyngling.png              Drakyngling
+     ond-ande.png                 Ond ande
+     skogsra.png                  Skogsrå
+     drakprast.png                Drakpräst
+     stridselefant.png            Stridselefant
+     sabeltandad-tiger.png        Sabeltandad tiger
+     liten-trehorning.png         Liten trehörning
+     goblinsk-jagare.png          Goblinsk jägare
+     smadjavul.png                Smådjävul
+     lindorm.png                  Lindorm
+     cyklop.png                   Cyklop
+     rod-drake.png                Röd drake
+     totemtroll.png               Totemtroll
+     silverbjorn.png              Silverbjörn
+     kattare.png                  Kättare
+     bla-drake.png                Blå drake
+     trehovdad-hydra.png          Trehövdad hydra
+     monstruos-noshorning.png     Monstruös noshörning
+     jatteskalbagge.png           Jätteskalbagge
+     havsjatte.png                Havsjätte
+     gul-drake.png                Gul drake
+     helvetesspindel.png          Helvetesspindel
+     ent.png                      Ent
+     drakfanatiker.png            Drakfanatiker
+     gron-drake.png               Grön drake
+     svart-drake.png              Svart drake
+     banshee.png                  Banshee
+     nattvandrare.png             Nattvandrare
+     draug.png                    Draug
+     dodsmal.png                  Dödsmal
+
+   Vill du använda ett annat filnamn kan du skriva det nedan,
+   t.ex. banner: 'bilder/min-banner.jpg'
    ===================================================================== */
 
 window.HARENA_BILDER = {
+  auto: true,      // sätt till false om spelet INTE ska leta efter bilder automatiskt
 
-  // ---- Hela sidan ---------------------------------------------------
-  bakgrund:  '',   // Bakgrunden runt hela sidan (den grå ytan). Mönster eller stor bild.
-  pergament: '',   // Pergamentet i sidokolumner och sidhuvud. Gärna en bild som går att upprepa.
-
-  // ---- Startsidan (portalen) ----------------------------------------
-  banner:    '',   // Stora bilden högst upp på startsidan. Bäst: 900 × 200 px.
-  hjalte:    '',   // Bilden under "Välkommen". Bäst: 560 × 260 px.
-  maskot:    '',   // Korpen Krax till höger. Bäst: 200 × 220 px, genomskinlig PNG.
-
-  // ---- Spelet --------------------------------------------------------
-  logga:     '',   // Loggan "HARENA GLADIATOR" uppe till vänster. Bäst: 400 × 60 px, genomskinlig PNG.
-
-  // Porträtt för varje ras (används i Min gladiator och när man skapar gladiator).
-  // Bäst: 500 × 600 px (stående). Lägg till "_kvinna" för kvinnliga, t.ex. man_kvinna.
-  portratt: {
-    man: '', man_kvinna: '',
-    alv: '', alv_kvinna: '',
-    dva: '', dva_kvinna: '',   // dvärg
-    gob: '', gob_kvinna: '',   // goblin
-    ork: '', ork_kvinna: '',
-    tro: '', tro_kvinna: '',   // troll
-    odl: '', odl_kvinna: '',   // ödleman
-    odo: '', odo_kvinna: '',   // odöd
-  },
-
-  // Bestar: skriv bestens namn exakt som i spelet. Bäst: 400 × 400 px.
-  bestar: {
-    // 'Ung tiger': 'bilder/ung-tiger.jpg',
-    // 'Röd drake': 'bilder/rod-drake.jpg',
-  },
-
-  // Köpmän. Bäst: 400 × 400 px.
-  kopman: {
-    torv: '',  // Torvald Städhammare
-    eler: '',  // Elerin Lövsång
-    grus: '',  // Grusk Benbrytare
-    ssar: '',  // Ssarik Glödtunga
-    mast: '',  // Mästersmeden Kvirr
-    livi: '',  // Adelsdamen Livia
-    mort: '',  // Gravgrävaren Morte
-    djur: '',  // Djurtämjaren Brokk
-    ylva: '',  // Ylva Vägfarare
-  },
+  bakgrund: '', pergament: '', banner: '', hjalte: '', maskot: '', logga: '',
+  portratt: {},    // t.ex. { man: 'bilder/min-manniska.jpg' }
+  bestar: {},      // t.ex. { 'Ung tiger': 'bilder/tiger.jpg' }
+  kopman: {},      // t.ex. { torv: 'bilder/torvald.jpg' }
 };
