@@ -162,7 +162,7 @@ function battle(A,B,opt={}){
     if(!hand)continue;moved=true;f.attacked=true;attack(f,T,hand);flush();petAct(f);flush();if(!alive(A).length||!alive(B).length)break}
    if(!alive(A).length||!alive(B).length)break}
   flush();
-  if(watch){const r=watch.rs;out.push(`<div class="rs"><div class="rs1">ⓘ KP vid rundans slut: ${Math.max(0,watch.hp)}/${watch.max}${watch.pet?` · ${esc(watch.pet.name)}: ${watch.pet.hp}/${watch.pet.max} KP`:''}</div><div class="rs2">Delade ut totalt ${r.dd} i skada, tog emot ${r.dt} skada, hade en högsta skada på ${r.max}, undvek ${r.dodge} attacker, parerade ${r.par} attacker, blockerade ${r.blk} attacker och missade ${r.miss} attacker. Publikens gunst: ${favL(watch.fav)}.</div></div>`)}
+  if(watch){const r=watch.rs;out.push(`<div class="rs"><div class="rs1">KP vid rundans slut: ${Math.max(0,watch.hp)}/${watch.max}${watch.pet?` · ${esc(watch.pet.name)}: ${watch.pet.hp}/${watch.pet.max} KP`:''}</div><div class="rs2">Delade ut totalt ${r.dd} i skada, tog emot ${r.dt} skada, hade en högsta skada på ${r.max}, undvek ${r.dodge} attacker, parerade ${r.par} attacker, blockerade ${r.blk} attacker och missade ${r.miss} attacker. Publikens gunst: ${favL(watch.fav)}.</div></div>`)}
  }
  const winA=alive(A).length>0&&!alive(B).length?true:alive(B).length>0&&!alive(A).length?false:(()=>{const h=t=>t.reduce((s,f)=>s+Math.max(0,f.hp)/f.max,0)/t.length,a=h(A),b=h(B);return a===b?Math.random()<.5:a>b})();
  const mvp=[...(winA?A:B)].sort((a,b)=>b.st.dd-a.st.dd)[0];
