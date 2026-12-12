@@ -144,11 +144,14 @@ function ac(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext
 function noise(t0,dur,vol,f1,f2,q=.7){const c=ac();if(!c)return;const n=c.sampleRate*dur,b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;const s=c.createBufferSource();s.buffer=b;const fl=c.createBiquadFilter();fl.type='bandpass';fl.Q.value=q;fl.frequency.setValueAtTime(f1,t0);fl.frequency.linearRampToValueAtTime(f2,t0+dur);const g=c.createGain();g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(vol,t0+dur*.25);g.gain.exponentialRampToValueAtTime(.001,t0+dur);s.connect(fl).connect(g).connect(c.destination);s.start(t0);s.stop(t0+dur)}
 function clang(t0,vol=.15){const c=ac();if(!c)return;[1800,2650,3900].forEach((f,i)=>{const o=c.createOscillator(),g=c.createGain();o.type='triangle';o.frequency.value=f*(1+Math.random()*.05);g.gain.setValueAtTime(vol/(i+1),t0);g.gain.exponentialRampToValueAtTime(.0005,t0+.35);o.connect(g).connect(c.destination);o.start(t0);o.stop(t0+.4)});noise(t0,.08,vol*1.5,3000,1500,1)}
 function thud(t0){const c=ac();if(!c)return;const o=c.createOscillator(),g=c.createGain();o.frequency.setValueAtTime(140,t0);o.frequency.exponentialRampToValueAtTime(50,t0+.18);g.gain.setValueAtTime(.35,t0);g.gain.exponentialRampToValueAtTime(.001,t0+.2);o.connect(g).connect(c.destination);o.start(t0);o.stop(t0+.22)}
-function sfxFight(rep){if(!sndOn())return;const c=ac();if(!c)return;const t=c.currentTime+.05;noise(t,1.6,.18,500,900,.5);
- const hits=Math.min(7,(rep.match(/Runda \d+/g)||[]).length+2);for(let i=0;i<hits;i++){const tt=t+.4+i*.28;Math.random()<.55?clang(tt):thud(tt)}
- const won=/Lag 1 går segrande/.test(rep);noise(t+.6+hits*.28,won?2.2:1.4,won?.3:.12,won?700:300,won?1300:200,.5)}
+function bell(t0,f,vol=.16,dur=.9){const c=ac();if(!c)return;const m=c.createGain();m.gain.value=vol;m.connect(c.destination);
+ [[1,1,1],[2,.45,.6],[2.76,.3,.45],[4.07,.16,.3],[5.4,.08,.2]].forEach(([r,a,d])=>{const o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=f*r;g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(a,t0+.004);g.gain.exponentialRampToValueAtTime(.0005,t0+dur*d);o.connect(g).connect(m);o.start(t0);o.stop(t0+dur*d+.05)});
+ noise(t0,.03,vol*.25,4000,3000,1.5)}
+function sfxFight(rep){if(!sndOn())return;const c=ac();if(!c)return;const t=c.currentTime+.03;const won=/Lag 1 går segrande/.test(rep);
+ if(won){bell(t,1046.5,.14,.7);bell(t+.11,1568,.13,.9)}else bell(t,784,.12,.8)}
+function sfxPling(){if(!sndOn())return;const c=ac();if(!c)return;bell(c.currentTime+.02,1318.5,.12,.6)}
 function sndIcon(){const b=$('#snd');if(b)b.innerHTML=`<svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 9h4l5-4v14l-5-4H4z" fill="none" stroke="#3a2a18" stroke-width="2"/>${sndOn()?'<path d="M16 9q3 3 0 6M18 6q6 6 0 12" fill="none" stroke="#3a2a18" stroke-width="2"/>':'<path d="M16 9l5 6M21 9l-5 6" stroke="#3a2a18" stroke-width="2"/>'}</svg>`}
-$('#snd').onclick=()=>{DB.sound=!sndOn();persist();sndIcon();if(sndOn()){ac();clang(ac().currentTime+.02)}};sndIcon();
+$('#snd').onclick=()=>{DB.sound=!sndOn();persist();sndIcon();if(sndOn()){ac();sfxPling()}};sndIcon();
 
 /* ================= portal ================= */
 const PNAV=[['aktuellt','Aktuellt'],['info','Info'],['community','Community'],['spel','Spel'],['profil','Min profil']];
