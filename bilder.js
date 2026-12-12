@@ -19,6 +19,11 @@
      logga.png          loggan i spelet (genomskinlig, bred)
      slumpduell.png     bilden på slumpduell-sidan (kvadratisk)
      spela.png          knappen Spela Gladiator på startsidan (bred, 2:1)
+     marknad.png        överst på marknaden med köpmännen (bred, 3:1)
+     lagspel.png        lagspelssidan (3:2)
+     utmaningar.png     utmaningssidan (3:2)
+     turneringar.png    turneringssidan (3:2)
+     bataljer.png       sidan för dagliga bataljer (3:2)
 
    PORTRÄTT (stående 5:6)
      man.png  alv.png  dva.png  gob.png  ork.png  tro.png  odl.png  odo.png

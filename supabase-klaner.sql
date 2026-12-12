@@ -16,6 +16,20 @@ create policy "medlemmar ändrar klan" on public.clans for update
 drop policy if exists "ledare tar bort klan" on public.clans;
 create policy "ledare tar bort klan" on public.clans for delete using (auth.uid() = leader);
 
+-- Behörighet via klanens ranker (ledaren får alltid allt).
+create or replace function public.clan_can(c public.clans, p text)
+returns boolean language sql stable security definer set search_path = public as $$
+  select auth.uid() = c.leader or (
+    exists (select 1 from gladiators g where g.user_id = auth.uid() and g.clan = c.id) and (
+      case when c.data->'ranks' is null or jsonb_array_length(c.data->'ranks') = 0 then
+        (coalesce(c.data->'mrank'->>auth.uid()::text,'leg') = 'cen' and p in ('acc','news','kick','bank','take','rank'))
+        or (coalesce(c.data->'mrank'->>auth.uid()::text,'leg') = 'vet' and p in ('acc','news','take'))
+        or (coalesce(c.data->'mrank'->>auth.uid()::text,'leg') = 'leg' and p = 'take')
+      else exists (select 1 from jsonb_array_elements(c.data->'ranks') r
+        where r->>'id' = coalesce(c.data->'mrank'->>auth.uid()::text,'leg') and coalesce((r->'perm'->>p)::int,0) = 1)
+      end));
+$$;
+
 -- Grunda klan: skapar klanen och gör dig till ledare och medlem.
 create or replace function public.clan_create(cid text, cname text, cmotto text)
 returns void language plpgsql security definer set search_path = public as $$
@@ -50,7 +64,7 @@ begin
   select * into c from clans where id = cid for update;
   if c.id is null then raise exception 'Klanen finns inte'; end if;
   if joining then
-    if not ((auth.uid() = c.leader and exists (select 1 from jsonb_array_elements(coalesce(c.data->'apps','[]')) e where e->>'uid' = uid::text))
+    if not ((clan_can(c,'acc') and exists (select 1 from jsonb_array_elements(coalesce(c.data->'apps','[]')) e where e->>'uid' = uid::text))
          or (auth.uid() = uid and exists (select 1 from jsonb_array_elements(coalesce(c.data->'invites','[]')) e where e->>'uid' = uid::text))) then
       raise exception 'Ingen ansökan eller inbjudan'; end if;
     if exists (select 1 from gladiators where user_id = uid and clan is not null) then raise exception 'Gladiatorn är redan med i en klan'; end if;
@@ -60,7 +74,7 @@ begin
       || jsonb_build_object('invites', coalesce((select jsonb_agg(e) from jsonb_array_elements(coalesce(c.data->'invites','[]')) e where e->>'uid' <> uid::text), '[]'::jsonb)),
       ver = ver + 1 where id = cid;
   else
-    if not (auth.uid() = uid or auth.uid() = c.leader) then raise exception 'Inte tillåtet'; end if;
+    if not (auth.uid() = uid or (clan_can(c,'kick') and uid <> c.leader)) then raise exception 'Inte tillåtet'; end if;
     update gladiators set clan = null where user_id = uid and clan = cid;
     if uid = c.leader then
       select user_id into nxt from gladiators where clan = cid order by lvl desc limit 1;
@@ -75,7 +89,7 @@ returns void language plpgsql security definer set search_path = public as $$
 declare c clans%rowtype;
 begin
   select * into c from clans where id = cid for update;
-  if auth.uid() <> c.leader then raise exception 'Bara ledaren'; end if;
+  if not clan_can(c,'acc') then raise exception 'Du får inte hantera ansökningar'; end if;
   update clans set data = jsonb_set(c.data, '{apps}', coalesce((select jsonb_agg(e) from jsonb_array_elements(coalesce(c.data->'apps','[]')) e where e->>'uid' <> uid::text), '[]'::jsonb)), ver = ver + 1 where id = cid;
 end $$;
 
@@ -85,7 +99,7 @@ returns void language plpgsql security definer set search_path = public as $$
 declare c clans%rowtype; b int;
 begin
   select * into c from clans where id = cid for update;
-  if auth.uid() <> c.leader then raise exception 'Bara ledaren'; end if;
+  if not clan_can(c,'bank') then raise exception 'Du får inte hantera kassan'; end if;
   if amount <= 0 then raise exception 'Fel belopp'; end if;
   if not exists (select 1 from gladiators where user_id = uid and clan = cid) then raise exception 'Inte medlem'; end if;
   b := coalesce((c.data->>'bank')::int, 0);
