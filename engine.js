@@ -52,7 +52,7 @@ function battle(A,B,opt={}){
  const all=[...A,...B],out=[],dm=!!opt.death,watch=opt.watch||all.find(f=>f.isP)||null;let round=0;
  const nm=f=>`<span class="${f.side===0?'p':'e'}">${esc(f.name)}</span>`,gen=f=>`<span class="${f.side===0?'p':'e'}">${esc(f.name)}${/[sxz]$/i.test(f.name)?'':'s'}</span>`;
  const wn=w=>`<i>${w.n.toLowerCase()}</i>`,wc=w=>`<i>${w.n[0].toUpperCase()+w.n.slice(1).toLowerCase()}</i>`;
- let buf=[];const say=s=>buf.push(s);const flush=()=>{if(buf.length)out.push(`<p>${buf.join(' ')}</p>`);buf=[]};
+ let buf=[],pa=null;const say=s=>buf.push(s);const flush=()=>{if(buf.length)out.push(`<p${pa!==null?` class="a${pa}"`:''}>${buf.join(' ')}</p>`);buf=[];pa=null};
  const alive=t=>t.filter(f=>!f.out);
  const fat=f=>Math.pow(clamp(round/f.maxR,0,1),1.5)*.25*(1-f.k.e.dis/(f.k.e.dis+120));
  const favL=v=>v<10?'iskall':v<30?'ljum':v<55?'varm':v<80?'het':'extatisk';
@@ -83,14 +83,14 @@ function battle(A,B,opt={}){
  const PART={huv:[['huvudet','mot huvudet'],['tinningen','mot tinningen'],['käken','över käken'],['pannan','i pannan']],axl:[['axeln','i axeln'],['nyckelbenet','över nyckelbenet']],bro:[['bröstkorgen','över bröstkorgen'],['magen','i magen'],['revbenen','mellan revbenen'],['sidan','i sidan']],han:[['armen','i armen'],['handen','över handen'],['underarmen','över underarmen']],ben:[['låret','i låret'],['knät','mot knät'],['vaden','över vaden']],fot:[['foten','över foten'],['vristen','mot vristen']]};
  const VERB={yxa:['klyver','hugger i','biter sig in i'],sva:['hugger','skär','snittar'],ham:['krossar','dundrar in i','mosar'],sta:['dundrar in i','slår','drämmer till'],sti:['spetsar','genomborrar','sticker'],kat:['piskar','slår','river'],none:['slår','drämmer till','klipper till'],nat:['river','biter','klöser']};
  const verb=w=>pick(VERB[w.type]||VERB.none);
- const dh=(n,T,crit)=>{const q=n/T.max;return `<b class="dmg ${crit?'dc':q>=.15?'d3':q>=.07?'d2':'d1'}">${n}</b>`};
+ const dh=(n,T,crit)=>{const q=n/T.max;return `<b class="dmg ${T.side===0?'dt':'du'} ${crit?'dc':q>=.15?'d3':q>=.07?'d2':'d1'}">${n}</b>`};
  const bar=f=>{const q=Math.max(0,f.hp)/f.max,n=Math.round(q*10);return `<span class="hpb">${nm(f)} <span class="bar ${q<.25?'b1':q<.5?'b2':'b3'}">${'▰'.repeat(n)}<i>${'▱'.repeat(10-n)}</i></span> ${Math.max(0,f.hp)}/${f.max}</span>`};
  const CROWD=['Publiken vrålar!','Ett dån går genom läktarna.','Åskådarna reser sig ur bänkarna.','Någon på läktaren tappar sin vinbägare av förtjusning.','”Mer blod!” skriker publiken.','Läktarna skakar av jubel.'];
  const HURT2=[f=>`${nm(f)} vacklar till och blodet rinner fritt.`,f=>`${nm(f)} andas tungt och blod droppar ner i sanden.`,f=>`Det syns att ${nm(f)} har ont. Rörelserna blir stela.`],HURT4=[f=>`${nm(f)} står på darrande ben, blodig från topp till tå.`,f=>`${nm(f)} spottar blod och knappt orkar lyfta vapnet.`,f=>`${nm(f)} vinglar och ser ut att kunna falla när som helst.`];
  let lastHit=null,big={n:0};const ADJ={'mycket lätt':'mycket lätt','lätt':'lätt','måttligt':'måttlig','allvarligt':'allvarlig','svårt':'svår','mycket svårt':'mycket svår'};
  const OPEN=[a=>`${a} sätter igång en attack mot`,a=>`Med ett vrål kastar sig ${a} över`,a=>`${a} väntar ut rätt ögonblick och gör sedan ett utfall mot`,a=>`Sanden sprutar när ${a} tar sats mot`,a=>`${a} rusar fram och anfaller`,a=>`Med full kraft går ${a} till angrepp mot`,a=>`${a} ser en öppning och slår mot`];
  function attack(A0,T,hand){
-  const w=hand.t,S=skillOf(A0,w),req=w.req?w.req.sk:0,loc=hitLoc(),pt=pick(PART[loc]),part=pt[0],pp=pt[1];lastHit={A:A0,w};A0.st.att++;T.attd=(T.attd||0)+1;
+  const w=hand.t,S=skillOf(A0,w),req=w.req?w.req.sk:0,loc=hitLoc(),pt=pick(PART[loc]),part=pt[0],pp=pt[1];lastHit={A:A0,w};pa=A0.side;A0.st.att++;T.attd=(T.attd||0)+1;
   const intro=(A0.cont?pick([a=>`Utan att tveka fortsätter ${a} anfallet mot`,a=>`${a} kontrar direkt mot`,a=>`Med förnyad kraft attackerar ${a} igen och siktar på`]):pick(OPEN))(nm(A0))+' '+nm(T)+(w.id==='w_knuck'?' med knytnäven':w.id==='w_fist'?' med bara nävarna':'')+'.';A0.cont=1;
   const fumP=A0.k.fum+(w.id==='w_knuck'?15:0);
   if(petAlive(T)&&Math.random()<T.pet.taunt){say(intro);petTakes(A0,T,w,hand);return}
@@ -162,7 +162,7 @@ function battle(A,B,opt={}){
     if(!hand)continue;moved=true;f.attacked=true;attack(f,T,hand);flush();petAct(f);flush();if(!alive(A).length||!alive(B).length)break}
    if(!alive(A).length||!alive(B).length)break}
   flush();
-  if(watch){const r=watch.rs;out.push(`<p class="rs">KP vid rundans slut: ${Math.max(0,watch.hp)}/${watch.max}<br>Delade ut totalt ${r.dd} i skada, tog emot ${r.dt} skada, hade en högsta skada på ${r.max}, undvek ${r.dodge} attacker, parerade ${r.par} attacker, blockerade ${r.blk} attacker och missade ${r.miss} attacker.<br>Publikens gunst: ${favL(watch.fav)} (${watch.fav}).${watch.pet?` ${esc(watch.pet.name)}: ${watch.pet.hp}/${watch.pet.max} KP.`:''}</p>`)}
+  if(watch){const r=watch.rs;out.push(`<p class="rs"><span class="rsum">KP vid rundans slut: <b>${Math.max(0,watch.hp)}/${watch.max}</b> · Delade ut <b class="du">${r.dd}</b> · Tog emot <b class="dt">${r.dt}</b></span><br>Högsta skada ${r.max}, undvek ${r.dodge} attacker, parerade ${r.par} attacker, blockerade ${r.blk} attacker och missade ${r.miss} attacker.<br>Publikens gunst: ${favL(watch.fav)} (${watch.fav}).${watch.pet?` ${esc(watch.pet.name)}: ${watch.pet.hp}/${watch.pet.max} KP.`:''}</p>`)}
  }
  const winA=alive(A).length>0&&!alive(B).length?true:alive(B).length>0&&!alive(A).length?false:(()=>{const h=t=>t.reduce((s,f)=>s+Math.max(0,f.hp)/f.max,0)/t.length,a=h(A),b=h(B);return a===b?Math.random()<.5:a>b})();
  const mvp=[...(winA?A:B)].sort((a,b)=>b.st.dd-a.st.dd)[0];
