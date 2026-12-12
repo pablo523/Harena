@@ -28,6 +28,7 @@ const RULES={
     else if(kind==='beast'){xp=won?Math.round(o.beast.xp*(1+lvO/10)):6;g=won?o.beast.g+Math.round(lvO/3):0}
     else{xp=won?Math.round((40+lvO*9)*ratio*(o.team?1.3:1)):12;g=won?Math.round((6+lvO*2.5)*ratio):0}
     if(o.xpMult)xp=Math.round(xp*o.xpMult);if(o.gMult)g=Math.round(g*o.gMult);
+    if(o.noGold)g=0; // turneringar: silvret kommer från prispotten
     return {xp,g}},
 
   // Inlärningsförmågans bonus. Ödlemän har ingen inlärning.

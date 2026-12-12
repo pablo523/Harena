@@ -135,8 +135,8 @@ function msg(t){if(S)G().msg(t);else toast(t)}
 function events(now=Date.now()){const out=[],base=new Date(now);base.setMinutes(0,0,0);
  for(let i=-1;i<8;i++){const t=base.getTime()+i*HOUR;const hr=new Date(t).getHours();const day=new Date(t).getDay();
   out.push({id:'d'+t,kind:'daily',at:t,n:hr%2?'Daglig batalj – lag 3 mot 3':'Daglig batalj – 1 mot 1',team:hr%2===1,lo:Math.max(1,(S?S.lvl:1)-3),hi:(S?S.lvl:1)+3,fee:0});
-  if(hr===12||hr===18||hr===21)out.push({id:'t'+t,kind:'tour',at:t,n:hr===21?'Kvällsturneringen':hr===18?'Gladiatorspelen':'Middagsturneringen',lo:1,hi:99,fee:10,big:day===0||day===6});
-  if(hr===20&&day===0)out.push({id:'l'+t,kind:'legend',at:t,n:'Legendturneringen – dödsmatch',lo:25,hi:99,fee:0,death:1})}
+  // Turneringar skapas av admin (se VIEWS.turnering), inte automatiskt.
+ }
  return out.sort((a,b)=>a.at-b.at)}
 function resolveEvents(now){const w=W();const mine=w.signed[DB.cur]||{};for(const id in mine){const ev=mine[id];if(ev.at>now)continue;delete mine[id];if(!S||S.dead)continue;
   if(ev.kind==='daily')runDaily(ev);else runTour(ev)}w.signed[DB.cur]=mine}
@@ -317,10 +317,18 @@ VIEWS.skapa=function(){if(!draft)draft={step:1,name:'',race:'',gender:'Man',look
 const raceAb=r=>(r.ab||[]).reduce((h,x,i,a)=>i%2?h:h+`<p><b>${x}.</b> ${a[i+1]}</p>`,'');
 
 /* ================= min gladiator ================= */
+/* Meriter: synliga utmärkelser på profilen (inte samma sak som bedrifter).
+   Legend: vinst i en legendturnering. Veteran: den högsta av grad 15, 30 och 45.
+   Klanmeriter kommer när klanligorna finns. */
+function merits(S){const m=S.merits||{},out=[];
+ if(m.legend&&m.legend.length)out.push({n:'Legend',c:m.legend.length,d:m.legend.map(x=>`${dayStr(x.t)}: ${esc(x.n)}`)});
+ const v=[45,30,15].find(g=>S.lvl>=g);if(v)out.push({n:`Veteran (grad ${v})`,c:1,d:[`Har nått grad ${v}.`]});
+ return out}
+function meritsHtml(S){const l=merits(S);return `<div class="merits"><h4 style="margin:8px 0 4px">Meriter</h4>${l.length?l.map(x=>`<details><summary>${x.n}<span class="mc">${x.c}</span></summary><div class="md">${x.d.join('<br>')}</div></details>`).join(''):'<p class="small">Inga meriter ännu.</p>'}</div>`}
 VIEWS.info=function(){const k=K(),stg=ageStage(S),days=Math.max(1,Math.ceil((Date.now()-S.born)/864e5));
  render(P(tl(ME,'info')+`<div class="intro"><div><h4 style="margin-top:0">Allmänt</h4><dl class="kv"><dt>Namn:</dt><dd>${esc(S.name)}</dd><dt>Titel:</dt><dd>${title(S.lvl)}</dd><dt>Ranking:</dt><dd>#${rank()}</dd><dt>Popularitet:</dt><dd>${S.pop}</dd><dd class="gap"></dd><dt>Ras:</dt><dd>${race(S.race).n}</dd><dt>Ålder:</dt><dd>${AGES[stg]} (${days})</dd><dt>Kön:</dt><dd>${esc(S.gender)}</dd><dt>Rykte:</dt><dd>${S.rep?({pos:'Positivt',neg:'Negativt',neu:'Neutralt'})[S.rep]:'Neutralt <span class="e">(ej valt)</span>'}</dd><dd class="gap"></dd><dt>Klan:</dt><dd>${S.clan?`<button class="lnk" data-v="minklan">${esc(S.clanName||(CLANS.find(c=>c.id===S.clan)||{}).n||S.clan)}</button>`:''}</dd><dt>Klanstatus:</dt><dd>${S.clan?'Medlem':''}</dd><dd class="gap"></dd><dt>Grad:</dt><dd>${S.lvl}${exam()?'':' (gladiatorskolan)'}</dd><dt>Erfarenhet:</dt><dd>${S.xp} / ${XPNEXT[S.lvl-1]} poäng</dd><dt>Kapital:</dt><dd>${S.gold} silvermynt</dd><dd class="gap"></dd><dt>Hälsa:</dt><dd>${S.hp}/${k.kp} KP</dd><dt>Form:</dt><dd>${S.form}%</dd><dt>Tid:</dt><dd>${S.tid}/${k.tidMax} rundor</dd><dt>Vikt:</dt><dd>${Math.round(k.wt)}</dd></dl>
  ${S.rep?'':`<p>Välj rykte (kan inte ändras): <button class="lnk" data-rep="pos">Positivt</button> · <button class="lnk" data-rep="neg">Negativt</button> · <button class="lnk" data-rep="neu">Neutralt</button></p>`}
- <div class="links"><button class="lnk" id="ren">Byt gladiatornamn</button><button class="lnk" id="del">Radera gladiator</button></div><div id="act"></div></div><div class="art">${portrait(S.race,lookOf(S))}</div></div>
+ <div class="links"><button class="lnk" id="ren">Byt gladiatornamn</button><button class="lnk" id="del">Radera gladiator</button></div><div id="act"></div></div><div class="art">${portrait(S.race,lookOf(S))}${meritsHtml(S)}</div></div>
  ${S.news&&S.news.length?`<h4>Meddelanden</h4>${S.news.slice(0,6).map(n=>`<p class="small">${clock(n.at)} – ${esc(n.t)}</p>`).join('')}`:''}`,'Min gladiator'));
  $$('[data-rep]').forEach(b=>b.onclick=()=>{S.rep=b.dataset.rep;save();go('info')});$$('[data-look]').forEach(b=>b.onclick=()=>{S.look=+b.dataset.look;save();go('info')});
  $('#ren').onclick=()=>{$('#act').innerHTML=`<div class="form"><label for="nn">Nytt namn</label><input type="text" id="nn" maxlength="20" value="${esc(S.name)}"><span></span><button class="btn" id="nok">Byt namn</button></div>`;$('#nok').onclick=()=>{const v=$('#nn').value.trim();if(v.length<2)return;S.name=v.slice(0,20);save();go('info')}};
@@ -474,7 +482,80 @@ function evTable(kinds){const now=Date.now(),sm=signedMap(),list=events(now).fil
 function bindEv(back){const sm=signedMap();$$('[data-sg]').forEach(b=>b.onclick=()=>{const e=events().find(x=>x.id===b.dataset.sg);if(!e)return;if(e.fee&&S.gold<e.fee)return toast('Du har inte råd med avgiften.');S.gold-=e.fee||0;sm[e.id]=e;save();toast(e.death?'Du har skrivit under dödsmatchen med ditt liv.':'Du är anmäld.');go(back)});
  $$('[data-un]').forEach(b=>b.onclick=()=>{const e=sm[b.dataset.un];if(e&&e.death)return toast('En dödsmatch går inte att lämna.');if(e)S.gold+=e.fee||0;delete sm[b.dataset.un];save();go(back)})}
 VIEWS.batalj=function(){render(P(`${pImg('bilder/bataljer.png')}<p>Dagliga bataljer sätts upp automatiskt varje timme, ibland 1 mot 1 och ibland lag mot lag. De avgörs i en enda rond. Belöningen är mindre än i turneringar, men vinnaren kan få en ädelsten. Du kan fortfarande hamna på sjukstugan, så ställ in taktik och retirering noga.</p>${evTable(['daily'])}<p class="small" style="margin-top:6px">Striden körs automatiskt när starttiden har passerat. Rapporten hamnar under Historia.</p>`,'Dagliga bataljer'));bindEv('batalj')};
-VIEWS.turnering=function(){render(P(`${pImg('bilder/turneringar.png')}<p>Turneringar är större och mer belönande. Du möter motståndare i ett utslagsträd tills du förlorar eller står som segrare. På helgerna är prispotten dubbel. Legendturneringen är alltid en dödsmatch: antingen bärs du ut död, eller så kröns du till legend.</p>${evTable(['tour','legend'])}`,'Turneringar'));bindEv('turnering')};
+/* ---------- turneringar (skapas av admin, spelas på servern) ---------- */
+let TOURS={list:[],sign:[],at:0,key:''};
+const tStart=t=>Date.parse(t.starts_at),tClose=t=>tStart(t)-11*MIN;
+const tSigned=t=>TOURS.sign.filter(x=>x.tournament_id===t.id);
+const tMine=t=>!!(NET.user&&tSigned(t).some(x=>x.user_id===NET.user.id));
+function tStatus(t){const now=Date.now();if(t.status==='done')return 'Avgjord';if(t.status==='cancelled')return 'Inställd';
+ if(now>=tStart(t))return 'Spelas';if(now>=tClose(t))return 'Lottning';return tMine(t)?'<b>Anmäld</b>':'Öppen för anmälan'}
+// Hämtar turneringarna. Har en starttid passerat ber klienten servern spela den;
+// resultatet blir detsamma oavsett vem som ber. Därefter läses den egna gladiatorn om.
+let tourBusy=false;
+async function loadTours(){if(!NET.on||!NET.user||tourBusy)return false;tourBusy=true;
+ try{let r=await NET.tours();const due=r.list.filter(t=>t.status==='open'&&tStart(t)<=Date.now());
+  if(due.length){let mine=false;for(const t of due){mine=mine||r.sign.some(x=>x.tournament_id===t.id&&x.user_id===NET.user.id);try{await NET.fight({kind:'tour_run',tournament:t.id})}catch(e){console.warn('turnering',e)}}
+   r=await NET.tours();if(mine&&S){await saveNow();const d=await NET.loadGlad();if(d){takeServer(d);redraw()}}}
+  const key=JSON.stringify([r.list.map(t=>[t.id,t.status]),r.sign.length]);const changed=key!==TOURS.key;TOURS={...r,at:Date.now(),key};return changed}
+ catch(e){console.warn('turneringar',e);return false}finally{tourBusy=false}}
+function tourRefresh(){loadTours().then(ch=>{if(ch&&view==='turnering')redraw()})}
+const raceList=t=>t.races&&t.races.length?t.races.map(r=>race(r).n).join(', '):'Alla';
+VIEWS.turnering=function(){
+ const intro=`<div class="intro"><div><p><em>Staden och dess arena bjuder på allt från de mindre, tystlåtna turneringarna till de påkostade legendturneringarna som varje gladiator drömmer om att någon gång vinna. Turneringarna utlyses av arenans turneringsvärd, och de största hålls oftast på helgerna.</em></p><p>Du kan anmäla dig om du uppfyller kraven på grad och ras. Varje turnering har en sista anmälningstid, en lottning och en starttid. När turneringen har startat får alla gladiatorer full KP inför varje match. Turneringar kan vara 1 mot 1 eller i lag. Om en turnering inte fylls ut med bottar och har färre än två anmälda när lottningen görs, ställs den in och avgiften betalas tillbaka.</p><p><b>Sista anmälan är alltid 11 minuter före start.</b></p></div>${DB.tourHide?'':`<div class="art">${pImg('bilder/turneringar.png')}</div>`}</div><label class="small"><input type="checkbox" id="thide" ${DB.tourHide?'checked':''}> Dölj info/bild</label>`;
+ if(!NET.on||!NET.user)return render(P(intro+'<p>Turneringar spelas online. Logga in för att se dem.</p>','Turneringar'))+(()=>{$('#thide').onchange=e=>{DB.tourHide=e.target.checked;save();go('turnering')}})();
+ if(sel.tour!=null){const t=TOURS.list.find(x=>x.id===sel.tour);if(t)return tourView(t);sel.tour=null}
+ if(sel.tnew)return tourForm();
+ const tab=sel.ttab||'a',mine=!!sel.tmine;
+ let list=TOURS.list.filter(t=>tab==='a'?t.status==='open':t.status!=='open');if(mine)list=list.filter(tMine);
+ if(tab==='a')list.sort((a,b)=>tStart(a)-tStart(b));
+ const rows=list.map(t=>{const n=tSigned(t).length;return `<tr><td><button class="lnk" data-tour="${t.id}">${esc(t.name)}</button>${t.legend?' <b>(legend)</b>':''}${t.death?' <b class="e">DÖDSMATCH</b>':''}</td><td class="n">${t.lo}–${t.hi}</td><td>${dayStr(tStart(t))} ${clock(tStart(t))}${t.status==='open'&&tStart(t)>Date.now()?`<div class="small">om ${fmtT(tStart(t)-Date.now())}</div>`:''}</td><td class="n">${t.status==='open'?Math.max(0,t.max_slots-n):'–'}</td><td>${t.team_size>1?t.team_size+' mot '+t.team_size:'1 mot 1'}</td><td>${tStatus(t)}</td></tr>`}).join('');
+ render(P(intro,'Turneringar')+`<div class="tpanel">${isAdmin()?'<p><button class="btn" id="tnew">Skapa turnering</button></p>':''}<div class="tablinks"><button data-tt="a" aria-current="${tab==='a'}">Aktiva turneringar</button><button data-tt="t" aria-current="${tab==='t'}">Tidigare turneringar</button></div><label class="small"><input type="checkbox" id="tmine" ${mine?'checked':''}> Enbart för mig</label>
+  <table class="t"><thead><tr><th>Namn</th><th class="n">Grad</th><th>Startar</th><th class="n">Platser kvar</th><th>Lagstorlek</th><th>Status</th></tr></thead><tbody>${rows||`<tr><td colspan="6" style="text-align:center;padding:24px"><em>${tab==='a'?'Det finns inga aktiva turneringar i staden just nu, kika tillbaka om en stund.':'Inga tidigare turneringar.'}</em></td></tr>`}</tbody></table></div>`);
+ $('#thide').onchange=e=>{DB.tourHide=e.target.checked;save();go('turnering')};
+ $('#tmine').onchange=e=>{sel.tmine=e.target.checked;go('turnering')};
+ $$('[data-tt]').forEach(b=>b.onclick=()=>{sel.ttab=b.dataset.tt;go('turnering')});
+ $$('[data-tour]').forEach(b=>b.onclick=()=>{sel.tour=+b.dataset.tour;go('turnering')});
+ if($('#tnew'))$('#tnew').onclick=()=>{sel.tnew=true;go('turnering')};
+ tourRefresh()};
+function tourView(t){const sg=tSigned(t),now=Date.now(),open=t.status==='open'&&now<tClose(t),mine=tMine(t),R=t.result||{};
+ const pot=sg.reduce((a,x)=>a+(x.fee||0),0)+(t.pot_extra||0),item=t.prize_item&&ITEMS[t.prize_item];
+ const nm=a=>(a||[]).map(esc).join(' och ');
+ const res=t.status==='done'?`<h4>Resultat</h4><dl class="kv"><dt>Segrare:</dt><dd class="p"><b>${nm(R.winner)}</b></dd>${R.second?`<dt>Tvåa:</dt><dd>${nm(R.second)}</dd>`:''}<dt>Prispott:</dt><dd>${R.pot} silvermynt (${R.prize?R.prize.first:0} till segraren${R.second?', '+(R.prize?R.prize.second:0)+' till tvåan':''})</dd>${R.bots?`<dt>Bottar:</dt><dd>${R.bots}</dd>`:''}</dl>
+  ${(R.rounds||[]).map((rd,i)=>`<h5>${TURN_RN((R.rounds.length-i)*2)} </h5><table class="t"><tbody>${rd.map((m,j)=>m.bye?`<tr><td>${nm(m.a)}</td><td colspan="2" class="small">går vidare utan match</td></tr>`:`<tr><td class="${m.w===0?'p':''}">${nm(m.a)}</td><td class="${m.w===1?'p':''}">${nm(m.b)}</td><td class="n">${m.rep?`<button class="lnk" data-trep="${i}_${j}">Stridsrapport</button>`:''}</td></tr>`).join('')}</tbody></table>`).join('')}`
+  :t.status==='cancelled'?`<p class="e">Turneringen ställdes in${R.cancelled?': '+esc(R.cancelled):''}.</p>`:'';
+ render(P(`<h4 style="margin-top:0">${esc(t.name)}${t.legend?' (legendturnering)':''}</h4><dl class="kv"><dt>Status:</dt><dd>${tStatus(t)}</dd><dt>Grad:</dt><dd>${t.lo}–${t.hi}</dd><dt>Raser:</dt><dd>${raceList(t)}</dd><dt>Lagstorlek:</dt><dd>${t.team_size>1?t.team_size+' mot '+t.team_size:'1 mot 1'}</dd><dt>Platser:</dt><dd>${sg.length} av ${t.max_slots}</dd><dt>Avgift:</dt><dd>${t.fee} silvermynt</dd><dt>Prispott:</dt><dd>${pot} silvermynt${t.pot_extra?` (varav ${t.pot_extra} från arrangören)`:''}</dd>${item?`<dt>Pris:</dt><dd>${esc(item.n)}</dd>`:''}<dt>Dödsmatch:</dt><dd>${t.death?'<b class="e">Ja</b>':'Nej'}</dd><dt>Bottar:</dt><dd>${t.bots?'Fyller ut tomma platser':'Nej'}</dd><dt>Sista anmälan:</dt><dd>${dayStr(tClose(t))} ${clock(tClose(t))}</dd><dt>Start:</dt><dd>${dayStr(tStart(t))} ${clock(tStart(t))}</dd></dl>
+  ${open?(mine?(t.death?'<p>Du har skrivit under dödsmatchen med ditt liv.</p>':'<p><button class="btn" id="tleave">Avanmäl</button></p>'):'<p><button class="btn" id="tsign">Anmäl</button></p>'):''}
+  ${isAdmin()&&t.status==='open'?'<p><button class="lnk" id="tcancel">Ställ in turneringen</button></p>':''}
+  <h4>Anmälda (${sg.length})</h4>${sg.length?`<table class="t"><tbody>${sg.map(x=>`<tr><td>${esc(x.name)}</td><td>${race(x.race).n}</td><td class="n">grad ${x.lvl}</td></tr>`).join('')}</tbody></table>`:'<p class="small">Ingen har anmält sig ännu.</p>'}
+  ${res}<button class="back" id="bk" aria-label="Tillbaka">◀</button>`,'Turneringar'));
+ $('#bk').onclick=()=>{sel.tour=null;go('turnering')};
+ const act=async(fn,okMsg)=>{try{await saveNow();const r=await fn(t.id);if(r&&r.ok===false)return toast(r.error);if(r&&r.data){NET.ver=r.ver;takeServer(r.data);if(BC)BC.postMessage({uid:NET.user.id,ver:r.ver})}if(okMsg)toast(okMsg);TOURS.at=0;await loadTours();go('turnering')}catch(e){toast(e.message)}};
+ if($('#tsign'))$('#tsign').onclick=()=>act(NET.tourSignup,t.death?'Du har skrivit under dödsmatchen med ditt liv.':'Du är anmäld.');
+ if($('#tleave'))$('#tleave').onclick=()=>act(NET.tourLeave,'Du har avanmält dig. Avgiften är tillbaka.');
+ if($('#tcancel'))$('#tcancel').onclick=()=>act(NET.tourCancel,'Turneringen är inställd. Avgifterna har betalats tillbaka.');
+ $$('[data-trep]').forEach(b=>b.onclick=()=>{const [i,j]=b.dataset.trep.split('_').map(Number);const m=R.rounds[i][j];showReport(m.rep,'turnering')});
+ tourRefresh()}
+const TURN_RN=left=>left===2?'Final':left<=4?'Semifinal':left<=8?'Kvartsfinal':'Runda';
+function tourForm(){const d=new Date(Date.now()+60*MIN);d.setSeconds(0,0);const loc=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
+ const items=Object.keys(ITEMS).filter(k=>ITEMS[k]&&ITEMS[k].n).sort((a,b)=>ITEMS[a].n.localeCompare(ITEMS[b].n,'sv'));
+ render(P(`<h4 style="margin-top:0">Skapa turnering</h4><div class="form tform">
+  <label for="tn">Namn</label><input type="text" id="tn" maxlength="60" value="Kvällsturneringen"><span></span>
+  <label for="tlo">Lägsta grad</label><input type="number" id="tlo" min="1" max="60" value="4"><span></span>
+  <label for="thi">Högsta grad</label><input type="number" id="thi" min="1" max="99" value="60"><span></span>
+  <label for="tst">Start</label><input type="datetime-local" id="tst" value="${loc}"><span class="small">sista anmälan 11 min före</span>
+  <label for="tsz">Lagstorlek</label><select id="tsz">${[1,2,3,4,5].map(n=>`<option value="${n}">${n===1?'1 mot 1':n+' mot '+n}</option>`).join('')}</select><span></span>
+  <label for="tmax">Antal platser</label><input type="number" id="tmax" min="2" max="64" value="16"><span></span>
+  <label for="tfee">Avgift (sm)</label><input type="number" id="tfee" min="0" value="10"><span></span>
+  <label for="tpot">Extra prispott (sm)</label><input type="number" id="tpot" min="0" value="0"><span></span>
+  <label for="titm">Pris till segraren</label><select id="titm"><option value="">Inget föremål</option>${items.map(k=>`<option value="${k}">${esc(ITEMS[k].n)}</option>`).join('')}</select><span></span>
+ </div><p><b>Raser</b> (ingen vald = alla):<br>${PLAYABLE.map(r=>`<label class="small" style="margin-right:10px"><input type="checkbox" class="trc" value="${r.id}"> ${r.n}</label>`).join('')}</p>
+ <p><label><input type="checkbox" id="tbot"> Bottar fyller ut tomma platser</label><br><label><input type="checkbox" id="tdeath"> Dödsmatch</label><br><label><input type="checkbox" id="tleg"> Legendturnering (segraren får meriten Legend)</label></p>
+ <p><button class="btn" id="tok">Skapa</button> <button class="lnk" id="tcl">Avbryt</button></p>`,'Turneringar'));
+ $('#tcl').onclick=()=>{sel.tnew=false;go('turnering')};
+ $('#tok').onclick=async()=>{const v=id=>$('#'+id).value,p={name:v('tn').trim(),lo:+v('tlo'),hi:+v('thi'),starts_at:new Date(v('tst')).toISOString(),team_size:+v('tsz'),max_slots:+v('tmax'),fee:+v('tfee'),pot_extra:+v('tpot'),prize_item:v('titm'),
+   races:[...$$('.trc')].filter(x=>x.checked).map(x=>x.value),bots:$('#tbot').checked,death:$('#tdeath').checked,legend:$('#tleg').checked};
+  if(p.name.length<2)return toast('Ge turneringen ett namn.');if(p.lo>p.hi)return toast('Lägsta grad är högre än högsta.');
+  try{await NET.tourCreate(p);toast('Turneringen är skapad.');sel.tnew=false;TOURS.at=0;await loadTours();go('turnering')}catch(e){toast(e.message)}}}
 function runDaily(ev){const lv=S.lvl;let res,P0,title=ev.n;if(ev.team){const A=[mkF(S,0,tacOpt()),mkF(genGlad(lv),0),mkF(genGlad(lv),0)],B=[0,1,2].map(()=>mkF(genGlad(clamp(lv+rnd(-2,2),1,60)),1));res=battle(A,B);P0=A[0];after(res,P0,'team',{name:'motståndarlaget',lvl:lv},{team:true,title,foes:B,noForm:true})}
  else{const o=genGlad(clamp(lv+rnd(-2,2),1,60));P0=mkF(S,0,tacOpt());const E=mkF(o,1);res=battle([P0],[E]);after(res,P0,'pvp',o,{title,foes:[E],noForm:true})}
  if(res.winA&&Math.random()<.35){const g=pick(['rubin','opal','onyx','smaragd','topas','safir']);addMat('g_'+g);msg(`Du vann ${title.toLowerCase()} och fick en ${g}!`)}else msg(`${title}: ${res.winA?'vinst':'förlust'}. Se Historia.`)}
@@ -646,7 +727,7 @@ VIEWS.regler=function(){render(P(rulesHtml(),'Förtäljare'))};
 function buildShare(id,share){if(!NET.on){const b=bDef(id),s=W().build[id];s.p=Math.min(1,(s.p||0)+share);ach('build');if(s.p>=1)finishBuild(b,s);save();go('bygg');return}
  save();NET.contribute(id,share).then(w=>{applyWorld(w);ach('build');save();go('bygg')}).catch(e=>toast(e.message))}
 function applyWorld(w){if(!w||!w.build)return;for(const k in w.build){const cur=W().build[k]||(W().build[k]={lv:1,r:0,m:{},p:0});if(w.build[k].lv>cur.lv&&S)msg(`Stadsbyggnaden ${bDef(k).n} har nått nivå ${w.build[k].lv}!`);cur.lv=w.build[k].lv;cur.p=+w.build[k].p||0}}
-async function pullNotices(){if(!NET.on||!NET.user||!S)return;clanSync();tgCheckMine();try{const list=await NET.notices();for(const n of list){const c=await NET.claim(n.id);if(!c)continue;if(c.gold)S.gold+=c.gold;if(c.kind==='defense'){st(c.won?'wins':'loss');S.hist.unshift({t:Date.parse(c.created_at),n:'Försvar: '+c.text,w:!!c.won,rep:cleanReport(c.report||''),c:'utm'});S.hist=S.hist.slice(0,50)}msg(c.text)}if(list.length){save();if(mode==='game'&&!busy)chrome()}}catch(e){console.warn(e)}}
+async function pullNotices(){if(!NET.on||!NET.user||!S)return;clanSync();tgCheckMine();loadTours();try{const list=await NET.notices();for(const n of list){const c=await NET.claim(n.id);if(!c)continue;if(c.gold)S.gold+=c.gold;if(c.kind==='defense'){st(c.won?'wins':'loss');S.hist.unshift({t:Date.parse(c.created_at),n:'Försvar: '+c.text,w:!!c.won,rep:cleanReport(c.report||''),c:'utm'});S.hist=S.hist.slice(0,50)}msg(c.text)}if(list.length){save();if(mode==='game'&&!busy)chrome()}}catch(e){console.warn(e)}}
 async function boot(){load();if(NET.on){try{await NET.session();if(NET.user){DB.cur=NET.user.id;DB.acc[DB.cur]??={since:Date.parse(NET.user.created_at)||Date.now(),g:null,pw:''};DB.acc[DB.cur].name=NET.profile?NET.profile.username:'';const g=await NET.loadGlad();S=g?fix(g):null;DB.acc[DB.cur].g=S;applyWorld(await NET.world());await pullNotices()}else{DB.cur=null;S=null}}catch(e){toast('Kunde inte nå servern: '+e.message)}}if(POP&&DB.cur){document.title='Harena – Gladiator';enterGame(S&&!S.dead?'info':'skapa')}else portal('aktuellt')}
 if(NET.on)setInterval(pullNotices,60000);
 const petOfData=d=>{const p=(d.pets||[]).find(x=>x.u===d.petOn);return p&&!(p.inj>Date.now())?p:null};
@@ -889,5 +970,5 @@ const RUM=['Har du silver att spendera men inget att spendera det på? Sätt in 
 let ri=rnd(0,RUM.length-1);const rum=()=>{$('#rumor').textContent=RUM[ri++%RUM.length]};rum();setInterval(rum,15000);
 boot();
 let tk=0;setInterval(()=>{if(mode!=='game'||!S||S.dead||busy)return;const l=$('#ladd');if(l)l.textContent=fmtT(LADD-(Date.now()-S.laddT));if(++tk%10)return;const before=S.laddT;tick();if(S.laddT!==before)chrome()},1000);
-window.__h={get S(){return S},DB:()=>DB,go,tick};
+window.__h={get S(){return S},DB:()=>DB,go,tick,tours:()=>TOURS,loadTours,sel:()=>sel};
 }

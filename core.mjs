@@ -482,6 +482,7 @@ const RULES={
     else if(kind==='beast'){xp=won?Math.round(o.beast.xp*(1+lvO/10)):6;g=won?o.beast.g+Math.round(lvO/3):0}
     else{xp=won?Math.round((40+lvO*9)*ratio*(o.team?1.3:1)):12;g=won?Math.round((6+lvO*2.5)*ratio):0}
     if(o.xpMult)xp=Math.round(xp*o.xpMult);if(o.gMult)g=Math.round(g*o.gMult);
+    if(o.noGold)g=0; // turneringar: silvret kommer från prispotten
     return {xp,g}},
 
   // Inlärningsförmågans bonus. Ödlemän har ingen inlärning.
@@ -550,7 +551,7 @@ const SPEL={
  if(res.mvp===P&&extra.team){ach('mvp');st('mvp')}
  if(P.role){st('role_'+P.role);const n=S.stats['role_'+P.role];if(P.role==='prov'){if(n>=25)ach('prov25');if(n>=75)ach('prov75')}if(P.role==='dmg'){if(n>=25)ach('dmg25');if(n>=75)ach('dmg75')}if(P.role==='lead'){if(n>=25)ach('lead25');if(n>=75)ach('lead75')}}
  st('dd',P.st.dd);st('dt',P.st.dt);
- ({xp,g}=RULES.baseReward(kind,won,lvO,S.lvl,{school:S.school,beast:extra.beast,team:extra.team,xpMult:extra.xpMult,gMult:extra.gMult}));
+ ({xp,g}=RULES.baseReward(kind,won,lvO,S.lvl,{school:S.school,beast:extra.beast,team:extra.team,xpMult:extra.xpMult,gMult:extra.gMult,noGold:extra.noGold}));
  if(kind==='beast'&&won){const b=extra.beast;st('beasts');if(S.stats.beasts>500)ach('beast500');const l=b.loot.length&&rand()<.45?pick(b.loot):null;if(l){addMat(l);lines.push(`Du hittar ${MAT[l].n.toLowerCase()} bland resterna.`)}}
  xp=xpGain(xp);S.gold+=g;
  S.hp=Math.max(0,P.hp);

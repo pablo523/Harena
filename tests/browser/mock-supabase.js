@@ -5,7 +5,7 @@
 (function(){
   const KEY='__mockdb';
   const blank=()=>({seq:1,users:[],profiles:[],gladiators:[],notices:[],letters:[],threads:[],posts:[],news:[],votes:[],
-    world:[{id:1,data:{}}],clans:[],auctions:[],team_games:[],challenges:[],protected:[],log:[]});
+    world:[{id:1,data:{}}],clans:[],auctions:[],team_games:[],challenges:[],protected:[],log:[],tournaments:[],tournament_signups:[]});
   const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))||blank()}catch(e){return blank()}};
   const store=T=>localStorage.setItem(KEY,JSON.stringify(T));
   const sessKey='__mocksess';
@@ -77,6 +77,18 @@
     tg_leave(T,{gid}){const g=T.team_games.find(x=>x.id===gid);if(!g)return null;if(g.host===uid())T.team_games=T.team_games.filter(x=>x!==g);else{g.slots=g.slots.filter(s=>s.uid!==uid());g.ver++}return null},
     tg_slot(T,{gid,patch}){const g=T.team_games.find(x=>x.id===gid);const i=g.slots.findIndex(s=>s.uid===uid());if(i<0)throw 'Du är inte med i lagspelet';const p=clone(patch);delete p.uid;delete p.team;g.slots[i]={...g.slots[i],...p};g.ver++;return clone(g)},
     tg_chat(T,{gid,txt}){const g=T.team_games.find(x=>x.id===gid);const me=T.gladiators.find(x=>x.user_id===uid());g.chat=[...(g.chat||[]),{at:Date.now(),name:me?me.name:'?',t:String(txt).slice(0,200)}].slice(-60);g.ver++;return clone(g)},
+    // Turneringar som i migrering 004 (förenklat).
+    tour_create(T,{p}){const me=T.profiles.find(x=>x.id===uid());if(!me||!me.is_admin)throw 'Bara admin kan skapa turneringar';
+      if(Date.parse(p.starts_at)<Date.now()+12*60000)throw 'Starttiden måste vara minst 12 minuter fram';
+      T.tournaments=T.tournaments||[];const t={id:T.seq++,name:p.name,lo:p.lo,hi:p.hi,races:p.races&&p.races.length?p.races:null,team_size:p.team_size||1,max_slots:p.max_slots,fee:p.fee||0,pot_extra:p.pot_extra||0,prize_item:p.prize_item||null,death:!!p.death,bots:!!p.bots,legend:!!p.legend,starts_at:new Date(p.starts_at).toISOString(),status:'open',result:null};T.tournaments.push(t);return t.id},
+    tour_signup(T,{p_tid}){const t=T.tournaments.find(x=>x.id===p_tid),g=T.gladiators.find(x=>x.user_id===uid());T.tournament_signups=T.tournament_signups||[];
+      if(!t||t.status!=='open')return {ok:false,error:'Turneringen är inte öppen.'};if(Date.now()>Date.parse(t.starts_at)-11*60000)return {ok:false,error:'Anmälan har stängt.'};
+      if(T.tournament_signups.some(x=>x.tournament_id===p_tid&&x.user_id===uid()))return {ok:false,error:'Du är redan anmäld.'};
+      if(g.data.lvl<t.lo||g.data.lvl>t.hi)return {ok:false,error:'Din grad passar inte turneringen.'};if((g.data.gold||0)<t.fee)return {ok:false,error:'Du har inte råd med avgiften.'};
+      T.tournament_signups.push({tournament_id:p_tid,user_id:uid(),name:g.data.name,race:g.data.race,lvl:g.data.lvl,fee:t.fee});g.data.gold-=t.fee;g.ver++;return {ok:true,ver:g.ver,data:clone(g.data)}},
+    tour_leave(T,{p_tid}){const t=T.tournaments.find(x=>x.id===p_tid),g=T.gladiators.find(x=>x.user_id===uid());if(t.death)return {ok:false,error:'En dödsmatch går inte att lämna.'};
+      const i=T.tournament_signups.findIndex(x=>x.tournament_id===p_tid&&x.user_id===uid());if(i<0)return {ok:false,error:'Du är inte anmäld.'};const s=T.tournament_signups.splice(i,1)[0];g.data.gold+=s.fee;g.ver++;return {ok:true,ver:g.ver,data:clone(g.data)}},
+    tour_cancel(T,{p_tid}){const t=T.tournaments.find(x=>x.id===p_tid);T.tournament_signups.filter(x=>x.tournament_id===p_tid).forEach(s=>{const g=T.gladiators.find(x=>x.user_id===s.user_id);g.data.gold+=s.fee;g.ver++});t.status='cancelled';t.result={cancelled:'Inställd av arrangören'};return true},
     tg_finish(T,{gid,rep,res}){const g=T.team_games.find(x=>x.id===gid);if(g.host!==uid())throw 'Bara värden kan starta lagspelet';if(g.status!=='open')return clone(g);Object.assign(g,{status:'done',report:rep,result:res,done_at:nowIso()});g.ver++;return clone(g)}
   };
   window.__mock={load,store,blank,reset(){localStorage.removeItem(KEY)}};
@@ -86,6 +98,13 @@
     // window.__dropReply=n: servern gör klart striden men svaret "försvinner" n gånger.
     functions:{invoke:async(name,{body})=>{
       if(name!=='fight')return {data:null,error:{message:'okänd funktion'}};
+      if(body&&body.kind==='tour_run'){const db={
+          tourContext:async id=>{const T=load();const t=T.tournaments.find(x=>x.id===id);return {t:clone(t),signups:(T.tournament_signups||[]).filter(x=>x.tournament_id===id).map(s=>{const g=T.gladiators.find(x=>x.user_id===s.user_id);return {user_id:s.user_id,fee:s.fee,data:clone(g.data),ver:g.ver}}),world:clone((T.world[0]||{}).data||{})}},
+          applyTour:async a=>{const T=load();const t=T.tournaments.find(x=>x.id===a.id);if(t.status!=='open')return {ok:true,status:t.status};
+            for(const u of a.updates){const g=T.gladiators.find(x=>x.user_id===u.user_id);if(g.ver!==u.ver)return {ok:false,conflict:true}}
+            for(const u of a.updates){const g=T.gladiators.find(x=>x.user_id===u.user_id);g.data=clone(u.data);g.ver++}t.status=a.status;t.result=a.result;store(T);return {ok:true,status:a.status}}};
+        window.__tourRuns=(window.__tourRuns||0)+1;
+        return {data:await TURN.run({body:clone(body),db,nowMs:Date.now(),seed:(Math.random()*4294967296)>>>0}),error:null}}
       if(!uid())return {data:null,error:{context:{status:401,json:async()=>({ok:false,error:'Inte inloggad.'})}}};
       const me=uid();
       const db={

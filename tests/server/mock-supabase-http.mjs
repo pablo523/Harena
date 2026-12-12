@@ -8,7 +8,7 @@ const pg=require('pg');
 const port=+process.argv[2]||54321,dbname=process.argv[3]||'harena_srv';
 const SERVICE='test-service-key';
 // Testkonton: token -> användar-id
-const TOKENS={'tok-anna':'00000000-0000-0000-0000-00000000000a','tok-bertil':'00000000-0000-0000-0000-00000000000b'};
+const TOKENS={'tok-anna':'00000000-0000-0000-0000-00000000000a','tok-bertil':'00000000-0000-0000-0000-00000000000b','tok-cesar':'00000000-0000-0000-0000-00000000000c'};
 const pool=new pg.Pool({host:'/tmp',port:5433,user:'postgres',database:dbname,max:30});
 async function asService(fn){
   const c=await pool.connect();
@@ -33,6 +33,10 @@ http.createServer(async(req,res)=>{
       const a=JSON.parse(body);
       const r=await asService(c=>c.query('select public.fight_context($1,$2) as r',[a.p_uid,a.p_request_id]));
       return send(res,200,r.rows[0].r)}
+    if(u.pathname==='/rest/v1/rpc/tour_context'&&req.method==='POST'){
+      const a=JSON.parse(body);const r=await asService(c=>c.query('select public.tour_context($1) as r',[a.p_tid]));return send(res,200,r.rows[0].r)}
+    if(u.pathname==='/rest/v1/rpc/apply_tournament'&&req.method==='POST'){
+      const a=JSON.parse(body);const r=await asService(c=>c.query('select public.apply_tournament($1,$2,$3,$4) as r',[a.p_tid,a.p_status,JSON.stringify(a.p_updates),a.p_result]));return send(res,200,r.rows[0].r)}
     if(u.pathname==='/rest/v1/rpc/apply_fight'&&req.method==='POST'){
       const a=JSON.parse(body);
       const r=await asService(c=>c.query('select public.apply_fight($1,$2,$3,$4,$5,$6,$7,$8) as r',[a.p_uid,a.p_request_id,a.p_kind,a.p_seed,a.p_expected_ver,a.p_data,a.p_fight,a.p_response]));

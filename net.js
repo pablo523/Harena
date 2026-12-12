@@ -19,6 +19,13 @@ Object.assign(NET,{
    if(st&&st<500){let j=null;try{j=await error.context.json()}catch(e){}return j||{ok:false,error:'Striden nekades.'}}
    last=error;await new Promise(r=>setTimeout(r,600*(i+1)))}
   throw last||new Error('Servern svarar inte')},
+ // Turneringar (migrering 004). Avgifter dras i databasen; svaret har gladiatorns nya läge.
+ async tours(){const list=await nq(NET.sb.from('tournaments').select('*').order('starts_at',{ascending:false}).limit(60));
+  const ids=list.map(t=>t.id);const sign=ids.length?await nq(NET.sb.from('tournament_signups').select('*').in('tournament_id',ids)):[];return {list,sign}},
+ async tourCreate(p){const {data,error}=await NET.sb.rpc('tour_create',{p});if(error)throw new Error(error.message);return data},
+ async tourSignup(id){const {data,error}=await NET.sb.rpc('tour_signup',{p_tid:id});if(error)throw new Error(error.message);return data},
+ async tourLeave(id){const {data,error}=await NET.sb.rpc('tour_leave',{p_tid:id});if(error)throw new Error(error.message);return data},
+ async tourCancel(id){const {data,error}=await NET.sb.rpc('tour_cancel',{p_tid:id});if(error)throw new Error(error.message);return data},
  async saveGlad(S){const {data,error}=await NET.sb.rpc('save_gladiator',{expected_ver:NET.ver,payload:S});if(error)throw new Error(error.message);return data},
  // Sista sparningen när sidan stängs. keepalive gör att webbläsaren inte avbryter den (gäller bara mindre än 64 kB).
  saveGladOnClose(S){const c=window.HARENA_CONFIG||{};if(!NET.token||!c.url)return false;const body=JSON.stringify({expected_ver:NET.ver,payload:S});

@@ -46,6 +46,15 @@ PG_MODULE=<mapp med npm-paketet pg> DENO=<sökväg till deno> node tests/server/
 
 `fight_test.mjs` kör den genererade filen `supabase/functions/fight/index.ts` i Deno mot en riktig PostgreSQL med migrering 000 och 001 (via `tests/server/mock-supabase-http.mjs`). Den testar inloggning, att spelare inte kan anropa `apply_fight`, idempotens med `request_id` (även 20 samtidiga anrop), versionskonflikter, spärrar (KP, tid, sjukstuga, död, examen), taktik och att samma seed lokalt ger exakt samma strid som servern.
 
+## Turneringar
+
+```
+python3 tests/browser/turnering_test.py
+PG_MODULE=<mapp med pg> DENO=<deno> node tests/server/tour_test.mjs
+```
+
+Testar att bara admin kan skapa och ställa in, anmälan med avgift (grad, ras, platser, silver, sista anmälan), avanmälan, att turneringen spelas på servern när starttiden har passerat (även med 8 samtidiga starter), prispotten, priset, meriten Legend, bottar, lag, dödsmatch, inställning med återbetalning och att samma seed ger samma turnering.
+
 ## Balans
 
 ```
