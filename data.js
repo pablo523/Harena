@@ -48,7 +48,7 @@ const BEASTR={id:'best',n:'Best',def:'Besten',w:0,pt:[2,6],off:1,c:'#8a8278',m:R
 const AGES=['Ung','Vuxen','Medelålders','Gammal','Uråldrig'];
 
 /* ---------- vapen ---------- */
-const WLV=[1,3,6,9,12,16,20,25,30,36];
+const WLV=[1,1,1,10,10,15,20,26,33,40];
 const WD=[[3,7],[4,9],[5,11],[5,11],[7,13],[8,16],[10,19],[12,22],[14,26],[17,30]];
 const WSTR=[0,8,16,26,36,48,60,74,88,104],WSK=[0,10,20,30,42,55,70,85,100,118],WWT=[2,2,3,3,4,4,4,5,5,5],WBRK=[6,8,10,12,14,17,20,24,28,33],WPR=[10,40,110,240,420,700,1100,1700,2500,3600];
 const WN={
@@ -77,7 +77,7 @@ SHN.forEach((n,i)=>addItem({id:`s_${i}`,cat:'shield',n,abs:[2,3,4,5,6,8,9,11,13,
 
 /* ---------- rustning ---------- */
 const SLOTS=[['huv','Huvud',20,1,1,1],['axl','Axlar',10,.7,.6,.6],['bro','Bröst',25,1.3,2,1.4],['han','Händer',9,.6,.5,.5],['ben','Ben',24,1.1,1.5,1.1],['fot','Fötter',12,.7,.6,.6]];
-const AMAT=[['Tyg',1,0],['Läder',3,0],['Ringbrynje',6,1],['Fjäll',10,1],['Plåt',14,1],['Svartståls',19,1],['Drakskinns',25,0],['Drakfjälls',32,1]];
+const AMAT=[['Tyg',1,0],['Läder',1,0],['Ringbrynje',10,1],['Fjäll',10,1],['Plåt',15,1],['Svartståls',20,1],['Drakskinns',26,0],['Drakfjälls',33,1]];
 const AW={soft:{huv:'mössa',axl:'vaddar',bro:'jacka',han:'handskar',ben:'byxor',fot:'skor'},hard:{huv:'hjälm',axl:'axelskydd',bro:'harnesk',han:'handskar',ben:'benskydd',fot:'stövlar'}};
 const ABLK=[1,2,3,4,5,7,9,11],AWT=[0,1,2,2,3,3,2,3],ASTR=[0,5,15,28,42,58,75,95],APR=[5,25,70,160,320,560,900,1400];
 AMAT.forEach(([p,lv,hard],i)=>SLOTS.forEach(([s,,,bm,wm,pm])=>addItem({id:`a_${s}_${i}`,cat:'armor',slot:s,n:p+AW[hard?'hard':'soft'][s],blk:Math.max(1,Math.round(ABLK[i]*bm)),wt:Math.round(AWT[i]*wm),req:{lv,str:ASTR[i]},bon:{},price:Math.round(APR[i]*pm),tier:i})));
