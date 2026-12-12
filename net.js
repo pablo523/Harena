@@ -1,15 +1,19 @@
 /* ===================== HARENA – onlinelager (Supabase) ===================== */
-const NET={on:false,sb:null,user:null,profile:null};
-(()=>{const c=window.HARENA_CONFIG||{};if(c.url&&c.key&&window.supabase){NET.sb=window.supabase.createClient(c.url,c.key);NET.on=true}})();
+const NET={on:false,sb:null,user:null,profile:null,ver:0,token:null};
+(()=>{const c=window.HARENA_CONFIG||{};if(c.url&&c.key&&window.supabase){NET.sb=window.supabase.createClient(c.url,c.key);NET.on=true;NET.sb.auth.onAuthStateChange((e,s)=>{NET.token=s?s.access_token:null})}})();
 const nq=async p=>{const {data,error,count}=await p;if(error)throw new Error(error.message);return count!=null&&data==null?count:data};
 Object.assign(NET,{
- async session(){const {data}=await NET.sb.auth.getSession();NET.user=data.session?data.session.user:null;NET.profile=NET.user?await nq(NET.sb.from('profiles').select('*').eq('id',NET.user.id).maybeSingle()):null;return NET.user},
+ async session(){const {data}=await NET.sb.auth.getSession();NET.user=data.session?data.session.user:null;NET.token=data.session?data.session.access_token:null;NET.profile=NET.user?await nq(NET.sb.from('profiles').select('*').eq('id',NET.user.id).maybeSingle()):null;return NET.user},
  async signUp(username,email,pw){const taken=await nq(NET.sb.from('profiles').select('id').ilike('username',username).limit(1));if(taken.length)throw new Error('Profilnamnet är upptaget.');const {data,error}=await NET.sb.auth.signUp({email,password:pw,options:{data:{username}}});if(error)throw new Error(error.message);await NET.session();return data},
  async signIn(email,pw){const {error}=await NET.sb.auth.signInWithPassword({email,password:pw});if(error)throw new Error(error.message==='Invalid login credentials'?'Fel e-post eller lösenord.':error.message);return NET.session()},
  async signOut(){await NET.sb.auth.signOut();NET.user=null;NET.profile=null},
- async loadGlad(){const r=await nq(NET.sb.from('gladiators').select('data').eq('user_id',NET.user.id).maybeSingle());return r?r.data:null},
- async saveGlad(S){return nq(NET.sb.from('gladiators').upsert({user_id:NET.user.id,name:S.name,race:S.race,lvl:S.lvl,wins:S.stats.wins||0,losses:S.stats.loss||0,pop:S.pop||0,dead:!!S.dead,data:S,updated_at:new Date().toISOString()}))},
- async deleteGlad(){return nq(NET.sb.from('gladiators').delete().eq('user_id',NET.user.id))},
+ async loadGlad(){const r=await nq(NET.sb.from('gladiators').select('data,ver').eq('user_id',NET.user.id).maybeSingle());NET.ver=r?r.ver:0;return r?r.data:null},
+ // Sparning med versionskontroll. Svarar {ok, ver, ignored, data} eller {ok:false, conflict:true, ver, data}.
+ async saveGlad(S){const {data,error}=await NET.sb.rpc('save_gladiator',{expected_ver:NET.ver,payload:S});if(error)throw new Error(error.message);return data},
+ // Sista sparningen när sidan stängs. keepalive gör att webbläsaren inte avbryter den (gäller bara mindre än 64 kB).
+ saveGladOnClose(S){const c=window.HARENA_CONFIG||{};if(!NET.token||!c.url)return false;const body=JSON.stringify({expected_ver:NET.ver,payload:S});
+  try{fetch(c.url+'/rest/v1/rpc/save_gladiator',{method:'POST',keepalive:body.length<63000,headers:{apikey:c.key,Authorization:'Bearer '+NET.token,'Content-Type':'application/json'},body});return true}catch(e){return false}},
+ async deleteGlad(){const r=await nq(NET.sb.from('gladiators').delete().eq('user_id',NET.user.id));NET.ver=0;return r},
  async others(lo,hi){return nq(NET.sb.from('gladiators').select('user_id,name,race,lvl,wins,losses,clan,updated_at,data').neq('user_id',NET.user.id).eq('dead',false).gte('lvl',lo).lte('lvl',hi).order('updated_at',{ascending:false}).limit(25))},
  async search(q){return nq(NET.sb.from('gladiators').select('user_id,name,race,lvl,wins,losses,clan,updated_at').ilike('name',`%${q.replace(/[%_]/g,'')}%`).eq('dead',false).order('lvl',{ascending:false}).limit(40))},
  async gladOf(uid){const r=await nq(NET.sb.from('gladiators').select('*').eq('user_id',uid).maybeSingle());return r},
@@ -19,7 +23,10 @@ Object.assign(NET,{
  async contribute(b,share){const {data,error}=await NET.sb.rpc('contribute',{building:b,share:Math.min(.25,share)});if(error)throw new Error(error.message);return data},
  async notices(){return nq(NET.sb.from('notices').select('*').eq('seen',false).order('created_at').limit(30))},
  async claim(id){const {data,error}=await NET.sb.rpc('claim_notice',{nid:id});if(error)throw new Error(error.message);return data},
- async notify(to,text,report,kind='info',won=null){return nq(NET.sb.from('notices').insert({user_id:to,from_user:NET.user.id,text:text.slice(0,500),report,kind,won}))},
+ async notify(to,text){return nq(NET.sb.from('notices').insert({user_id:to,from_user:NET.user.id,text:text.slice(0,500),kind:'info'}))},
+ // Utmaning av riktig spelare: registreras före striden, rapporten skickas efter.
+ async startChallenge(defender){return NET.rpc('start_challenge',{defender})},
+ async sendDefense(cid,text,report,defenderWon){return NET.rpc('send_defense',{cid,txt:text.slice(0,500),rep:report,defender_won:defenderWon})},
  async letters(){return nq(NET.sb.from('letters').select('*').or(`to_user.eq.${NET.user.id},from_user.eq.${NET.user.id}`).order('created_at',{ascending:false}).limit(60))},
  async unread(){const {count}=await NET.sb.from('letters').select('id',{count:'exact',head:true}).eq('to_user',NET.user.id).eq('read',false);return count||0},
  async sendLetter(to,subject,body){return nq(NET.sb.from('letters').insert({from_user:NET.user.id,to_user:to,subject,body}))},
@@ -35,15 +42,16 @@ Object.assign(NET,{
  async votes(){return nq(NET.sb.from('votes').select('user_id,choice'))},
  async vote(c){return nq(NET.sb.from('votes').insert({user_id:NET.user.id,choice:c}))},
  async clans(){return nq(NET.sb.from('clans').select('*').order('created_at'))},
- async newClan(name,motto){const id=name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,24)||('klan-'+Date.now());return nq(NET.sb.from('clans').insert({id,name,motto,leader:NET.user.id}).select().single())},
  async clanMembers(id){return nq(NET.sb.from('gladiators').select('user_id,name,race,lvl,wins,losses,updated_at,data').eq('clan',id).order('lvl',{ascending:false}))},
  async tgList(){return nq(NET.sb.from('team_games').select('id,host,name,settings,slots,status,created_at,done_at,result').order('created_at',{ascending:false}).limit(60))},
  async tgGet(id){return nq(NET.sb.from('team_games').select('*').eq('id',id).maybeSingle())},
  async tgCreate(name,settings,entry){const r=await nq(NET.sb.from('team_games').insert({host:NET.user.id,name,settings,slots:[{...entry,uid:NET.user.id,team:0,ready:false}]}).select('*'));return r[0]},
- async tgSave(id,ver,patch){const r=await nq(NET.sb.from('team_games').update({...patch,ver:ver+1}).eq('id',id).eq('ver',ver).select('*'));return r&&r[0]||null},
+ async tgSlot(id,slot){return NET.rpc('tg_slot',{gid:id,patch:slot})},
+ async tgChat(id,t){return NET.rpc('tg_chat',{gid:id,txt:t})},
+ async tgFinish(id,rep,res){return NET.rpc('tg_finish',{gid:id,rep,res})},
  async tgMine(since){return nq(NET.sb.from('team_games').select('id,name,result,report,done_at,slots').eq('status','done').gte('done_at',new Date(since).toISOString()).contains('slots',JSON.stringify([{uid:NET.user.id}])).limit(20))},
  async clanGet(id){return nq(NET.sb.from('clans').select('*').eq('id',id).maybeSingle())},
- async clanSave(id,ver,data){const r=await nq(NET.sb.from('clans').update({data,ver:ver+1}).eq('id',id).eq('ver',ver).select('*'));return r&&r[0]||null},
+ async clanSave(id,ver,data){return NET.rpc('clan_update',{cid:id,expected_ver:ver,newdata:data})},
  async rpc(fn,args){const {data,error}=await NET.sb.rpc(fn,args);if(error)throw new Error(error.message);return data},
  async myClan(){const r=await nq(NET.sb.from('gladiators').select('clan').eq('user_id',NET.user.id).maybeSingle());return r?r.clan:null},
  async userIdByGlad(name){const r=await nq(NET.sb.from('gladiators').select('user_id,name,clan').ilike('name',name).limit(1));return r&&r[0]||null},
