@@ -87,7 +87,7 @@
 window.HARENA_BILDER = {
   auto: true,      // sätt till false om spelet INTE ska leta efter bilder automatiskt
 
-  bakgrund: '', pergament: '', banner: 'bilder/banner.jpg', hjalte: '', maskot: '', logga: '',
+  bakgrund: '', pergament: '', banner: 'bilder/banner.jpg', hjalte: 'bilder/hjalte.jpg', maskot: '', logga: '',
   portratt: {},    // t.ex. { man: 'bilder/min-manniska.jpg' }
   bestar: {},      // t.ex. { 'Ung tiger': 'bilder/tiger.jpg' }
   kopman: {},      // t.ex. { torv: 'bilder/torvald.jpg' }
