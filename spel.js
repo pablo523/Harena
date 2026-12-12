@@ -14,7 +14,8 @@ const SPEL={
     const K=()=>calc(S),invOf=u=>S.inv.find(i=>i.u===u),addMat=(id,n=1)=>{S.mats[id]=(S.mats[id]||0)+n};
     const st=(k,n=1)=>{S.stats[k]=(S.stats[k]||0)+n};
     const curPet=()=>null,exam=()=>S.lvl>=4;
-    const tacOpt=()=>({tac:S.tac,give:S.give/100,isP:true,hp:S.hp,maxR:K().rounds,pet:curPet()});
+    // env.tac = {p, s, give}: taktik för just den här striden. Annars standardtaktiken.
+    const tacOpt=()=>({tac:env.tac?{p:env.tac.p,s:env.tac.s}:S.tac,give:(env.tac?env.tac.give:S.give)/100,isP:true,hp:S.hp,maxR:K().rounds,pet:curPet()});
     function msg(t){env.toast(t);{S.news??=[];S.news.unshift({t,at:now()});S.news=S.news.slice(0,30)}}
     function ach(id){if(S.ach.includes(id))return;S.ach.push(id);const a=ACH.find(x=>x.id===id);if(a)msg(`Ny bedrift: ${a.n}!`)}
     function xpGain(x){const k=K();return RULES.xpBonus(x,S.race,k.e.inl,k.xpP)}
@@ -57,7 +58,8 @@ const SPEL={
  if(up)lines.push(`<b class="p">${esc(S.name)} stiger till grad ${S.lvl}!</b>`);
  const KT={school:'gladiatorskola',beast:'best',team:'lagspel',adv:'äventyr',pvp:'duell'};const n=res.A.length+res.B.length,who=f=>`<span class="${f.side===0?'p':'e'}">${esc(f.name)}</span> ( ${f.race==='best'?'':race(f.race).n.toLowerCase()+', '}grad ${f.lvl} )`;
  const winT=won?res.A:res.B,losT=won?res.B:res.A,nms=t=>t.map(f=>`<span class="${f.side===0?'p':'e'}">${esc(f.name)}</span>`).join(' och ');
- const me0=res.A.find(f=>f.isP)||res.A[0],head=`<p class="hd"><b>typ:</b> ${extra.type||KT[kind]||'strid'}${extra.title?` – ${esc(extra.title)}`:''}<br><b>info:</b> En match mellan ${n} deltagare som beskådades av ${rnd(40,120)+S.lvl*rnd(8,20)} åskådare. Utspelades idag ${env.clock(now())}.<br><br>Din taktik i striden: ${PRIM.find(x=>x[0]===S.tac.p)[1]}${S.tac.s!=='nor'?', '+SEC.find(x=>x[0]===S.tac.s)[1].toLowerCase():''} – gav upp vid ${extra.death?0:S.give}% – ${P.max0||P.max} KP vid start.${extra.death?' <b class="e">DÖDSMATCH</b>':''}</p><p class="hd"><b>Lag 1</b><br>${res.A.map(who).join('<br>')}</p><p class="hd"><b>Lag 2</b><br>${res.B.map(who).join('<br>')}</p>`;
+ const FTc=env.tac?env.tac:{p:S.tac.p,s:S.tac.s,give:S.give};
+ const me0=res.A.find(f=>f.isP)||res.A[0],head=`<p class="hd"><b>typ:</b> ${extra.type||KT[kind]||'strid'}${extra.title?` – ${esc(extra.title)}`:''}<br><b>info:</b> En match mellan ${n} deltagare som beskådades av ${rnd(40,120)+S.lvl*rnd(8,20)} åskådare. Utspelades idag ${env.clock(now())}.<br><br>Din taktik i striden: ${PRIM.find(x=>x[0]===FTc.p)[1]}${FTc.s!=='nor'?', '+SEC.find(x=>x[0]===FTc.s)[1].toLowerCase():''} – gav upp vid ${extra.death?0:FTc.give}% – ${P.max0||P.max} KP vid start.${extra.death?' <b class="e">DÖDSMATCH</b>':''}</p><p class="hd"><b>Lag 1</b><br>${res.A.map(who).join('<br>')}</p><p class="hd"><b>Lag 2</b><br>${res.B.map(who).join('<br>')}</p>`;
  const fin=`<p class="fin"><b>Lag ${won?1:2} går segrande ur striden!</b></p><p>${nms(winT)} ${pick(['lyfter armarna mot publiken och lämnar arenan med livet i behåll.','tar emot publikens jubel och lämnar sanden som segrare.','nickar stumt åt publiken och lämnar arenan.'])}<br>${nms(losT)} ${pick(['släpar sig ur arenan med hängande huvud och trasiga drömmar om seger.','lämnar sanden under publikens burop.','bärs ut genom portarna medan publiken vänder sig bort.'])}</p>`;
  const rep=head+res.out.join('')+`<div class="rcard rend">${fin}<div class="fin">${lines.map(l=>`<p>${l}</p>`).join('')}</div>${res.sum.join('')}</div>`;
  const nowT=now(),cat=histCat(kind,extra.title||'');trackFight(cat,won,res,P,opp,nowT,!!extra.real);

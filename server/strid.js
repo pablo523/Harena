@@ -26,13 +26,15 @@ const STRID={
     }
   },
 
-  // Taktiken är det enda klienten får välja. Okända värden ignoreras.
-  applyTac(S,tac,give){
-    if(tac&&typeof tac==='object'){
-      if(PRIM.some(x=>x[0]===tac.p))S.tac.p=tac.p;
-      if(SEC.some(x=>x[0]===tac.s))S.tac.s=tac.s;
-    }
-    if(Number.isFinite(give))S.give=Math.max(0,Math.min(100,Math.round(give)));
+  // Taktiken är det enda klienten får välja, och den gäller bara den här striden.
+  // Standardtaktiken (S.tac/S.give, mot odjur S.btac/S.bgive) ändras inte.
+  // Okända värden ignoreras.
+  fightTac(S,body,beast){
+    const base=beast?{p:(S.btac||S.tac).p,s:(S.btac||S.tac).s,give:S.bgive??S.give}:{p:S.tac.p,s:S.tac.s,give:S.give};
+    const t=body&&body.tac;
+    if(t&&typeof t==='object'){if(PRIM.some(x=>x[0]===t.p))base.p=t.p;if(SEC.some(x=>x[0]===t.s))base.s=t.s}
+    if(Number.isFinite(body&&body.give))base.give=Math.max(0,Math.min(100,Math.round(body.give)));
+    return base;
   },
 
   // body: {kind, request_id, tac, give, ...}
@@ -56,9 +58,9 @@ const STRID={
       const bLv=id=>((world.build||{})[id]||{}).lv||1;
       const out=withRng(seed,()=>{
         const k=calc(S);Object.assign(S,RULES.regen(S,k.kp,k.tidMax,nowMs));S.mix=S.mix.filter(m=>m.until>nowMs);
-        STRID.applyTac(S,body.tac,body.give);
+        const tac=STRID.fightTac(S,body,kind==='beast');
         // Gravgården sparas inte online (inte heller före fas 3), därför world:()=>null.
-        const g=SPEL.ctx(S,{toast:t=>toasts.push(t),clock:STRID.clock,bLv,world:()=>null});
+        const g=SPEL.ctx(S,{toast:t=>toasts.push(t),clock:STRID.clock,bLv,world:()=>null,tac});
         return flow(S,g,body);
       },nowMs);
       if(out.error)return {ok:false,error:out.error};

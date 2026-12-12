@@ -88,6 +88,7 @@
       T.tournament_signups.push({tournament_id:p_tid,user_id:uid(),name:g.data.name,race:g.data.race,lvl:g.data.lvl,fee:t.fee});g.data.gold-=t.fee;g.ver++;return {ok:true,ver:g.ver,data:clone(g.data)}},
     tour_leave(T,{p_tid}){const t=T.tournaments.find(x=>x.id===p_tid),g=T.gladiators.find(x=>x.user_id===uid());if(t.death)return {ok:false,error:'En dödsmatch går inte att lämna.'};
       const i=T.tournament_signups.findIndex(x=>x.tournament_id===p_tid&&x.user_id===uid());if(i<0)return {ok:false,error:'Du är inte anmäld.'};const s=T.tournament_signups.splice(i,1)[0];g.data.gold+=s.fee;g.ver++;return {ok:true,ver:g.ver,data:clone(g.data)}},
+    tour_tactic(T,{p_tid,p_tac}){const s=T.tournament_signups.find(x=>x.tournament_id===p_tid&&x.user_id===uid());if(!s)return {ok:false,error:'Du är inte anmäld.'};s.tac={p:p_tac.p,s:p_tac.s,give:p_tac.give};return {ok:true}},
     tour_cancel(T,{p_tid}){const t=T.tournaments.find(x=>x.id===p_tid);T.tournament_signups.filter(x=>x.tournament_id===p_tid).forEach(s=>{const g=T.gladiators.find(x=>x.user_id===s.user_id);g.data.gold+=s.fee;g.ver++});t.status='cancelled';t.result={cancelled:'Inställd av arrangören'};return true},
     tg_finish(T,{gid,rep,res}){const g=T.team_games.find(x=>x.id===gid);if(g.host!==uid())throw 'Bara värden kan starta lagspelet';if(g.status!=='open')return clone(g);Object.assign(g,{status:'done',report:rep,result:res,done_at:nowIso()});g.ver++;return clone(g)}
   };
@@ -99,7 +100,7 @@
     functions:{invoke:async(name,{body})=>{
       if(name!=='fight')return {data:null,error:{message:'okänd funktion'}};
       if(body&&body.kind==='tour_run'){const db={
-          tourContext:async id=>{const T=load();const t=T.tournaments.find(x=>x.id===id);return {t:clone(t),signups:(T.tournament_signups||[]).filter(x=>x.tournament_id===id).map(s=>{const g=T.gladiators.find(x=>x.user_id===s.user_id);return {user_id:s.user_id,fee:s.fee,data:clone(g.data),ver:g.ver}}),world:clone((T.world[0]||{}).data||{})}},
+          tourContext:async id=>{const T=load();const t=T.tournaments.find(x=>x.id===id);return {t:clone(t),signups:(T.tournament_signups||[]).filter(x=>x.tournament_id===id).map(s=>{const g=T.gladiators.find(x=>x.user_id===s.user_id);return {user_id:s.user_id,fee:s.fee,tac:s.tac||null,data:clone(g.data),ver:g.ver}}),world:clone((T.world[0]||{}).data||{})}},
           applyTour:async a=>{const T=load();const t=T.tournaments.find(x=>x.id===a.id);if(t.status!=='open')return {ok:true,status:t.status};
             for(const u of a.updates){const g=T.gladiators.find(x=>x.user_id===u.user_id);if(g.ver!==u.ver)return {ok:false,conflict:true}}
             for(const u of a.updates){const g=T.gladiators.find(x=>x.user_id===u.user_id);g.data=clone(u.data);g.ver++}t.status=a.status;t.result=a.result;store(T);return {ok:true,status:a.status}}};

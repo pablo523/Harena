@@ -51,7 +51,7 @@ function newWorld(){const w={build:{},auk:[],aukT:0,ladder:[],signed:{},done:{},
  w.ladder=Array.from({length:40},()=>{const lv=rnd(1,40);return{n:`${pick(NPCN)} ${pick(NPCE)}`,r:pick(PLAYABLE).id,lv,w:rnd(lv*4,lv*12),l:rnd(lv,lv*6),clan:Math.random()<.5?pick(CLANS).id:null}});return w}
 function fix(v){return SPEL.fix(v)}
 // Spellogiken i spel.js körs mot den aktuella gladiatorn.
-const ENV={toast:t=>toast(t),clock:t=>clock(t),bLv:id=>bLv(id),world:()=>W()},G=()=>SPEL.ctx(S,ENV);
+const ENV={toast:t=>toast(t),clock:t=>clock(t),bLv:id=>bLv(id),world:()=>W()},G=()=>SPEL.ctx(S,{...ENV,tac:activeTac()});
 const W=()=>{const w=DB.world;if(w&&w.build&&!w._ok){BUILD.forEach(b=>{if(!w.build[b.id])w.build[b.id]={lv:1,r:0,m:{},p:b.id==="kop"?.55:b.id==="auk"?.7:.2}});w._ok=1}return w};
 const st=(k,n=1)=>G().st(k,n);
 const title=l=>TITLES.filter(t=>l>=t[0]).pop()[1];
@@ -138,12 +138,27 @@ function events(now=Date.now()){const out=[],base=new Date(now);base.setMinutes(
   // Turneringar skapas av admin (se VIEWS.turnering), inte automatiskt.
  }
  return out.sort((a,b)=>a.at-b.at)}
-function resolveEvents(now){const w=W();const mine=w.signed[DB.cur]||{};for(const id in mine){const ev=mine[id];if(ev.at>now)continue;delete mine[id];if(!S||S.dead)continue;
-  if(ev.kind==='daily')runDaily(ev);else runTour(ev)}w.signed[DB.cur]=mine}
+// Anmälda bataljer körs en gång när starttiden har passerat. Varje körd batalj sparas i
+// gladiatorn (S.evDone), så att den aldrig körs igen, inte ens om en annan flik eller en
+// gammal sparning har kvar anmälan. Anmälningar från före gladiatorn skapades och gamla
+// automatiska turneringar körs inte.
+function resolveEvents(now){const w=W();const mine=w.signed[DB.cur]||{};
+ for(const id in mine){const ev=mine[id];if(ev.at>now)continue;delete mine[id];
+  if(!S||S.dead||ev.kind!=='daily'||ev.at<S.born)continue;
+  S.evDone??=[];if(S.evDone.includes(id))continue;S.evDone.unshift(id);S.evDone=S.evDone.slice(0,200);
+  if(S.sick>now||S.hp<calc(S).kp*.1){msg(`${ev.n}: din gladiator kunde inte delta (sjukstugan eller för lite KP).`);continue}
+  runDaily(ev)}
+ w.signed[DB.cur]=mine}
 
 /* ================= strid för spelaren ================= */
 const curPet=()=>null;
-const tacOpt=()=>({tac:S.tac,give:S.give/100,isP:true,hp:S.hp,maxR:K().rounds,pet:curPet()});
+/* Taktiker. Standardtaktiken (S.tac/S.give) och taktiken mot odjur (S.btac/S.bgive) ställs in
+   under Info. I varje strid kan taktiken ändras för just den striden (FT) utan att
+   standarden ändras. FIGHT_TAC används när en strid körs utan formulär (bataljer). */
+const presetTac=beast=>{const t=beast&&S.btac?S.btac:S.tac;return {p:t.p,s:t.s||'nor',give:beast&&S.bgive!=null?S.bgive:S.give}};
+let FT=null,FTV=null,FIGHT_TAC=null;
+const activeTac=()=>FIGHT_TAC||(FT&&FTV===view?FT:presetTac(view==='bestar'));
+const tacOpt=()=>{const t=activeTac();return {tac:{p:t.p,s:t.s},give:t.give/100,isP:true,hp:S.hp,maxR:K().rounds,pet:curPet()}};
 function canFight(cost=10){tick();const e=G().fightBlock(cost);if(e){toast(e);return false}return true}
 function xpGain(x){return G().xpGain(x)}
 function gainXp(x){return G().gainXp(x)}
@@ -156,7 +171,7 @@ function die(lines){G().die(lines)}
 const serverFlow=k=>onlineGame()&&!!((window.HARENA_CONFIG||{}).serverstrid||{})[k];
 let fightBusy=false;
 async function serverFight(kind,back,extra={}){if(fightBusy)return;fightBusy=true;const btn=$('#tgo');if(btn)btn.disabled=true;
- try{await saveNow();const r=await NET.fight({kind,tac:S.tac,give:S.give,...extra});
+ try{await saveNow();const t=activeTac();const r=await NET.fight({kind,tac:{p:t.p,s:t.s},give:t.give,...extra});
   if(!r||!r.ok){toast((r&&r.error)||'Striden kunde inte genomföras.');return}
   NET.ver=r.ver;takeServer(r.data);if(BC)BC.postMessage({uid:NET.user.id,ver:r.ver});
   (r.toasts||[]).forEach(t=>toast(t));LASTWIN=r.won;lastRep=r.rep;showReport(r.rep,back)}
@@ -265,13 +280,14 @@ function hdrIcons(){const a=$('#toPortal'),b=$('#toTop');if(!a)return;const c=ch
 function maybeChal(){if(!S||S.dead||!exam())return;S.inc=S.inc||[];S.incT=S.incT||Date.now();if(S.inc.length<3&&Date.now()-S.incT>rnd(12,30)*60000){S.incT=Date.now();const f=genGlad(clamp(S.lvl+rnd(-1,2),1,60));S.inc.push({at:Date.now(),f});save()}hdrIcons()}
 setInterval(maybeChal,60000);setTimeout(maybeChal,3000);
 const VIEWS={};
-function go(v){if(busy)return;if((!S||S.dead)&&v!=='regler')v='skapa';view=v;try{tick();chrome();(VIEWS[v]||VIEWS.info)()}catch(e){console.error(e);render(P(`<p class="e">Något gick fel när sidan skulle visas.</p><p class="small">${esc(String(e&&e.message||e))}</p><p><button class="lnk" data-v="info">Till Info</button></p>`,'Fel'))}window.scrollTo({top:0})}
+function go(v){if(busy)return;if((!S||S.dead)&&v!=='regler')v='skapa';if(v!==view)FT=null;view=v;try{tick();chrome();(VIEWS[v]||VIEWS.info)()}catch(e){console.error(e);render(P(`<p class="e">Något gick fel när sidan skulle visas.</p><p class="small">${esc(String(e&&e.message||e))}</p><p><button class="lnk" data-v="info">Till Info</button></p>`,'Fel'))}window.scrollTo({top:0})}
 const P=(h,t)=>`<h2>${t}</h2>${h}`;
 const tl=(list,cur)=>`<div class="tablinks">${(list===ME&&S&&S.pts?[...list,['poang','Nya poäng ❗']]:list).map(([id,n])=>`<button data-v="${id}" aria-current="${id===cur}">${n}</button>`).join('')}</div>`;
 function render(h){$('#main').innerHTML=h;bindV('#main')}
 const opt=(arr,cur)=>arr.map(([v,n])=>`<option value="${v}" ${String(v)===String(cur)?'selected':''}>${n}</option>`).join('');
-const tacForm=(btn,extra='')=>`<div class="form"><label for="tp">Din taktik:</label><span class="row"><select id="tp">${opt(PRIM,S.tac.p)}</select><select id="ts">${opt(SEC,S.tac.s)}</select></span><label for="tg2">Retirera vid:</label><span class="row"><select id="tg2" style="width:auto">${opt([0,10,20,30,40,50,60,70].map(v=>[v,v+'%']),S.give)}</select> av total KP</span>${extra}<span></span><button class="btn" id="tgo">${btn}</button></div>`;
-function bindTac(){$('#tp').onchange=e=>{S.tac.p=e.target.value;save()};$('#ts').onchange=e=>{S.tac.s=e.target.value;save()};$('#tg2').onchange=e=>{S.give=+e.target.value;save()}}
+const GIVES=[0,10,20,30,40,50,60,70];
+const tacForm=(btn,extra='')=>{const t=activeTac();return `<div class="form"><label for="tp">Din taktik:</label><span class="row"><select id="tp">${opt(PRIM,t.p)}</select><select id="ts">${opt(SEC,t.s)}</select></span><label for="tg2">Retirera vid:</label><span class="row"><select id="tg2" style="width:auto">${opt(GIVES.map(v=>[v,v+'%']),t.give)}</select> av total KP</span>${extra}<span></span><button class="btn" id="tgo">${btn}</button></div><p class="small">Taktiken gäller den här striden. Standardtaktiken ställer du in under Info.</p>`};
+function bindTac(){const set=(k,v)=>{FT={...activeTac(),[k]:v};FTV=view};$('#tp').onchange=e=>set('p',e.target.value);$('#ts').onchange=e=>set('s',e.target.value);$('#tg2').onchange=e=>set('give',+e.target.value)}
 const lockExam=()=>exam()?'':`<p class="e">Du går i gladiatorskolan tills du når grad 4. Då tar du examen, och först då får du möta riktiga gladiatorer och bestar.</p>`;
 
 /* ================= skapa ================= */
@@ -314,6 +330,7 @@ VIEWS.skapa=function(){if(!draft)draft={step:1,name:'',race:'',gender:'Man',look
  const cb=$('#cb');if(cb)cb.onclick=()=>{d.step--;VIEWS.skapa()};
  $('#cn').onclick=()=>{if(d.step<3){if(d.step===1&&!S)d.name=d.name.trim();d.step++;VIEWS.skapa();return}
   const keep=keptMerits(S); // meriterna följer med till nästa gladiator
+  if(W()&&W().signed)W().signed[DB.cur]={}; // gamla anmälningar gäller inte den nya gladiatorn
   S=fix({name:d.name.trim().slice(0,20),race:d.race,gender:d.gender,look:d.look||0,pv:d.pv||1,lvl:1,xp:0,pts:0,base:{...d.base},born:Date.now(),gold:120,tid:100,form:100,laddT:Date.now(),formT:Date.now(),school:1,...(keep?{merits:keep}:{})});S.hp=K().kp;S.tid=K().tidMax;draft=null;S.stats={};save();msg('Välkommen till gladiatorskolan! Köp ett vapen hos Torvald och utrusta dig innan första striden.');go('info')}};
 const raceAb=r=>(r.ab||[]).reduce((h,x,i,a)=>i%2?h:h+`<p><b>${x}.</b> ${a[i+1]}</p>`,'');
 
@@ -331,11 +348,23 @@ function merits(S){const m=(NET.on&&NET.user&&NET.profile&&NET.profile.merits)||
  const v=Math.max(m.vet||0,[45,30,15].find(g=>S.lvl>=g)||0);if(v)out.push({n:`Veteran (grad ${v})`,c:1,d:[S.lvl>=v?`Har nått grad ${v}.`:`Nådde grad ${v} med en tidigare gladiator.`]});
  return out}
 function meritsHtml(S){const l=merits(S);return `<div class="merits"><h4 style="margin:8px 0 4px">Meriter</h4>${l.length?l.map(x=>`<details><summary>${x.n}<span class="mc">${x.c}</span></summary><div class="md">${x.d.join('<br>')}</div></details>`).join(''):'<p class="small">Inga meriter ännu.</p>'}</div>`}
+/* Förinställda taktiker under Info. Standardtaktiken används i alla strider, odjurstaktiken
+   mot bestar. I varje strid kan taktiken ändras för just den striden. */
+const kpTxt=(pc,kp)=>`${pc}% av din KP (~${Math.round(kp*pc/100)} KP)`;
+function tacPresetsHtml(){const kp=K().kp,t=presetTac(false),b=presetTac(true),sel1=(id,list,v)=>`<select id="${id}">${list.map(([k,n])=>`<option value="${k}" ${String(k)===String(v)?'selected':''}>${n}</option>`).join('')}</select>`;
+ const gv=GIVES.map(v=>[v,kpTxt(v,kp)]);
+ return `<h4>Standardtaktik för strider</h4><div class="form tpre"><label for="ip">Taktik</label>${sel1('ip',PRIM,t.p)}<label for="is">Attacker</label>${sel1('is',SEC,t.s)}<label for="ig">Ge upp vid</label>${sel1('ig',gv,t.give)}<label for="itg">Tillåt lagspel att starta vid</label>${sel1('itg',[10,20,30,40,50,60,70,80,90,100].map(v=>[v,kpTxt(v,kp)]),S.tgStart??10)}<label for="irs">Återställ efter turneringsstrid</label><input type="checkbox" id="irs" ${S.tacReset===false?'':'checked'}></div>
+ <h4>Standardtaktik för odjursstrider</h4><div class="form tpre"><label for="ibp">Taktik mot odjur</label>${sel1('ibp',PRIM,b.p)}<label for="ibs">Attacker mot odjur</label>${sel1('ibs',SEC,b.s)}<label for="ibg">Ge upp vid (odjur)</label>${sel1('ibg',gv,b.give)}</div>`}
+function bindTacPresets(){const on=(id,fn)=>{const e=$('#'+id);if(e)e.onchange=()=>{fn(e);save()}};
+ on('ip',e=>S.tac.p=e.value);on('is',e=>S.tac.s=e.value);on('ig',e=>S.give=+e.value);on('itg',e=>S.tgStart=+e.value);on('irs',e=>S.tacReset=e.checked);
+ const bt=()=>S.btac??={p:S.tac.p,s:S.tac.s||'nor'};on('ibp',e=>bt().p=e.value);on('ibs',e=>bt().s=e.value);on('ibg',e=>S.bgive=+e.value)}
 VIEWS.info=function(){const k=K(),stg=ageStage(S),days=Math.max(1,Math.ceil((Date.now()-S.born)/864e5));
  render(P(tl(ME,'info')+`<div class="intro"><div><h4 style="margin-top:0">Allmänt</h4><dl class="kv"><dt>Namn:</dt><dd>${esc(S.name)}</dd><dt>Titel:</dt><dd>${title(S.lvl)}</dd><dt>Ranking:</dt><dd>#${rank()}</dd><dt>Popularitet:</dt><dd>${S.pop}</dd><dd class="gap"></dd><dt>Ras:</dt><dd>${race(S.race).n}</dd><dt>Ålder:</dt><dd>${AGES[stg]} (${days})</dd><dt>Kön:</dt><dd>${esc(S.gender)}</dd><dt>Rykte:</dt><dd>${S.rep?({pos:'Positivt',neg:'Negativt',neu:'Neutralt'})[S.rep]:'Neutralt <span class="e">(ej valt)</span>'}</dd><dd class="gap"></dd><dt>Klan:</dt><dd>${S.clan?`<button class="lnk" data-v="minklan">${esc(S.clanName||(CLANS.find(c=>c.id===S.clan)||{}).n||S.clan)}</button>`:''}</dd><dt>Klanstatus:</dt><dd>${S.clan?'Medlem':''}</dd><dd class="gap"></dd><dt>Grad:</dt><dd>${S.lvl}${exam()?'':' (gladiatorskolan)'}</dd><dt>Erfarenhet:</dt><dd>${S.xp} / ${XPNEXT[S.lvl-1]} poäng</dd><dt>Kapital:</dt><dd>${S.gold} silvermynt</dd><dd class="gap"></dd><dt>Hälsa:</dt><dd>${S.hp}/${k.kp} KP</dd><dt>Form:</dt><dd>${S.form}%</dd><dt>Tid:</dt><dd>${S.tid}/${k.tidMax} rundor</dd><dt>Vikt:</dt><dd>${Math.round(k.wt)}</dd></dl>
  ${S.rep?'':`<p>Välj rykte (kan inte ändras): <button class="lnk" data-rep="pos">Positivt</button> · <button class="lnk" data-rep="neg">Negativt</button> · <button class="lnk" data-rep="neu">Neutralt</button></p>`}
  <div class="links"><button class="lnk" id="ren">Byt gladiatornamn</button><button class="lnk" id="del">Radera gladiator</button></div><div id="act"></div></div><div class="art">${portrait(S.race,lookOf(S))}${meritsHtml(S)}</div></div>
+ ${tacPresetsHtml()}
  ${S.news&&S.news.length?`<h4>Meddelanden</h4>${S.news.slice(0,6).map(n=>`<p class="small">${clock(n.at)} – ${esc(n.t)}</p>`).join('')}`:''}`,'Min gladiator'));
+ bindTacPresets();
  $$('[data-rep]').forEach(b=>b.onclick=()=>{S.rep=b.dataset.rep;save();go('info')});$$('[data-look]').forEach(b=>b.onclick=()=>{S.look=+b.dataset.look;save();go('info')});
  $('#ren').onclick=()=>{$('#act').innerHTML=`<div class="form"><label for="nn">Nytt namn</label><input type="text" id="nn" maxlength="20" value="${esc(S.name)}"><span></span><button class="btn" id="nok">Byt namn</button></div>`;$('#nok').onclick=()=>{const v=$('#nn').value.trim();if(v.length<2)return;S.name=v.slice(0,20);save();go('info')}};
  $('#del').onclick=()=>{$('#act').innerHTML=`<p>Vill du radera ${esc(S.name)}? Det går inte att ångra. <button class="btn" id="dok">Ja, radera</button></p>`;$('#dok').onclick=()=>{S=null;DB.acc[DB.cur].g=null;persist();if(NET.on)NET.deleteGlad().catch(e=>toast(e.message));go('skapa')}}};
@@ -487,7 +516,10 @@ function evTable(kinds){const now=Date.now(),sm=signedMap(),list=events(now).fil
  return `<table class="t"><thead><tr><th>Start</th><th>Namn</th><th class="n">Grad</th><th class="n">Avgift</th><th></th></tr></thead><tbody>${list.map(e=>{const ok=S.lvl>=e.lo&&S.lvl<=e.hi&&exam();return `<tr><td>${dayStr(e.at)} ${clock(e.at)}<div class="small">om ${fmtT(e.at-now)}</div></td><td>${e.n}${e.big?' <b>(helg)</b>':''}${e.death?' <b class="e">DÖDSMATCH</b>':''}</td><td class="n">${e.lo}–${e.hi>60?'':e.hi}</td><td class="n">${e.fee?e.fee+' sm':'–'}</td><td class="n">${sm[e.id]?`<button class="btn" data-un="${e.id}">Avanmäl</button>`:`<button class="btn" data-sg="${e.id}" ${ok?'':'disabled'}>Anmäl</button>`}</td></tr>`}).join('')}</tbody></table>`}
 function bindEv(back){const sm=signedMap();$$('[data-sg]').forEach(b=>b.onclick=()=>{const e=events().find(x=>x.id===b.dataset.sg);if(!e)return;if(e.fee&&S.gold<e.fee)return toast('Du har inte råd med avgiften.');S.gold-=e.fee||0;sm[e.id]=e;save();toast(e.death?'Du har skrivit under dödsmatchen med ditt liv.':'Du är anmäld.');go(back)});
  $$('[data-un]').forEach(b=>b.onclick=()=>{const e=sm[b.dataset.un];if(e&&e.death)return toast('En dödsmatch går inte att lämna.');if(e)S.gold+=e.fee||0;delete sm[b.dataset.un];save();go(back)})}
-VIEWS.batalj=function(){render(P(`${pImg('bilder/bataljer.png')}<p>Dagliga bataljer sätts upp automatiskt varje timme, ibland 1 mot 1 och ibland lag mot lag. De avgörs i en enda rond. Belöningen är mindre än i turneringar, men vinnaren kan få en ädelsten. Du kan fortfarande hamna på sjukstugan, så ställ in taktik och retirering noga.</p>${evTable(['daily'])}<p class="small" style="margin-top:6px">Striden körs automatiskt när starttiden har passerat. Rapporten hamnar under Historia.</p>`,'Dagliga bataljer'));bindEv('batalj')};
+VIEWS.batalj=function(){render(P(`${pImg('bilder/bataljer.png')}<p>Dagliga bataljer sätts upp automatiskt varje timme, ibland 1 mot 1 och ibland lag mot lag. De avgörs i en enda rond. Belöningen är mindre än i turneringar, men vinnaren kan få en ädelsten. Du kan fortfarande hamna på sjukstugan, så ställ in taktik och retirering noga.</p>${evTable(['daily'])}<p class="small" style="margin-top:6px">Striden körs automatiskt när starttiden har passerat. Rapporten hamnar under Historia. Är din gladiator på sjukstugan eller har för lite KP när bataljen startar, deltar den inte.</p>${datacHtml()}`,'Dagliga bataljer'));bindEv('batalj');bindDatac()};
+// Taktik i bataljer: börjar som standardtaktiken och sparas för kommande bataljer.
+function datacHtml(){const t=S.datac||presetTac(false);return `<h4>Taktik i bataljer</h4><div class="form"><label for="dp">Taktik</label><span class="row"><select id="dp">${opt(PRIM,t.p)}</select><select id="ds">${opt(SEC,t.s)}</select></span><label for="dg">Ge upp vid</label><select id="dg" style="width:auto">${opt(GIVES.map(v=>[v,v+'%']),t.give)}</select></div><p class="small">${S.datac?'<button class="lnk" id="dreset">Använd standardtaktiken igen</button>':'Just nu används din standardtaktik.'}</p>`}
+function bindDatac(){const set=()=>{S.datac={p:$('#dp').value,s:$('#ds').value,give:+$('#dg').value};save();go('batalj')};['#dp','#ds','#dg'].forEach(q=>$(q).onchange=set);const r=$('#dreset');if(r)r.onclick=()=>{delete S.datac;save();go('batalj')}}
 /* ---------- turneringar (skapas av admin, spelas på servern) ---------- */
 let TOURS={list:[],sign:[],at:0,key:''};
 const tStart=t=>Date.parse(t.starts_at),tClose=t=>tStart(t)-11*MIN;
@@ -531,6 +563,7 @@ function tourView(t){const sg=tSigned(t),now=Date.now(),open=t.status==='open'&&
   :t.status==='cancelled'?`<p class="e">Turneringen ställdes in${R.cancelled?': '+esc(R.cancelled):''}.</p>`:'';
  render(P(`<h4 style="margin-top:0">${esc(t.name)}${t.legend?' (legendturnering)':''}</h4><dl class="kv"><dt>Status:</dt><dd>${tStatus(t)}</dd><dt>Grad:</dt><dd>${t.lo}–${t.hi}</dd><dt>Raser:</dt><dd>${raceList(t)}</dd><dt>Lagstorlek:</dt><dd>${t.team_size>1?t.team_size+' mot '+t.team_size:'1 mot 1'}</dd><dt>Platser:</dt><dd>${sg.length} av ${t.max_slots}</dd><dt>Avgift:</dt><dd>${t.fee} silvermynt</dd><dt>Prispott:</dt><dd>${pot} silvermynt${t.pot_extra?` (varav ${t.pot_extra} från arrangören)`:''}</dd>${item?`<dt>Pris:</dt><dd>${esc(item.n)}</dd>`:''}<dt>Dödsmatch:</dt><dd>${t.death?'<b class="e">Ja</b>':'Nej'}</dd><dt>Bottar:</dt><dd>${t.bots?'Fyller ut tomma platser':'Nej'}</dd><dt>Sista anmälan:</dt><dd>${dayStr(tClose(t))} ${clock(tClose(t))}</dd><dt>Start:</dt><dd>${dayStr(tStart(t))} ${clock(tStart(t))}</dd></dl>
   ${open?(mine?(t.death?'<p>Du har skrivit under dödsmatchen med ditt liv.</p>':'<p><button class="btn" id="tleave">Avanmäl</button></p>'):'<p><button class="btn" id="tsign">Anmäl</button></p>'):''}
+  ${mine&&t.status==='open'&&now<tStart(t)?(()=>{const me=sg.find(x=>x.user_id===NET.user.id),tc=me&&me.tac||presetTac(false);return `<h4>Din taktik i turneringen</h4><div class="form"><label for="ttp">Taktik</label><span class="row"><select id="ttp">${opt(PRIM,tc.p)}</select><select id="tts">${opt(SEC,tc.s||'nor')}</select></span><label for="ttg">Ge upp vid</label><select id="ttg" style="width:auto">${opt(GIVES.map(v=>[v,v+'%']),t.death?0:tc.give)}</select><span></span><button class="btn" id="ttac">Spara taktik</button></div><p class="small">${me&&me.tac?'Sparad turneringstaktik.':'Utan sparad taktik används din standardtaktik.'} ${S.tacReset===false?'Taktiken blir din nya standardtaktik efter turneringen.':'Efter turneringen återgår du till standardtaktiken.'}${t.death?' I en dödsmatch ger ingen upp.':''}</p>`})():''}
   ${isAdmin()&&t.status==='open'?'<p><button class="lnk" id="tcancel">Ställ in turneringen</button></p>':''}
   <h4>Anmälda (${sg.length})</h4>${sg.length?`<table class="t"><tbody>${sg.map(x=>`<tr><td>${esc(x.name)}</td><td>${race(x.race).n}</td><td class="n">grad ${x.lvl}</td></tr>`).join('')}</tbody></table>`:'<p class="small">Ingen har anmält sig ännu.</p>'}
   ${res}<button class="back" id="bk" aria-label="Tillbaka">◀</button>`,'Turneringar'));
@@ -538,6 +571,7 @@ function tourView(t){const sg=tSigned(t),now=Date.now(),open=t.status==='open'&&
  const act=async(fn,okMsg)=>{try{await saveNow();const r=await fn(t.id);if(r&&r.ok===false)return toast(r.error);if(r&&r.data){NET.ver=r.ver;takeServer(r.data);if(BC)BC.postMessage({uid:NET.user.id,ver:r.ver})}if(okMsg)toast(okMsg);TOURS.at=0;await loadTours();go('turnering')}catch(e){toast(e.message)}};
  if($('#tsign'))$('#tsign').onclick=()=>act(NET.tourSignup,t.death?'Du har skrivit under dödsmatchen med ditt liv.':'Du är anmäld.');
  if($('#tleave'))$('#tleave').onclick=()=>act(NET.tourLeave,'Du har avanmält dig. Avgiften är tillbaka.');
+ if($('#ttac'))$('#ttac').onclick=()=>act(id=>NET.tourTactic(id,{p:$('#ttp').value,s:$('#tts').value,give:+$('#ttg').value}),'Taktiken är sparad.');
  if($('#tcancel'))$('#tcancel').onclick=()=>act(NET.tourCancel,'Turneringen är inställd. Avgifterna har betalats tillbaka.');
  $$('[data-trep]').forEach(b=>b.onclick=()=>{const [i,j]=b.dataset.trep.split('_').map(Number);const m=R.rounds[i][j];showReport(m.rep,'turnering')});
  tourRefresh()}
@@ -562,7 +596,8 @@ function tourForm(){const d=new Date(Date.now()+60*MIN);d.setSeconds(0,0);const 
    races:[...$$('.trc')].filter(x=>x.checked).map(x=>x.value),bots:$('#tbot').checked,death:$('#tdeath').checked,legend:$('#tleg').checked};
   if(p.name.length<2)return toast('Ge turneringen ett namn.');if(p.lo>p.hi)return toast('Lägsta grad är högre än högsta.');
   try{await NET.tourCreate(p);toast('Turneringen är skapad.');sel.tnew=false;TOURS.at=0;await loadTours();go('turnering')}catch(e){toast(e.message)}}}
-function runDaily(ev){const lv=S.lvl;let res,P0,title=ev.n;if(ev.team){const A=[mkF(S,0,tacOpt()),mkF(genGlad(lv),0),mkF(genGlad(lv),0)],B=[0,1,2].map(()=>mkF(genGlad(clamp(lv+rnd(-2,2),1,60)),1));res=battle(A,B);P0=A[0];after(res,P0,'team',{name:'motståndarlaget',lvl:lv},{team:true,title,foes:B,noForm:true})}
+function runDaily(ev){FIGHT_TAC=S.datac||presetTac(false);try{runDaily0(ev)}finally{FIGHT_TAC=null}}
+function runDaily0(ev){const lv=S.lvl;let res,P0,title=ev.n;if(ev.team){const A=[mkF(S,0,tacOpt()),mkF(genGlad(lv),0),mkF(genGlad(lv),0)],B=[0,1,2].map(()=>mkF(genGlad(clamp(lv+rnd(-2,2),1,60)),1));res=battle(A,B);P0=A[0];after(res,P0,'team',{name:'motståndarlaget',lvl:lv},{team:true,title,foes:B,noForm:true})}
  else{const o=genGlad(clamp(lv+rnd(-2,2),1,60));P0=mkF(S,0,tacOpt());const E=mkF(o,1);res=battle([P0],[E]);after(res,P0,'pvp',o,{title,foes:[E],noForm:true})}
  if(res.winA&&Math.random()<.35){const g=pick(['rubin','opal','onyx','smaragd','topas','safir']);addMat('g_'+g);msg(`Du vann ${title.toLowerCase()} och fick en ${g}!`)}else msg(`${title}: ${res.winA?'vinst':'förlust'}. Se Historia.`)}
 function runTour(ev){st('tour');ach('tour');const rounds=ev.kind==='legend'?4:3;let wonAll=true;
@@ -877,7 +912,10 @@ async function clanPage(id,member){render(P('<p class="small">Laddar klanen…</
 const pImg=(path,c='')=>`<div class="pimg ${c}">${HB_AUTO(path,'pimgi',' ')}</div>`;
 const lagArt=()=>HB_AUTO('bilder/lagspel.png','lag',duelArt());
 const tgSnap=()=>{const o=JSON.parse(JSON.stringify(S));o.hist=[];o.msgs=[];o.inc=[];return o};
-const tgEntry=()=>({name:S.name,race:S.race,lvl:S.lvl,tac:S.tac,give:S.give,hp:S.hp,max:K().kp,data:tgSnap()});
+// Taktik i lagspel: börjar som standardtaktiken och kan ändras i lagspelet utan att standarden ändras.
+// Man får bli redo när KP är minst den gräns som ställs in under Info (standard 10 %).
+const tgTac=()=>sel.tgTac||presetTac(false),tgMin=()=>(S.tgStart??10)/100;
+const tgEntry=()=>{const t=tgTac();return {name:S.name,race:S.race,lvl:S.lvl,tac:{p:t.p,s:t.s},give:t.give,hp:S.hp,max:K().kp,data:tgSnap()}};
 const tgAge=g=>(Date.now()-Date.parse(g.created_at))/60000;
 const TG={
  async list(){if(NET.on)return NET.tgList();DB.tg=(DB.tg||[]).filter(g=>g.status==='done'?Date.now()-Date.parse(g.done_at)<864e5:tgAge(g)<30);return DB.tg},
@@ -916,7 +954,7 @@ VIEWS.lagspel=function(){if(!exam())return render(P(lockExam(),'Lagspel'));if(tg
  if(sel.tg)return tgRoom(sel.tg,intro,bindIntro);
  if(sel.tgNew){render(P(intro(`<p><i>Var värd för ett eget lagspel. Du bestämmer vilka grader som får vara med och hur många som slåss i varje lag. När lagspelet är fullt och alla är redo börjar striden automatiskt.</i></p>`)+`<p><button class="lnk" id="lback">« Tillbaka</button></p><h4>Inställningar</h4><div class="form"><label for="ln">Namn</label><input type="text" id="ln" maxlength="40" value="${esc(S.name)}"><label for="lb">Lagspel mot odjur</label><input type="checkbox" id="lb"><label for="lp">Gladiatorer per lag</label><select id="lp">${[1,2,3,4,5].map(n=>`<option value="${n}" ${n===2?'selected':''}>${n} mot ${n}</option>`).join('')}</select><label for="llo">Lägsta grad</label><select id="llo">${Array.from({length:60},(_,i)=>i+1).map(n=>`<option ${n===Math.max(4,S.lvl-2)?'selected':''}>${n}</option>`).join('')}</select><label for="lhi">Högsta grad</label><select id="lhi">${Array.from({length:60},(_,i)=>i+1).map(n=>`<option ${n===Math.min(60,S.lvl+2)?'selected':''}>${n}</option>`).join('')}</select><label for="lt">Taktik</label><select id="lt">${opt(PRIM,S.tac.p)}</select><label for="lg">Ge upp vid</label><select id="lg">${[0,10,20,30,40,50].map(n=>`<option value="${n}" ${n===S.give?'selected':''}>${n} % av din KP</option>`).join('')}</select><label for="lbo">Tillåt bottar</label><input type="checkbox" id="lbo" checked><label for="lr">Slumpade lag</label><input type="checkbox" id="lr"><span></span><button class="btn" id="lcr">Skapa lagspel</button></div><p class="small">Med bottar kan du som värd starta lagspelet innan det är fullt. Tomma platser fylls då av datorstyrda gladiatorer.</p>`,'Lagspel'));bindIntro();
   $('#lback').onclick=()=>{sel.tgNew=false;go('lagspel')};
-  $('#lcr').onclick=async()=>{const lo=+$('#llo').value,hi=+$('#lhi').value;if(lo>S.lvl||hi<S.lvl)return toast('Din egen grad måste vara inom gradgränserna.');S.tac.p=$('#lt').value;S.give=+$('#lg').value;save();
+  $('#lcr').onclick=async()=>{const lo=+$('#llo').value,hi=+$('#lhi').value;if(lo>S.lvl||hi<S.lvl)return toast('Din egen grad måste vara inom gradgränserna.');sel.tgTac={...presetTac(false),p:$('#lt').value,give:+$('#lg').value};
    try{$('#lcr').disabled=true;const g=await TG.create($('#ln').value.trim()||S.name,{per:+$('#lp').value,lo,hi,beast:$('#lb').checked,bots:$('#lbo').checked,random:$('#lr').checked});sel.tgNew=false;sel.tg=g.id;go('lagspel')}catch(e){toast(e.message);$('#lcr').disabled=false}};return}
  const tab=sel.tgTab||'open';
  render(P(intro(`<p><i>Staden låter gladiatorer bilda lag och slåss mot varandra, till publikens stora förtjusning. Ju fler gladiatorer på arenan, desto mer blod.</i></p><p>Du kan vara värd för ett eget lagspel eller gå med i ett som redan finns. Värden bestämmer vilka grader som får delta och hur många som slåss i varje lag. När lagspelet är fullt och alla är redo startar det automatiskt.</p><p class="small">Lagspel tas bort om de inte har spelats inom 30 minuter.</p>`)+`<div class="ltabs"><div><button class="ctab${tab==='open'?' on':''}" data-lt="open">Öppna lagspel</button><button class="ctab${tab==='done'?' on':''}" data-lt="done">Spelade lagspel</button></div><button class="btn" id="lnew">Skapa lagspel</button></div><div class="cbody"><div class="row lfilt"><input type="search" id="lq" placeholder="Sök…" value="${esc(sel.lq||'')}"><label><input type="checkbox" id="lmine" ${sel.lmine!==false?'checked':''}> Bara min grad</label><label><input type="checkbox" id="lfree" ${sel.lfree!==false?'checked':''}> Bara lediga platser</label></div><div id="llist"><p class="small">Laddar…</p></div></div>`,'Lagspel'));bindIntro();
@@ -940,13 +978,14 @@ async function tgRoom(id,intro,bindIntro){let g;try{g=await TG.get(id)}catch(e){
  render(P(intro(`<p><i>Lagspelet börjar automatiskt när alla platser är fyllda och alla deltagare är redo. Glöm inte att markera dig som redo.</i></p><p><i>Må bästa lag vinna och få höra publikens jubel!</i></p>`)+`<p><button class="lnk" id="lback">« Alla lagspel</button></p><h3 class="lname">${esc(g.name)}</h3>
  <div class="linfo"><div><b>Värd:</b> ${esc((g.slots.find(x=>x.uid===g.host)||{}).name||'–')}</div><div><b>Grad:</b> ${st.lo}–${st.hi}</div><div><b>Per lag:</b> ${per}</div><div><b>Odjur:</b> ${st.beast?'Ja':'Nej'}</div><div><b>Lediga platser:</b> ${cap-g.slots.length} / ${cap}</div><div><b>Bottar:</b> ${st.bots?'Ja':'Nej'}</div><div><b>Slumpade lag:</b> ${st.random?'Ja':'Nej'}</div><div><b>Tas bort om:</b> ${Math.max(0,Math.round(30-tgAge(g)))} min</div></div>
  ${team(0)}${team(1)}<div class="lroom"><div class="lchat"><h4>Chatt för lagspelet</h4><div class="cchat" id="lch">${(g.chat||[]).map(m=>`<div class="cmsg"><span class="small">${clock(m.at)}</span> <b>${esc(m.name)}:</b> ${esc(m.t)}</div>`).join('')||'<p class="cempty">Inga meddelanden</p>'}</div>${me?`<div class="row" style="margin-top:4px"><input type="text" id="lcm" maxlength="200" placeholder="Skriv ett meddelande…" style="flex:1"><button class="btn" id="lcs">Skicka</button></div>`:''}</div>
- ${me?`<div class="lset"><h4>Inställningar</h4><div class="form"><label for="lt2">Taktik</label><select id="lt2">${opt(PRIM,me.tac&&me.tac.p||S.tac.p)}</select><label for="lg2">Ge upp vid</label><select id="lg2">${[0,10,20,30,40,50].map(n=>`<option value="${n}" ${n===(me.give??S.give)?'selected':''}>${n} % av din KP</option>`).join('')}</select><label for="lrd">Redo</label><input type="checkbox" id="lrd" ${me.ready?'checked':''}></div><div class="row" style="margin-top:6px">${host&&(st.bots||st.beast)?`<button class="btn" id="lst" ${g.slots.every(x=>x.ready)?'':'disabled'}>Starta lagspel${full?'':' med bottar'}</button>`:''}<button class="btn" id="llv">${host?'Radera lagspel':'Lämna lagspelet'}</button></div>${host&&(st.bots||st.beast)&&!g.slots.every(x=>x.ready)?'<p class="small">Alla måste vara redo innan du kan starta.</p>':''}</div>`:''}</div>`,'Lagspel'));bindIntro();
+ ${me?`<div class="lset"><h4>Inställningar</h4><div class="form"><label for="lt2">Taktik</label><select id="lt2">${opt(PRIM,me.tac&&me.tac.p||tgTac().p)}</select><label for="lts2">Attacker</label><select id="lts2">${opt(SEC,me.tac&&me.tac.s||tgTac().s)}</select><label for="lg2">Ge upp vid</label><select id="lg2">${[0,10,20,30,40,50,60,70].map(n=>`<option value="${n}" ${n===(me.give??tgTac().give)?'selected':''}>${n} % av din KP</option>`).join('')}</select><label for="lrd">Redo</label><input type="checkbox" id="lrd" ${me.ready?'checked':''}></div><div class="row" style="margin-top:6px">${host&&(st.bots||st.beast)?`<button class="btn" id="lst" ${g.slots.every(x=>x.ready)?'':'disabled'}>Starta lagspel${full?'':' med bottar'}</button>`:''}<button class="btn" id="llv">${host?'Radera lagspel':'Lämna lagspelet'}</button></div>${host&&(st.bots||st.beast)&&!g.slots.every(x=>x.ready)?'<p class="small">Alla måste vara redo innan du kan starta.</p>':''}</div>`:''}</div>`,'Lagspel'));bindIntro();
  const again=()=>{if(view==='lagspel'&&sel.tg===id)tgRoom(id,intro,bindIntro)};
  $('#lback').onclick=()=>{sel.tg=null;go('lagspel')};
- $$('[data-lj]').forEach(b=>b.onclick=()=>{if(S.hp<K().kp*.1)return toast('Du har för lite KP.');TG.join(id,+b.dataset.lj).then(again).catch(e=>toast(e.message))});
+ $$('[data-lj]').forEach(b=>b.onclick=()=>{if(S.hp<K().kp*tgMin())return toast(`Du har för lite KP (minst ${Math.round(tgMin()*100)} %, se Info).`);TG.join(id,+b.dataset.lj).then(again).catch(e=>toast(e.message))});
  const upd=fn=>TG.mine(id,fn).then(again).catch(e=>toast(e.message));
- const rd=$('#lrd');if(rd)rd.onchange=()=>{if(rd.checked&&S.hp<K().kp*.1){rd.checked=false;return toast('Du har för lite KP för att vara redo.')}upd(m=>{Object.assign(m,tgEntry(),{ready:rd.checked,tac:{...S.tac,p:$('#lt2').value},give:+$('#lg2').value})})};
- const lt2=$('#lt2');if(lt2)lt2.onchange=()=>upd(m=>{m.tac={...S.tac,p:lt2.value}});const lg2=$('#lg2');if(lg2)lg2.onchange=()=>upd(m=>{m.give=+lg2.value});
+ const curT=()=>({p:$('#lt2').value,s:$('#lts2').value,give:+$('#lg2').value});
+ const rd=$('#lrd');if(rd)rd.onchange=()=>{if(rd.checked&&S.hp<K().kp*tgMin()){rd.checked=false;return toast(`Du har för lite KP för att vara redo (minst ${Math.round(tgMin()*100)} %, se Info).`)}const t=curT();sel.tgTac=t;upd(m=>{Object.assign(m,tgEntry(),{ready:rd.checked,tac:{p:t.p,s:t.s},give:t.give})})};
+ const tchg=()=>{const t=curT();sel.tgTac=t;upd(m=>{m.tac={p:t.p,s:t.s};m.give=t.give})};['#lt2','#lts2','#lg2'].forEach(q=>{const e=$(q);if(e)e.onchange=tchg});
  const send=()=>{const t=$('#lcm').value.trim();if(!t)return;TG.chat(id,t).then(again).catch(e=>toast(e.message))};
  const lcs=$('#lcs');if(lcs){lcs.onclick=send;$('#lcm').onkeydown=e=>{if(e.key==='Enter')send()}}const lch=$('#lch');if(lch)lch.scrollTop=lch.scrollHeight;
  const lst=$('#lst');if(lst)lst.onclick=()=>{if(!canFight())return;tgStart(id)};

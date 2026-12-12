@@ -530,7 +530,8 @@ const SPEL={
     const K=()=>calc(S),invOf=u=>S.inv.find(i=>i.u===u),addMat=(id,n=1)=>{S.mats[id]=(S.mats[id]||0)+n};
     const st=(k,n=1)=>{S.stats[k]=(S.stats[k]||0)+n};
     const curPet=()=>null,exam=()=>S.lvl>=4;
-    const tacOpt=()=>({tac:S.tac,give:S.give/100,isP:true,hp:S.hp,maxR:K().rounds,pet:curPet()});
+    // env.tac = {p, s, give}: taktik för just den här striden. Annars standardtaktiken.
+    const tacOpt=()=>({tac:env.tac?{p:env.tac.p,s:env.tac.s}:S.tac,give:(env.tac?env.tac.give:S.give)/100,isP:true,hp:S.hp,maxR:K().rounds,pet:curPet()});
     function msg(t){env.toast(t);{S.news??=[];S.news.unshift({t,at:now()});S.news=S.news.slice(0,30)}}
     function ach(id){if(S.ach.includes(id))return;S.ach.push(id);const a=ACH.find(x=>x.id===id);if(a)msg(`Ny bedrift: ${a.n}!`)}
     function xpGain(x){const k=K();return RULES.xpBonus(x,S.race,k.e.inl,k.xpP)}
@@ -573,7 +574,8 @@ const SPEL={
  if(up)lines.push(`<b class="p">${esc(S.name)} stiger till grad ${S.lvl}!</b>`);
  const KT={school:'gladiatorskola',beast:'best',team:'lagspel',adv:'äventyr',pvp:'duell'};const n=res.A.length+res.B.length,who=f=>`<span class="${f.side===0?'p':'e'}">${esc(f.name)}</span> ( ${f.race==='best'?'':race(f.race).n.toLowerCase()+', '}grad ${f.lvl} )`;
  const winT=won?res.A:res.B,losT=won?res.B:res.A,nms=t=>t.map(f=>`<span class="${f.side===0?'p':'e'}">${esc(f.name)}</span>`).join(' och ');
- const me0=res.A.find(f=>f.isP)||res.A[0],head=`<p class="hd"><b>typ:</b> ${extra.type||KT[kind]||'strid'}${extra.title?` – ${esc(extra.title)}`:''}<br><b>info:</b> En match mellan ${n} deltagare som beskådades av ${rnd(40,120)+S.lvl*rnd(8,20)} åskådare. Utspelades idag ${env.clock(now())}.<br><br>Din taktik i striden: ${PRIM.find(x=>x[0]===S.tac.p)[1]}${S.tac.s!=='nor'?', '+SEC.find(x=>x[0]===S.tac.s)[1].toLowerCase():''} – gav upp vid ${extra.death?0:S.give}% – ${P.max0||P.max} KP vid start.${extra.death?' <b class="e">DÖDSMATCH</b>':''}</p><p class="hd"><b>Lag 1</b><br>${res.A.map(who).join('<br>')}</p><p class="hd"><b>Lag 2</b><br>${res.B.map(who).join('<br>')}</p>`;
+ const FTc=env.tac?env.tac:{p:S.tac.p,s:S.tac.s,give:S.give};
+ const me0=res.A.find(f=>f.isP)||res.A[0],head=`<p class="hd"><b>typ:</b> ${extra.type||KT[kind]||'strid'}${extra.title?` – ${esc(extra.title)}`:''}<br><b>info:</b> En match mellan ${n} deltagare som beskådades av ${rnd(40,120)+S.lvl*rnd(8,20)} åskådare. Utspelades idag ${env.clock(now())}.<br><br>Din taktik i striden: ${PRIM.find(x=>x[0]===FTc.p)[1]}${FTc.s!=='nor'?', '+SEC.find(x=>x[0]===FTc.s)[1].toLowerCase():''} – gav upp vid ${extra.death?0:FTc.give}% – ${P.max0||P.max} KP vid start.${extra.death?' <b class="e">DÖDSMATCH</b>':''}</p><p class="hd"><b>Lag 1</b><br>${res.A.map(who).join('<br>')}</p><p class="hd"><b>Lag 2</b><br>${res.B.map(who).join('<br>')}</p>`;
  const fin=`<p class="fin"><b>Lag ${won?1:2} går segrande ur striden!</b></p><p>${nms(winT)} ${pick(['lyfter armarna mot publiken och lämnar arenan med livet i behåll.','tar emot publikens jubel och lämnar sanden som segrare.','nickar stumt åt publiken och lämnar arenan.'])}<br>${nms(losT)} ${pick(['släpar sig ur arenan med hängande huvud och trasiga drömmar om seger.','lämnar sanden under publikens burop.','bärs ut genom portarna medan publiken vänder sig bort.'])}</p>`;
  const rep=head+res.out.join('')+`<div class="rcard rend">${fin}<div class="fin">${lines.map(l=>`<p>${l}</p>`).join('')}</div>${res.sum.join('')}</div>`;
  const nowT=now(),cat=histCat(kind,extra.title||'');trackFight(cat,won,res,P,opp,nowT,!!extra.real);
@@ -621,13 +623,15 @@ const STRID={
     }
   },
 
-  // Taktiken är det enda klienten får välja. Okända värden ignoreras.
-  applyTac(S,tac,give){
-    if(tac&&typeof tac==='object'){
-      if(PRIM.some(x=>x[0]===tac.p))S.tac.p=tac.p;
-      if(SEC.some(x=>x[0]===tac.s))S.tac.s=tac.s;
-    }
-    if(Number.isFinite(give))S.give=Math.max(0,Math.min(100,Math.round(give)));
+  // Taktiken är det enda klienten får välja, och den gäller bara den här striden.
+  // Standardtaktiken (S.tac/S.give, mot odjur S.btac/S.bgive) ändras inte.
+  // Okända värden ignoreras.
+  fightTac(S,body,beast){
+    const base=beast?{p:(S.btac||S.tac).p,s:(S.btac||S.tac).s,give:S.bgive??S.give}:{p:S.tac.p,s:S.tac.s,give:S.give};
+    const t=body&&body.tac;
+    if(t&&typeof t==='object'){if(PRIM.some(x=>x[0]===t.p))base.p=t.p;if(SEC.some(x=>x[0]===t.s))base.s=t.s}
+    if(Number.isFinite(body&&body.give))base.give=Math.max(0,Math.min(100,Math.round(body.give)));
+    return base;
   },
 
   // body: {kind, request_id, tac, give, ...}
@@ -651,9 +655,9 @@ const STRID={
       const bLv=id=>((world.build||{})[id]||{}).lv||1;
       const out=withRng(seed,()=>{
         const k=calc(S);Object.assign(S,RULES.regen(S,k.kp,k.tidMax,nowMs));S.mix=S.mix.filter(m=>m.until>nowMs);
-        STRID.applyTac(S,body.tac,body.give);
+        const tac=STRID.fightTac(S,body,kind==='beast');
         // Gravgården sparas inte online (inte heller före fas 3), därför world:()=>null.
-        const g=SPEL.ctx(S,{toast:t=>toasts.push(t),clock:STRID.clock,bLv,world:()=>null});
+        const g=SPEL.ctx(S,{toast:t=>toasts.push(t),clock:STRID.clock,bLv,world:()=>null,tac});
         return flow(S,g,body);
       },nowMs);
       if(out.error)return {ok:false,error:out.error};
@@ -688,7 +692,9 @@ const TURN={
       const bLv=id=>((world.build||{})[id]||{}).lv||1,size=t.team_size||1;
       // Gladiatorerna som de ser ut nu, med KP och tid laddade till starttiden.
       const P=parts.map(p=>{const S=SPEL.fix(JSON.parse(JSON.stringify(p.data))),k=calc(S);Object.assign(S,RULES.regen(S,k.kp,k.tidMax,nowMs));S.mix=S.mix.filter(m=>m.until>nowMs);
-        return {uid:p.user_id,ver:p.ver,fee:p.fee||0,S,g:SPEL.ctx(S,{toast:()=>{},clock:STRID.clock,bLv,world:()=>null})}});
+        // Vald turneringstaktik (migrering 006), annars standardtaktiken.
+        const tac=p.tac?STRID.fightTac(S,{tac:p.tac,give:p.tac.give},false):null;
+        return {uid:p.user_id,ver:p.ver,fee:p.fee||0,S,tac,g:SPEL.ctx(S,{toast:()=>{},clock:STRID.clock,bLv,world:()=>null,tac})}});
       const refund=(p,why)=>{p.S.gold=(p.S.gold||0)+p.fee;if(why)p.g.msg(why)};
       const out=status=>({status,updates:P.map(p=>({user_id:p.uid,ver:p.ver,data:p.S})),result:R});
       const R={rounds:[],players:P.map(p=>({uid:p.uid,name:p.S.name})),bots:0};
@@ -751,6 +757,8 @@ const TURN={
         if(t.legend){S.merits??={};(S.merits.legend??=[]).push({t:nowMs,n:t.name});g.ach('legend');S.static.str=(S.static.str||0)+5;S.static.hal=(S.static.hal||0)+5;g.msg(`Du har vunnit ${t.name} och kröns till legend!`)}
         g.msg(`Du vann ${t.name} och fick ${p1} silvermynt${t.prize_item&&ITEMS[t.prize_item]?' och '+ITEMS[t.prize_item].n.toLowerCase():''}!`)});
       if(second)second.forEach(m=>{if(m.p&&!m.p.S.dead&&p2)m.p.g.msg(`Du kom tvåa i ${t.name} och fick ${p2} silvermynt.`)});
+      // Är "Återställ efter turneringsstrid" avbockad blir turneringstaktiken den nya standardtaktiken.
+      P.forEach(p=>{if(p.tac&&p.S.tacReset===false){p.S.tac={p:p.tac.p,s:p.tac.s};p.S.give=p.tac.give}});
       return out('done');
     },nowMs);
   },

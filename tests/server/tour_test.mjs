@@ -19,6 +19,7 @@ const fails_sql=(uid,sql)=>{try{as(uid,sql);return ''}catch(e){return String(e.s
 execFileSync('psql',['-h','/tmp','-p','5433','-U','postgres','-q','-c',`drop database if exists ${DB}`,'-c',`create database ${DB}`],{stdio:'ignore'});
 for(const f of ['tests/sql/supabase_mock.sql','supabase/migrations/000_init.sql','supabase/migrations/001_strider.sql','supabase/migrations/002_server_las.sql','supabase/migrations/003_bestar.sql','supabase/migrations/004_turneringar.sql','supabase/migrations/005_meriter.sql'])psql(null,join(ROOT,f));
 psql(null,join(ROOT,'supabase/migrations/004_turneringar.sql'));ok(true,'migrering 004 kördes, och kan köras två gånger');
+psql(null,join(ROOT,'supabase/migrations/006_turneringstaktik.sql'));
 psql(`update public.profiles set is_admin=true where id='${U.a}'`);
 
 const tmp=mkdtempSync(join(tmpdir(),'harena-'));
@@ -49,6 +50,8 @@ r=sign(U.b,t1);ok(!r.ok&&/redan/.test(r.error),'man kan inte anmäla sig två g�
 {const S=glad(U.c).data;S.gold=3;save(U.c,S);r=sign(U.c,t1);ok(!r.ok&&/råd/.test(r.error),'för lite silver nekas');S.gold=120;save(U.c,S)}
 {const g0=glad(U.b).data.gold;r=JSON.parse(as(U.b,`select public.tour_leave(${t1})`));ok(r.ok&&r.data.gold===g0+10&&q1(`select count(*) from public.tournament_signups where tournament_id=${t1} and user_id='${U.b}'`)==='0','avanmälan betalar tillbaka avgiften')}
 sign(U.a,t1);sign(U.b,t1);sign(U.c,t1);
+{const r1=JSON.parse(as(U.a,`select public.tour_tactic(${t1},'{"p":"def","s":"lat","give":50}'::jsonb)`)),r2=JSON.parse(as(U.a,`select public.tour_tactic(${t1},'{"p":"fusk","s":"lat","give":50}'::jsonb)`));
+ ok(r1.ok&&!r2.ok&&q1(`select tac->>'p' from public.tournament_signups where tournament_id=${t1} and user_id='${U.a}'`)==='def','anmäld spelare kan välja turneringstaktik, ogiltig taktik nekas')}
 ok(q1(`select count(*) from public.tournament_signups where tournament_id=${t1}`)==='3','tre anmälda');
 psql(`update public.tournaments set starts_at=now()+interval '5 minutes' where id=${t1}`);
 r=sign(U.a,t1);ok(!r.ok,'anmälan stänger 11 minuter före start');
@@ -70,6 +73,7 @@ try{
   ok(rs.every(x=>x.ok&&x.status==='done'),'8 samtidiga starter: alla svarar att turneringen är klar');
   const t=JSON.parse(q1(`select row_to_json(t) from public.tournaments t where id=${t1}`)),post=Object.fromEntries(Object.entries(U).map(([k,u])=>[k,glad(u)]));
   ok(Object.keys(U).every(k=>post[k].ver===pre[k].ver+1),'varje deltagare sparas exakt en gång');
+  ok(post.a.data.tac.p===pre.a.data.tac.p&&(ctx.signups.find(x=>x.user_id===U.a)||{}).tac.p==='def','turneringstaktiken skickas till servern, och standardtaktiken ändras inte');
   ok(t.status==='done'&&t.result.winner&&t.result.rounds.length===2&&t.result.pot===130,`turneringen spelades: vinnare ${t.result.winner}, pott ${t.result.pot}`);
   const winner=Object.keys(U).find(k=>post[k].data.name===t.result.winner[0]);
   const W=post[winner].data,Wp=pre[winner].data;

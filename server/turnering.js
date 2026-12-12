@@ -14,7 +14,9 @@ const TURN={
       const bLv=id=>((world.build||{})[id]||{}).lv||1,size=t.team_size||1;
       // Gladiatorerna som de ser ut nu, med KP och tid laddade till starttiden.
       const P=parts.map(p=>{const S=SPEL.fix(JSON.parse(JSON.stringify(p.data))),k=calc(S);Object.assign(S,RULES.regen(S,k.kp,k.tidMax,nowMs));S.mix=S.mix.filter(m=>m.until>nowMs);
-        return {uid:p.user_id,ver:p.ver,fee:p.fee||0,S,g:SPEL.ctx(S,{toast:()=>{},clock:STRID.clock,bLv,world:()=>null})}});
+        // Vald turneringstaktik (migrering 006), annars standardtaktiken.
+        const tac=p.tac?STRID.fightTac(S,{tac:p.tac,give:p.tac.give},false):null;
+        return {uid:p.user_id,ver:p.ver,fee:p.fee||0,S,tac,g:SPEL.ctx(S,{toast:()=>{},clock:STRID.clock,bLv,world:()=>null,tac})}});
       const refund=(p,why)=>{p.S.gold=(p.S.gold||0)+p.fee;if(why)p.g.msg(why)};
       const out=status=>({status,updates:P.map(p=>({user_id:p.uid,ver:p.ver,data:p.S})),result:R});
       const R={rounds:[],players:P.map(p=>({uid:p.uid,name:p.S.name})),bots:0};
@@ -77,6 +79,8 @@ const TURN={
         if(t.legend){S.merits??={};(S.merits.legend??=[]).push({t:nowMs,n:t.name});g.ach('legend');S.static.str=(S.static.str||0)+5;S.static.hal=(S.static.hal||0)+5;g.msg(`Du har vunnit ${t.name} och kröns till legend!`)}
         g.msg(`Du vann ${t.name} och fick ${p1} silvermynt${t.prize_item&&ITEMS[t.prize_item]?' och '+ITEMS[t.prize_item].n.toLowerCase():''}!`)});
       if(second)second.forEach(m=>{if(m.p&&!m.p.S.dead&&p2)m.p.g.msg(`Du kom tvåa i ${t.name} och fick ${p2} silvermynt.`)});
+      // Är "Återställ efter turneringsstrid" avbockad blir turneringstaktiken den nya standardtaktiken.
+      P.forEach(p=>{if(p.tac&&p.S.tacReset===false){p.S.tac={p:p.tac.p,s:p.tac.s};p.S.give=p.tac.give}});
       return out('done');
     },nowMs);
   },

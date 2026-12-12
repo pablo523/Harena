@@ -22,7 +22,8 @@ Alla filer körs i Supabase: **SQL Editor → New query**, klistra in hela filen
 4. `migrations/003_bestar.sql` – `fight_context`, som läser allt servern behöver i ett anrop. Kräver att funktionen `fight` läggs in på nytt.
 5. `migrations/004_turneringar.sql` – turneringar som admin skapar (tabellerna `tournaments` och `tournament_signups` och funktionerna för att skapa, anmäla, avanmäla, ställa in och spela). Kräver också att funktionen `fight` läggs in på nytt.
 6. `migrations/005_meriter.sql` – meriterna sparas på profilen och finns kvar när gladiatorn dör eller raderas.
-7. Servern används först när flödet slås på i `config.js` (`serverstrid`).
+7. `migrations/006_turneringstaktik.sql` – egen taktik i turneringar. Kräver att funktionen `fight` läggs in på nytt.
+8. Servern används först när flödet slås på i `config.js` (`serverstrid`).
 
 Backa: sätt `serverstrid:{}` i `config.js`, kör `migrations/001_strider_down.sql` och ta bort funktionen.
 

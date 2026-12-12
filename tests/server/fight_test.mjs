@@ -84,7 +84,7 @@ try{
   ok(after.ver===before.ver+1&&r.j.ver===after.ver,`versionen höjs en gång (${before.ver} → ${after.ver})`);
   ok(canon(after.data)===canon(r.j.data),'svaret innehåller exakt det som sparades');
   ok(after.data.stats.fights===1&&after.data.tid<before.data.tid&&after.data.hist.length===1,'striden räknas, tid dras och historiken skrivs');
-  ok(after.data.tac.p==='off'&&after.data.give===40,'vald taktik används');
+  ok(/taktik i striden: Offensiv/.test(r.j.rep)&&/gav upp vid 40%/.test(r.j.rep)&&after.data.tac.p===before.data.tac.p&&after.data.give===before.data.give,'vald taktik gäller striden, och standardtaktiken ändras inte');
   const fr=JSON.parse(q1(`select row_to_json(f) from public.fights f where request_id='${rid}'`));
   ok(fr&&fr.seed>=0&&fr.server_ms>0&&Array.isArray(fr.events)&&fr.events[0].t==='start','striden sparas med seed, serverns klocka och händelser');
 
@@ -138,7 +138,7 @@ try{
   // Taktik med ogiltiga värden
   {const S0=glad(A).data;S0.hp=9999;S0.tid=999;clientSave(A,S0);
    r=await call('tok-anna',{kind:'school',request_id:randomUUID(),tac:{p:'ber',s:'fusk'},give:250});const d=glad(A).data;
-   ok(r.j.ok&&d.tac.p==='ber'&&d.tac.s!=='fusk'&&d.give===100,'ogiltig taktik ignoreras och uppgivandet begränsas till 0–100')}
+   ok(r.j.ok&&/taktik i striden: Bärsärk/.test(r.j.rep)&&/gav upp vid 100%/.test(r.j.rep)&&d.tac.s!=='fusk','ogiltig taktik ignoreras och uppgivandet begränsas till 0–100')}
 
   // 30 strider i följd, varje kontrollerad mot lokal uträkning
   {let same=0;const S=glad(A).data;S.hp=999;S.tid=999;S.lvl=1;S.school=1;clientSave(A,S);

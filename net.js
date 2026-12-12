@@ -26,6 +26,7 @@ Object.assign(NET,{
  async tourCreate(p){const {data,error}=await NET.sb.rpc('tour_create',{p});if(error)throw new Error(error.message);return data},
  async tourSignup(id){const {data,error}=await NET.sb.rpc('tour_signup',{p_tid:id});if(error)throw new Error(error.message);return data},
  async tourLeave(id){const {data,error}=await NET.sb.rpc('tour_leave',{p_tid:id});if(error)throw new Error(error.message);return data},
+ async tourTactic(id,tac){const {data,error}=await NET.sb.rpc('tour_tactic',{p_tid:id,p_tac:tac});if(error)throw new Error(error.message);return data},
  async tourCancel(id){const {data,error}=await NET.sb.rpc('tour_cancel',{p_tid:id});if(error)throw new Error(error.message);return data},
  async saveGlad(S){const {data,error}=await NET.sb.rpc('save_gladiator',{expected_ver:NET.ver,payload:S});if(error)throw new Error(error.message);return data},
  // Sista sparningen när sidan stängs. keepalive gör att webbläsaren inte avbryter den (gäller bara mindre än 64 kB).

@@ -75,9 +75,10 @@ with sync_playwright() as p:
     if tac_sel:
         vals = pg.eval_on_selector_all(f'#{tac_sel} option', 'e=>e.map(x=>x.value)')
         pg.select_option(f'#{tac_sel}', vals[-1]); pg.wait_for_timeout(100)
-        want = client_S(pg)['tac']
+        before = mine(pg)['data']['tac']
+        label = pg.eval_on_selector(f'#{tac_sel} option:checked', 'e=>e.textContent')
         heal(pg); pg.click('#tgo'); pg.wait_for_timeout(900)
-        ok(mine(pg)['data']['tac'] == want, f'taktik vald precis före striden används av servern ({want})')
+        ok(label in pg.inner_text('.report') and mine(pg)['data']['tac'] == before, f'taktik vald precis före striden gäller striden ({label}), standardtaktiken ändras inte')
 
     # --- Svaret försvinner på vägen: samma request_id skickas igen, striden räknas en gång ---
     heal(pg); n0 = len(db(pg)['fights']); c0 = pg.evaluate('window.__fnCalls'); v0 = mine(pg)['ver']
