@@ -20,9 +20,9 @@ def page(name, files):
             js = js.replace('window.__h={', 'window.__t={after,tick,gainXp,tgClaim,get S(){return S}};window.__h={', 1)
         out = f'_ekv_{name}_{src}'
         open(os.path.join(ROOT, out), 'w', encoding='utf8').write(js)
-        html = re.sub(r'<script src="' + re.escape(src) + r'\?v=\d+"></script>', f'<script src="{out}"></script>', html)
+        html = re.sub(r'<script src="' + re.escape(src) + r'\?v=\d*"></script>', f'<script src="{out}"></script>', html)
     if name == 'gammal':
-        html = re.sub(r'<script src="rules\.js\?v=\d+"></script>\n?', '', html)
+        html = re.sub(r'<script src="(rules|spel)\.js\?v=\d*"></script>\n?', '', html)
     p = os.path.join(ROOT, f'_ekv_{name}.html')
     open(p, 'w', encoding='utf8').write(html)
     return 'file://' + p

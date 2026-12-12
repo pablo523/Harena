@@ -17,6 +17,10 @@ test('core.mjs är byggd från de aktuella källfilerna',()=>{
   execFileSync(process.execPath,[join(ROOT,'tools/bygg-karna.mjs'),'--kontroll'],{stdio:'pipe'});
 });
 
+test('Edge Function fight är byggd från de aktuella källfilerna',()=>{
+  execFileSync(process.execPath,[join(ROOT,'tools/bygg-server.mjs'),'--kontroll'],{stdio:'pipe'});
+});
+
 test('samma seed ger exakt samma strid',()=>{
   for(let s=1;s<=100;s++){const a=duel(s,1+s%40),b=duel(s,1+s%40);
     assert.equal(a.out.join(''),b.out.join(''));assert.deepEqual(a.events,b.events);assert.equal(a.winA,b.winA)}
@@ -115,8 +119,7 @@ test('reglerna ger samma värden som före fas 2',()=>{
 });
 
 test('fix() fyller i saknade fält i gamla sparfiler utan att skriva över befintliga',()=>{
-  const src=readFileSync(join(ROOT,'game.js'),'utf8'),m=src.match(/function fix\(v\)\{[^\n]*?return v\}/);assert.ok(m,'hittar inte fix()');
-  const fix=new Function(m[0]+';return fix')();
+  const fix=C.SPEL.fix;
   const old=fix({name:'Gammal',race:'man',lvl:7,xp:10,gold:55,form:80,inv:[{id:'x'}]});
   assert.equal(old.form,80);assert.equal(old.gold,55);assert.deepEqual(old.inv,[{id:'x'}]);
   for(const k of ['stats','mats','mix','ach','hist','eq','cd','pets','tac'])assert.ok(old[k]!=null,k);

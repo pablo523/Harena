@@ -9,6 +9,16 @@ Object.assign(NET,{
  async signOut(){await NET.sb.auth.signOut();NET.user=null;NET.profile=null},
  async loadGlad(){const r=await nq(NET.sb.from('gladiators').select('data,ver').eq('user_id',NET.user.id).maybeSingle());NET.ver=r?r.ver:0;return r?r.data:null},
  // Sparning med versionskontroll. Svarar {ok, ver, ignored, data} eller {ok:false, conflict:true, ver, data}.
+ // Strid på servern (Edge Function "fight"). Samma request_id används vid nytt försök,
+ // så att en strid aldrig räknas två gånger om svaret går förlorat på vägen.
+ async fight(body){const req={...body,request_id:crypto.randomUUID()};let last=null;
+  for(let i=0;i<3;i++){
+   const {data,error}=await NET.sb.functions.invoke('fight',{body:req});
+   if(!error)return data;
+   const st=error.context&&error.context.status;
+   if(st&&st<500){let j=null;try{j=await error.context.json()}catch(e){}return j||{ok:false,error:'Striden nekades.'}}
+   last=error;await new Promise(r=>setTimeout(r,600*(i+1)))}
+  throw last||new Error('Servern svarar inte')},
  async saveGlad(S){const {data,error}=await NET.sb.rpc('save_gladiator',{expected_ver:NET.ver,payload:S});if(error)throw new Error(error.message);return data},
  // Sista sparningen när sidan stängs. keepalive gör att webbläsaren inte avbryter den (gäller bara mindre än 64 kB).
  saveGladOnClose(S){const c=window.HARENA_CONFIG||{};if(!NET.token||!c.url)return false;const body=JSON.stringify({expected_ver:NET.ver,payload:S});

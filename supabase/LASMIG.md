@@ -14,6 +14,16 @@ Alla filer körs i Supabase: **SQL Editor → New query**, klistra in hela filen
 3. `restore_fore_fas1.sql`
 4. Återställ koden från grenen `backup-fore-fas1` på GitHub.
 
+## Fas 3: strider på servern
+
+1. `migrations/001_strider.sql` – tabellerna `actions` och `fights` och funktionen `apply_fight`. Rättar också att en död gladiator inte gick att spara. Ingen data töms.
+2. Edge Function **fight**: Supabase → **Edge Functions → Deploy a new function → Via Editor**. Döp den till `fight`, ersätt allt i `index.ts` med innehållet i `functions/fight/index.ts` och tryck **Deploy**. Låt "Verify JWT" vara påslaget.
+3. Servern används först när flödet slås på i `config.js` (`serverstrid`).
+
+Backa: sätt `serverstrid:{}` i `config.js`, kör `migrations/001_strider_down.sql` och ta bort funktionen.
+
+`functions/fight/index.ts` är genererad. Ändra i `data.js`, `engine.js`, `rules.js`, `spel.js` eller `server/` och bygg om med `node tools/bygg-server.mjs`.
+
 ## Senare migreringar
 
 Läggs som `migrations/001_...sql`, `002_...sql` och så vidare, var och en med en `_down.sql`. Tabellen `schema_version` visar vilka som har körts.

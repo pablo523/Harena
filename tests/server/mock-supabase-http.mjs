@@ -1,0 +1,38 @@
+// Efterliknar de delar av Supabase som Edge Function "fight" anropar, mot den lokala
+// PostgreSQL-databasen: /auth/v1/user, läsning av gladiators och rpc/apply_fight.
+// Bara för tester. Kör: node tests/server/mock-supabase-http.mjs <port> <databas>
+import http from 'node:http';
+import {createRequire} from 'node:module';
+const require=createRequire(process.env.PG_MODULE||import.meta.url);
+const pg=require('pg');
+const port=+process.argv[2]||54321,dbname=process.argv[3]||'harena_srv';
+const SERVICE='test-service-key';
+// Testkonton: token -> användar-id
+const TOKENS={'tok-anna':'00000000-0000-0000-0000-00000000000a','tok-bertil':'00000000-0000-0000-0000-00000000000b'};
+const pool=new pg.Pool({host:'/tmp',port:5433,user:'postgres',database:dbname,max:30});
+async function asService(fn){
+  const c=await pool.connect();
+  try{await c.query('begin');await c.query('set local role service_role');await c.query(`select set_config('request.jwt.claims','{"role":"service_role"}',true)`);
+    const r=await fn(c);await c.query('commit');return r}
+  catch(e){await c.query('rollback').catch(()=>{});throw e}finally{c.release()}
+}
+const send=(res,code,obj)=>{res.writeHead(code,{'Content-Type':'application/json'});res.end(obj===undefined?'':JSON.stringify(obj))};
+http.createServer(async(req,res)=>{
+  const parts=[];for await(const ch of req)parts.push(ch);const body=Buffer.concat(parts).toString('utf8'); // hela bufferten, så att å/ä/ö inte delas
+  const u=new URL(req.url,'http://x'),auth=(req.headers.authorization||'').replace(/^Bearer /,'');
+  try{
+    if(u.pathname==='/auth/v1/user'){const id=TOKENS[auth];return id?send(res,200,{id}):send(res,401,{msg:'invalid token'})}
+    if(auth!==SERVICE||req.headers.apikey!==SERVICE)return send(res,401,{message:'fel nyckel'});
+    if(u.pathname==='/rest/v1/actions'&&req.method==='GET'){
+      const rid=(u.searchParams.get('request_id')||'').replace(/^eq\./,'');
+      const r=await asService(c=>c.query('select user_id,response from public.actions where request_id=$1',[rid]));return send(res,200,r.rows)}
+    if(u.pathname==='/rest/v1/gladiators'&&req.method==='GET'){
+      const uid=(u.searchParams.get('user_id')||'').replace(/^eq\./,'');
+      const r=await asService(c=>c.query('select data,ver from public.gladiators where user_id=$1',[uid]));return send(res,200,r.rows)}
+    if(u.pathname==='/rest/v1/rpc/apply_fight'&&req.method==='POST'){
+      const a=JSON.parse(body);
+      const r=await asService(c=>c.query('select public.apply_fight($1,$2,$3,$4,$5,$6,$7,$8) as r',[a.p_uid,a.p_request_id,a.p_kind,a.p_seed,a.p_expected_ver,a.p_data,a.p_fight,a.p_response]));
+      return send(res,200,r.rows[0].r)}
+    send(res,404,{message:'okänd väg '+u.pathname});
+  }catch(e){send(res,400,{message:e.message})}
+}).listen(port,()=>console.log('mock-supabase på port',port));

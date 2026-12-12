@@ -1,0 +1,30 @@
+/* Edge Function "fight": tar emot anropet, kontrollerar spelaren och kör STRID.run.
+   Serverns nyckel (SUPABASE_SERVICE_ROLE_KEY) finns bara här på servern och
+   sätts automatiskt av Supabase. Den skickas aldrig till webbläsaren. */
+const SB_URL=Deno.env.get('SUPABASE_URL'),SERVICE=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+const CORS={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, x-client-info, apikey, content-type','Access-Control-Allow-Methods':'POST, OPTIONS'};
+const reply=(o,status=200)=>new Response(JSON.stringify(o),{status,headers:{...CORS,'Content-Type':'application/json'}});
+async function rest(path,opt={}){
+  const r=await fetch(SB_URL+path,{...opt,headers:{apikey:SERVICE,Authorization:'Bearer '+SERVICE,'Content-Type':'application/json'}});
+  const t=await r.text();if(!r.ok)throw new Error(path+' '+r.status+' '+t);return t?JSON.parse(t):null;
+}
+const DB={
+  async action(rid){const r=await rest(`/rest/v1/actions?request_id=eq.${rid}&select=user_id,response`);return r&&r[0]||null},
+  async load(uid){const r=await rest(`/rest/v1/gladiators?user_id=eq.${uid}&select=data,ver`);return r&&r[0]||null},
+  async apply(a){return rest('/rest/v1/rpc/apply_fight',{method:'POST',body:JSON.stringify({p_uid:a.uid,p_request_id:a.request_id,p_kind:a.kind,p_seed:a.seed,p_expected_ver:a.expected_ver,p_data:a.data,p_fight:a.fight,p_response:a.response})})}
+};
+// Vem är spelaren? Avgörs av Supabase Auth utifrån spelarens token, aldrig av något klienten skriver.
+async function userId(req){
+  const tok=(req.headers.get('Authorization')||'').replace(/^Bearer\s+/i,'');if(!tok)return null;
+  const r=await fetch(SB_URL+'/auth/v1/user',{headers:{apikey:SERVICE,Authorization:'Bearer '+tok}});
+  if(!r.ok)return null;const u=await r.json();return u&&typeof u.id==='string'&&/^[0-9a-f-]{36}$/i.test(u.id)?u.id:null;
+}
+Deno.serve(async req=>{
+  if(req.method==='OPTIONS')return new Response('ok',{headers:CORS});
+  if(req.method!=='POST')return reply({ok:false,error:'Fel metod.'},405);
+  const uid=await userId(req);if(!uid)return reply({ok:false,error:'Inte inloggad.'},401);
+  let body;try{body=await req.json()}catch(e){return reply({ok:false,error:'Ogiltig begäran.'},400)}
+  const seed=crypto.getRandomValues(new Uint32Array(1))[0];
+  try{return reply(await STRID.run({uid,body,db:DB,nowMs:Date.now(),seed}))}
+  catch(e){console.error(e);return reply({ok:false,error:'Serverfel. Försök igen.'},500)}
+});

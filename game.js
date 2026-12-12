@@ -49,9 +49,11 @@ function load(){try{const d=JSON.parse(localStorage.getItem(DBKEY));if(d&&d.acc)
  if(DB.cur&&DB.acc[DB.cur]&&DB.acc[DB.cur].g)S=fix(DB.acc[DB.cur].g);else S=null}
 function newWorld(){const w={build:{},auk:[],aukT:0,ladder:[],signed:{},done:{},t:Date.now()};BUILD.forEach(b=>w.build[b.id]={lv:b.lv[0]?1:1,r:0,m:{},p:b.id==='kop'?.55:b.id==='auk'?.7:.2});
  w.ladder=Array.from({length:40},()=>{const lv=rnd(1,40);return{n:`${pick(NPCN)} ${pick(NPCE)}`,r:pick(PLAYABLE).id,lv,w:rnd(lv*4,lv*12),l:rnd(lv,lv*6),clan:Math.random()<.5?pick(CLANS).id:null}});return w}
-function fix(v){v.stats??={};v.mats??={};v.mix??=[];v.ach??=[];v.hist??=[];v.inv??=[];v.eq??={};v.nu??=1;v.cd??={};v.static??={};v.travel??={};v.job??=null;v.proj??=null;v.tac??={p:'nor',s:'nor'};v.give??=30;v.school??=1;v.bank??=0;v.form??=100;v.rep??=null;v.bio??='';v.pets??=[];v.pop??=0;v.look??=0;return v}
+function fix(v){return SPEL.fix(v)}
+// Spellogiken i spel.js körs mot den aktuella gladiatorn.
+const ENV={toast:t=>toast(t),clock:t=>clock(t),bLv:id=>bLv(id),world:()=>W()},G=()=>SPEL.ctx(S,ENV);
 const W=()=>{const w=DB.world;if(w&&w.build&&!w._ok){BUILD.forEach(b=>{if(!w.build[b.id])w.build[b.id]={lv:1,r:0,m:{},p:b.id==="kop"?.55:b.id==="auk"?.7:.2}});w._ok=1}return w};
-const st=(k,n=1)=>{S.stats[k]=(S.stats[k]||0)+n};
+const st=(k,n=1)=>G().st(k,n);
 const title=l=>TITLES.filter(t=>l>=t[0]).pop()[1];
 const K=()=>calc(S);
 const bLv=id=>{const b=W().build;if(!b[id])b[id]={lv:1,r:0,m:{},p:.2};return b[id].lv||1};
@@ -127,7 +129,7 @@ function worldTick(now){const w=W(),h=(now-w.t)/HOUR;if(h<.02)return;w.t=now;
   if(a.bidder==='me'&&S&&a.who===DB.cur){give(a.id);msg(`Du vann auktionen på ${ITEMS[a.id].n} för ${a.price} sm.`)}else if(a.mine&&S&&a.who===DB.cur){if(a.bidder==='npc'||Math.random()<.6){S.gold+=a.price;msg(`${ITEMS[a.id].n} såldes på auktion för ${a.price} sm.`)}else{give(a.id);msg(`Ingen köpte ${ITEMS[a.id].n}. Föremålet ligger åter i din arsenal.`)}}return false});
  if(now-(w.aukT||0)>20*MIN){w.aukT=now;const pool=Object.values(ITEMS).filter(x=>['weapon','shield','armor','acc'].includes(x.cat)&&x.price>0);for(let i=w.auk.filter(a=>!a.mine).length;i<12;i++){const it=pick(pool);w.auk.push({k:Math.random().toString(36).slice(2),id:it.id,seller:`${pick(NPCN)} ${pick(NPCE)}`,price:Math.round(it.price*(.35+Math.random()*.3)),buy:Math.random()<.6?Math.round(it.price*(.7+Math.random()*.25)):0,end:now+rnd(15,180)*MIN,bidder:null})}}}
 function finishBuild(b,s){s.lv++;s.p=0;s.r=0;s.m={};if(S)msg(`Stadsbyggnaden ${b.n} har nått nivå ${s.lv}!`)}
-function msg(t){toast(t);if(S){S.news??=[];S.news.unshift({t,at:Date.now()});S.news=S.news.slice(0,30)}}
+function msg(t){if(S)G().msg(t);else toast(t)}
 
 /* ---------- schemalagda strider ---------- */
 function events(now=Date.now()){const out=[],base=new Date(now);base.setMinutes(0,0,0);
@@ -142,48 +144,24 @@ function resolveEvents(now){const w=W();const mine=w.signed[DB.cur]||{};for(cons
 /* ================= strid för spelaren ================= */
 const curPet=()=>null;
 const tacOpt=()=>({tac:S.tac,give:S.give/100,isP:true,hp:S.hp,maxR:K().rounds,pet:curPet()});
-function canFight(cost=10){tick();if(S.dead){toast('Din gladiator är död.');return false}if(S.sick&&S.sick>Date.now()){toast('Du ligger på sjukstugan.');return false}
- if(S.hp<K().kp*.2){toast('Du har för lite KP. Vänta på nästa ladd eller besök Läkekonstens sal.');return false}if(S.tid<cost){toast(`Du har för lite tid (${S.tid} rundor).`);return false}return true}
-function xpGain(x){const k=K();return RULES.xpBonus(x,S.race,k.e.inl,k.xpP)}
-function gainXp(x){const l0=S.lvl,r=RULES.levelUp(S.lvl,S.xp,S.pts,x);S.lvl=r.lvl;S.xp=r.xp;S.pts=r.pts;if(r.up){S.hp=K().kp;
-  [4,10,15,20,26,35,45].forEach(g=>{if(S.lvl>=g)ach('g'+g)});if(l0<4&&S.lvl>=4)msg('Du har tagit gladiatorexamen och lämnar gladiatorskolan! Nu väntar arenan: slumpdueller, utmaningar, lagspel och bestar.')}return r.up}
-function ach(id){if(S.ach.includes(id))return;S.ach.push(id);const a=ACH.find(x=>x.id===id);if(a)msg(`Ny bedrift: ${a.n}!`)}
+function canFight(cost=10){tick();const e=G().fightBlock(cost);if(e){toast(e);return false}return true}
+function xpGain(x){return G().xpGain(x)}
+function gainXp(x){return G().gainXp(x)}
+function ach(id){G().ach(id)}
 function after(res,P,kind,opp,extra={}){ // P = spelarens fighter
- LASTWIN=res.winA;const won=res.winA,lvO=opp.lvl||1;let g=0,xp=0,lines=[];
- const cost=RULES.fightCost(S.tid,res.rounds);S.tid-=cost;
- st('fights');ach('first');if(kind==='team'||kind==='adv'||extra.team){st('team');ach('team');if(won)ach('teamwin');if(S.stats.team>=50)ach('team50');if(S.stats.team>=150)ach('team150')}
- if(won){st('wins');ach('firstwin')}else st('loss');
- if(P.st.maxhit>=35)ach('hit35');if(P.st.maxhit>=90)ach('hit90');if(P.st.dodge>4)ach('dodge4');if(P.st.dodge>12)ach('dodge12');if(P.st.par>4)ach('par4');if(P.st.par>12)ach('par12');if(P.st.blk>6)ach('blk6');if(P.st.blk>16)ach('blk16');if(won&&P.st.dt===0)ach('untouch');
- if(res.mvp===P&&extra.team){ach('mvp');st('mvp')}
- if(P.role){st('role_'+P.role);const n=S.stats['role_'+P.role];if(P.role==='prov'){if(n>=25)ach('prov25');if(n>=75)ach('prov75')}if(P.role==='dmg'){if(n>=25)ach('dmg25');if(n>=75)ach('dmg75')}if(P.role==='lead'){if(n>=25)ach('lead25');if(n>=75)ach('lead75')}}
- st('dd',P.st.dd);st('dt',P.st.dt);
- ({xp,g}=RULES.baseReward(kind,won,lvO,S.lvl,{school:S.school,beast:extra.beast,team:extra.team,xpMult:extra.xpMult,gMult:extra.gMult}));
- if(kind==='beast'&&won){const b=extra.beast;st('beasts');if(S.stats.beasts>500)ach('beast500');const l=b.loot.length&&Math.random()<.45?pick(b.loot):null;if(l){addMat(l);lines.push(`Du hittar ${MAT[l].n.toLowerCase()} bland resterna.`)}}
- xp=xpGain(xp);S.gold+=g;
- S.hp=Math.max(0,P.hp);
- if(!extra.noForm){S.form=RULES.formAfter(S.form,won,K().e.dis)}
- // fallen?
- if(P.out==='down'){const inj=kind==='school'?'school':extra.death?'die':RULES.injury(kind,false,Math.random());
-  if(inj==='die')die(lines);
-  else if(inj==='sick'){S.sick=Date.now()+RULES.SICK_MS;S.hp=1;st('sick');ach('sickself');lines.push(`<b class="e">${esc(S.name)} bärs ut på en bår och skickas till sjukstugan i 20 minuter.</b>`)}
-  else S.hp=Math.max(1,Math.round(K().kp*.1))}
- // fiender som föll
- (extra.real?[]:(extra.foes||[])).forEach(f=>{if(f.out==='down'&&f.race!=='best'&&kind!=='school'){if(RULES.foeDown(extra.death,extra.death?1:Math.random())==='kill'){ach('kill');st('kills');lines.push(`${esc(f.name)} andas inte längre.`)}else{ach('sick');st('sent');lines.push(`${esc(f.name)} bärs ut till sjukstugan.`)}}});
- if(P.fav!=null&&!S.dead){const cw=RULES.crowd(P.fav,S.lvl),fl=cw.word,gift=cw.gift;S.gold+=gift;S.pop+=cw.pop;if(P.fav>=85)ach('crowd');lines.push(`Publiken var ${fl} (${P.fav})${gift?` och kastade ${gift} silvermynt ner på sanden`:''}. Popularitet +${Math.round(P.fav/10)}.`)}
- if(P.pet){const pp=S.pets.find(x=>x.u===S.petOn);if(pp){pp.xp=(pp.xp||0)+(won?2:1);if(pp.lvl<20&&pp.xp>=pp.lvl*5){pp.xp=0;pp.lvl++;lines.push(`<b>${esc(petStats(pp).name)} når grad ${pp.lvl}!</b>`);if(pp.lvl>=10)ach('petlv')}if(P.pet.hp<=0){pp.inj=Date.now()+15*MIN;lines.push(`${esc(petStats(pp).name)} är skadad och måste vila i 15 minuter.`)}}}
- if(S.clan)xp=RULES.clanXp(xp,S.clanLar);const up=S.dead?0:gainXp(xp);
- if(!S.dead)lines.unshift(won?`<b class="p">${esc(S.name)}</b> får ${xp} erfarenhetspoäng och ${g} silvermynt för bragden.`:`<b class="p">${esc(S.name)}</b> får ${xp} erfarenhetspoäng och 0 silvermynt som ersättning för mödan trots förlusten.`);
- if(!S.dead)lines.push(`Striden varade i ${res.rounds} rundor och kostade ${cost} rundor tid.`);
- if(up)lines.push(`<b class="p">${esc(S.name)} stiger till grad ${S.lvl}!</b>`);
- const KT={school:'gladiatorskola',beast:'best',team:'lagspel',adv:'äventyr',pvp:'duell'};const n=res.A.length+res.B.length,who=f=>`<span class="${f.side===0?'p':'e'}">${esc(f.name)}</span> ( ${f.race==='best'?'':race(f.race).n.toLowerCase()+', '}grad ${f.lvl} )`;
- const winT=won?res.A:res.B,losT=won?res.B:res.A,nms=t=>t.map(f=>`<span class="${f.side===0?'p':'e'}">${esc(f.name)}</span>`).join(' och ');
- const me0=res.A.find(f=>f.isP)||res.A[0],head=`<p class="hd"><b>typ:</b> ${extra.type||KT[kind]||'strid'}${extra.title?` – ${esc(extra.title)}`:''}<br><b>info:</b> En match mellan ${n} deltagare som beskådades av ${rnd(40,120)+S.lvl*rnd(8,20)} åskådare. Utspelades idag ${clock(Date.now())}.<br><br>Din taktik i striden: ${PRIM.find(x=>x[0]===S.tac.p)[1]}${S.tac.s!=='nor'?', '+SEC.find(x=>x[0]===S.tac.s)[1].toLowerCase():''} – gav upp vid ${extra.death?0:S.give}% – ${P.max0||P.max} KP vid start.${extra.death?' <b class="e">DÖDSMATCH</b>':''}</p><p class="hd"><b>Lag 1</b><br>${res.A.map(who).join('<br>')}</p><p class="hd"><b>Lag 2</b><br>${res.B.map(who).join('<br>')}</p>`;
- const fin=`<p class="fin"><b>Lag ${won?1:2} går segrande ur striden!</b></p><p>${nms(winT)} ${pick(['lyfter armarna mot publiken och lämnar arenan med livet i behåll.','tar emot publikens jubel och lämnar sanden som segrare.','nickar stumt åt publiken och lämnar arenan.'])}<br>${nms(losT)} ${pick(['släpar sig ur arenan med hängande huvud och trasiga drömmar om seger.','lämnar sanden under publikens burop.','bärs ut genom portarna medan publiken vänder sig bort.'])}</p>`;
- const rep=head+res.out.join('')+`<div class="rcard rend">${fin}<div class="fin">${lines.map(l=>`<p>${l}</p>`).join('')}</div>${res.sum.join('')}</div>`;
- const now=Date.now(),cat=histCat(kind,extra.title||'');trackFight(cat,won,res,P,opp,now,!!extra.real);
- S.hist.unshift({t:now,n:extra.title||opp.name,w:won,rep,c:cat,r:res.rounds,dd:P.st.dd,dt:P.st.dt,mx:P.st.maxhit,xp:S.dead?0:xp,g,ol:opp.lvl||null,or:opp.race||null,up:up||0});S.hist=S.hist.slice(0,50);lastRep=rep;save();saveNow();return rep}
-function die(lines){if(RULES.deathResult(S.race,bLv('kop')>=2)==='undead'){S.race='odo';S.hp=1;S.sick=Date.now()+RULES.UNDEAD_SICK_MS;lines.push(`<b class="e">${esc(S.name)} dör i sanden ... men reser sig igen som odöd!</b>`);msg('Din gladiator har dött och återuppstått som odöd.')}
- else{S.dead=Date.now();lines.push(`<b class="e">${esc(S.name)} har dött. Vila i frid.</b>`);W().grave??=[];W().grave.unshift({n:S.name,r:S.race,lv:S.lvl,at:Date.now()});msg('Din gladiator har dött.')}}
+ LASTWIN=res.winA;const rep=G().after(res,P,kind,opp,extra);lastRep=rep;save();saveNow();return rep}
+function die(lines){G().die(lines)}
+/* Strider som räknas på servern (config.js: serverstrid). Klienten skickar bara vilken
+   strid och taktiken. Servern svarar med gladiatorn som den sparats och rapporten. */
+const serverFlow=k=>onlineGame()&&!!((window.HARENA_CONFIG||{}).serverstrid||{})[k];
+let fightBusy=false;
+async function serverFight(kind,back,extra={}){if(fightBusy)return;fightBusy=true;const btn=$('#tgo');if(btn)btn.disabled=true;
+ try{await saveNow();const r=await NET.fight({kind,tac:S.tac,give:S.give,...extra});
+  if(!r||!r.ok){toast((r&&r.error)||'Striden kunde inte genomföras.');return}
+  NET.ver=r.ver;takeServer(r.data);if(BC)BC.postMessage({uid:NET.user.id,ver:r.ver});
+  (r.toasts||[]).forEach(t=>toast(t));LASTWIN=r.won;lastRep=r.rep;showReport(r.rep,back)}
+ catch(e){console.warn('strid',e);toast('Kunde inte nå servern. Försök igen om en stund.')}
+ finally{fightBusy=false;if(btn&&btn.isConnected)btn.disabled=false}}
 function showReport(rep,back){sfxFight(rep);render(P(`<div class="report">${cleanReport(rep)}</div><div class="row" style="margin-top:12px"><button class="btn" id="back">Tillbaka</button>${S.pts?'<button class="btn" data-v="poang">Fördela poäng</button>':''}</div>`,'Stridsrapport'));chrome();$('#back').onclick=()=>go(back)}
 function duel(opp,kind,back,extra={}){if(!canFight())return;const P=mkF(S,0,tacOpt());const E=extra.fighter||mkF(opp,1,{give:extra.death?0:.15,tac:opp.tac});
  const res=battle([P],[E],{death:extra.death});showReport(after(res,P,kind,opp,{...extra,foes:[E]}),back)}
@@ -424,13 +402,8 @@ VIEWS.utrustning=function(){const k=K();
  $$('[data-off]').forEach(b=>b.onclick=()=>{delete S.eq[b.dataset.off];S.hp=Math.min(S.hp,K().kp);save();go('utrustning')});
  $$('[data-wear]').forEach(b=>b.onclick=()=>{const u=+b.dataset.wear,slot=b.dataset.s,t=ITEMS[invOf(u).id],why=canWear(t,slot);if(why)return toast('Kräver '+why+'.');if(slot==='off'){const m=tpl(invOf(S.eq.main));if(m&&m.two)return toast('Du bär ett tvåhandsvapen och har ingen hand ledig.')}for(const x in S.eq)if(S.eq[x]===u)delete S.eq[x];S.eq[slot]=u;if(slot==='main'&&t.two)delete S.eq.off;S.hp=Math.min(S.hp,K().kp);save();go('utrustning')})};
 const HCAT={school:['Gladiatorskolan','🎓'],slump:['Slumpdueller','⚔'],utm:['Utmaningar','✋'],beast:['Bestar','🐾'],team:['Lagspel','⚑'],bat:['Bataljer','⚐'],tur:['Turneringar','♛'],adv:['Äventyr','⛰']};
-function histCat(kind,t){if(kind!=='pvp')return kind;if(/^Slumpduell/i.test(t))return 'slump';if(/^Utmaning/i.test(t))return 'utm';if(/batalj/i.test(t))return 'bat';return 'tur'}
-function trackFight(cat,won,res,P,opp,now,real){S.flog=S.flog||[];S.flog.push({t:now,c:cat,w:won?1:0,rl:real?1:0,mh:P.st.maxhit||0,dd:P.st.dd||0,h:P.st.hits||0,d:P.st.dodge||0,b:P.st.blk||0});if(S.flog.length>3000)S.flog=S.flog.slice(-3000);S.kst=S.kst||{};const k=S.kst[cat]=S.kst[cat]||{f:0,w:0,dd:0,dt:0,r:0};k.f++;if(won)k.w++;k.dd+=P.st.dd;k.dt+=P.st.dt;k.r+=res.rounds;
- S.streak=won?Math.max(1,(S.streak||0)+1):Math.min(-1,(S.streak||0)-1);S.bestStreak=Math.max(S.bestStreak||0,S.streak);S.worstStreak=Math.min(S.worstStreak||0,S.streak);
- S.rec=S.rec||{};const up=(key,v,lower)=>{if(v==null||(!v&&!lower))return;const o=S.rec[key];if(!o||(lower?v<o.v:v>o.v))S.rec[key]={v,t:now,n:opp.name}};
- up('hit',P.st.maxhit);up('dmg',P.st.dd);up('hits',P.st.hits);up('dodge',P.st.dodge);up('blk',P.st.blk);up('par',P.st.par);up('long',res.rounds);if(won)up('fast',res.rounds,true);if(won&&P.st.dt===0)up('clean',(S.rec.clean?.v||0)+1);
- const rk=opp.race||'best';S.vsr=S.vsr||{};const v=S.vsr[rk]=S.vsr[rk]||{w:0,l:0};won?v.w++:v.l++;
- const wt=(tpl(invOf(S.eq.main))||{}).type||'none';S.vsw=S.vsw||{};const x=S.vsw[wt]=S.vsw[wt]||{w:0,l:0};won?x.w++:x.l++}
+function histCat(kind,t){return SPEL.histCat(kind,t)}
+function trackFight(cat,won,res,P,opp,now,real){G().trackFight(cat,won,res,P,opp,now,real)}
 const HORD=['school','beast','utm','slump','team','bat','tur','adv'];
 VIEWS.historia=function(){const H=S.hist,f=sel.hf||'all',cats=HORD.filter(c=>H.some(h=>h.c===c));
  const list=H.map((h,i)=>({h,i})).filter(({h})=>f==='all'||(f==='w'?h.w:f==='l'?!h.w:h.c===f));
@@ -470,7 +443,8 @@ VIEWS.bedrifter=function(){const got=ACH.filter(a=>S.ach.includes(a.id));render(
 VIEWS.skola=function(){if(exam())return render(P(`<p><b>Du har tagit gladiatorexamen!</b></p><p>Gladiatorskolan tar dig till grad 4. Nu väntar den riktiga arenan: slumpdueller, utmaningar, lagspel, turneringar och bestar.</p><p><button class="btn" data-v="slump">Till slumpduellerna</button></p>`,'Gladiatorskolan'));const lv=S.school,sc=SCHOOL[Math.min(lv,SCHOOL.length)-1];
  render(P(`<p>I gladiatorskolan möter du bestar och kämpar av stigande svårighet. Vinner du går du upp en nivå, förlorar du flyttas du ner en. Här kan du varken dö eller hamna på sjukstugan. När du når grad 4 tar du gladiatorexamen och lämnar skolan för arenan.</p><dl class="kv"><dt>Din nivå</dt><dd>${lv} av ${SCHOOL.length}</dd><dt>Nästa motståndare</dt><dd class="e">${sc[0]}</dd></dl>${S.eq.main?'':'<p class="e">Du har inget vapen! Köp ett hos Torvald Städhammare under Köpmän och utrusta det under Utrustning.</p>'}${tacForm('Strid')}`,'Gladiatorskolan'));bindTac();
  $('#tgo').onclick=()=>{if(!canFight())return;const b={n:sc[0],look:/goblin/i.test(sc[0])?'gob':/varg|tiger|hund|råtta/i.test(sc[0])?'cat':/gås/.test(sc[0])?'bird':'man',id:'sc'+lv};const f=beastFighter(b,sc[1],1,SCM(lv));const Pf=mkF(S,0,tacOpt());const res=battle([Pf],[f]);
-  const won=res.winA;if(won&&S.school<SCHOOL.length)S.school++;else if(!won&&S.school>1)S.school--;showReport(after(res,Pf,'school',{name:sc[0],lvl:sc[1]},{title:'Gladiatorskolan: '+sc[0],noForm:true}),'skola')}};
+  const won=res.winA;if(won&&S.school<SCHOOL.length)S.school++;else if(!won&&S.school>1)S.school--;showReport(after(res,Pf,'school',{name:sc[0],lvl:sc[1]},{title:'Gladiatorskolan: '+sc[0],noForm:true}),'skola')};
+ if(serverFlow('school'))$('#tgo').onclick=()=>{if(canFight())serverFight('school','skola')}};
 VIEWS.slump=function(){if(!exam())return render(P(lockExam(),'Slumpduell'));
  if(sel.found){const f=sel.found;return render(P(`<div class="intro"><div><em style="margin-left:0">Efter att du knuffats in på den sandiga scenen hör du hur publiken vrålar av blodtörst. Det enda du ser genom din svarta ögonbindel är små förändringar i ljuset. Adrenalinet pumpar medan du långsamt söker din motståndare…</em><div class="row"><button class="btn" id="srch">Sök vidare</button><button class="btn" id="ret">Retirera</button></div></div><div class="art">${duelArt()}</div></div>`,'Slumpduell'))+(()=>{$('#srch').onclick=()=>{sel.found=null;const opp=genGlad(clamp(rnd(S.lvl-1,sel.max||S.lvl+1),1,60));duel(opp,'pvp','slump',{title:'Slumpduell mot '+opp.name})};$('#ret').onclick=()=>{sel.found=null;go('slump')}})()}
  render(P(`<div class="pimg wide band keep sd">${HB_AUTO('bilder/slumpduell-start.png','pimgi',duelArt())}</div><p>Utmana ödet och möt en slumpvald motståndare. Gör dina taktiska inställningar inför strid.</p>${tacForm('Sök motståndare',`<label for="mx">Maxgrad:</label><select id="mx" style="width:auto">${opt(Array.from({length:6},(_,i)=>[S.lvl+i,S.lvl+i]),sel.max||S.lvl+1)}</select>`)}`,'Slumpduell'));bindTac();$('#mx').onchange=e=>sel.max=+e.target.value;$('#tgo').onclick=()=>{if(!canFight())return;sel.found=1;go('slump')}};

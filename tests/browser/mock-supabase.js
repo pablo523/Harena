@@ -82,6 +82,25 @@
   window.__mock={load,store,blank,reset(){localStorage.removeItem(KEY)}};
   window.supabase={createClient:()=>({
     from:t=>new Q(t),
+    // Edge Function "fight": kör samma serverkod (server/strid.js) mot attrappens tabeller.
+    // window.__dropReply=n: servern gör klart striden men svaret "försvinner" n gånger.
+    functions:{invoke:async(name,{body})=>{
+      if(name!=='fight')return {data:null,error:{message:'okänd funktion'}};
+      if(!uid())return {data:null,error:{context:{status:401,json:async()=>({ok:false,error:'Inte inloggad.'})}}};
+      const me=uid();
+      const db={
+        action:async rid=>{const T=load();const a=(T.actions||{})[rid];return a?clone(a):null},
+        load:async u=>{const g=load().gladiators.find(x=>x.user_id===u);return g?{data:clone(g.data),ver:g.ver}:null},
+        apply:async a=>{const T=load();T.actions??={};T.fights??=[];const g=T.gladiators.find(x=>x.user_id===a.uid);
+          if(T.actions[a.request_id]){const p=T.actions[a.request_id];if(p.user_id!==a.uid)throw 'request_id tillhör en annan spelare';return {ok:true,replay:true,ver:g.ver,data:clone(g.data),response:p.response}}
+          if(g.ver!==a.expected_ver)return {ok:false,conflict:true,ver:g.ver};
+          g.data=clone(a.data);g.ver++;g.lvl=a.data.lvl;g.dead=!!a.data.dead;
+          T.actions[a.request_id]={user_id:a.uid,response:a.response};T.fights.push({user_id:a.uid,request_id:a.request_id,seed:a.seed,won:a.fight.won});
+          T.log.push({user_id:a.uid,source:'server',actor:'apply_fight'});store(T);return {ok:true,ver:g.ver,response:a.response}}};
+      const r=await STRID.run({uid:me,body:clone(body),db,nowMs:Date.now(),seed:(Math.random()*4294967296)>>>0});
+      window.__fnCalls=(window.__fnCalls||0)+1;
+      if(window.__dropReply>0){window.__dropReply--;return {data:null,error:{message:'Failed to fetch',context:null}}}
+      return {data:r,error:null}}},
     rpc:(n,a)=>{const T=load();try{if(!rpc[n])throw 'okänd funktion '+n;const r=rpc[n](T,a||{});store(T);return Promise.resolve({data:r==null?null:clone(r),error:null})}catch(e){return Promise.resolve({data:null,error:{message:String(e)}})}},
     auth:{
       onAuthStateChange(f){listeners.push(f);return {data:{subscription:{unsubscribe(){}}}}},

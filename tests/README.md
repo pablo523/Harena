@@ -35,6 +35,17 @@ python3 tests/browser/fas2_regler_test.py
 
 Om `data.js`, `engine.js` eller `rules.js` ändras måste `core.mjs` byggas om: `node tools/bygg-karna.mjs`. Testerna säger till om den är inaktuell.
 
+## Strider på servern (fas 3)
+
+```
+python3 tests/browser/fas3_test.py
+PG_MODULE=<mapp med npm-paketet pg> DENO=<sökväg till deno> node tests/server/fight_test.mjs
+```
+
+`fas3_test.py` kör spelet mot attrappen, där Edge Function "fight" körs med samma kod (`server/strid.js`). Den testar avstängt och påslaget läge, att webbläsaren visar exakt det servern sparat, att ett förlorat svar skickas igen utan att striden räknas två gånger, felmeddelanden och flera flikar.
+
+`fight_test.mjs` kör den genererade filen `supabase/functions/fight/index.ts` i Deno mot en riktig PostgreSQL med migrering 000 och 001 (via `tests/server/mock-supabase-http.mjs`). Den testar inloggning, att spelare inte kan anropa `apply_fight`, idempotens med `request_id` (även 20 samtidiga anrop), versionskonflikter, spärrar (KP, tid, sjukstuga, död, examen), taktik och att samma seed lokalt ger exakt samma strid som servern.
+
 ## Balans
 
 ```
