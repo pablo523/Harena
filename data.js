@@ -6,11 +6,11 @@ const XPNEXT=[100,335,508,687,872,1063,1261,1467,1680,1901,2130,2369,2616,2873,3
 
 /* ---------- egenskaper ---------- */
 const STATS=[
- ['hal','Hälsa','Fler kroppspoäng (KP). Max 5,5 × styrka.'],
- ['str','Styrka','Mer skada, bär tyngre utrustning, minskar viktens nackdelar.'],
- ['uth','Uthållighet','Fler rundor i strid innan du kollapsar, mindre trötthet och mer tid.'],
- ['ini','Initiativstyrka','Avgör vem som anfaller först varje runda. Är du mycket snabbare än motståndaren kan du hinna med ett extra anfall.'],
- ['und','Undvika anfall','Chans att ducka undan attacker.'],
+ ['hal','Hälsa','Fler kroppspoäng (KP). Ger också en liten bonus till styrka och uthållighet (total fysik). Max 5,5 × styrka.'],
+ ['str','Styrka','Ca 0,09 extra skada per poäng (0,1 med tvåhandsvapen) tills vapnets skadepotential nås, sedan mycket mindre. Minskar vikten: 49 styrka tar bort 1 kg, sedan ungefär 1 kg per 25 styrka.'],
+ ['uth','Uthållighet','Fler rundor innan tröttheten tar över (ca 0,8 × uthållighet^0,7), och mer tid.'],
+ ['ini','Initiativstyrka','Avgör vem som anfaller först varje runda. 10 mer än motståndaren ger nästan alltid första slaget. Offensiv och bärsärk taktik ökar initiativet.'],
+ ['und','Undvika anfall','Chans att ducka undan attacker. Tung utrustning sänker chansen.'],
  ['inl','Inlärningsförmåga','Mer erfarenhet från strider.'],
  ['tur','Tur','Högre chans till perfekta träffar, som gör minst 50 % mer skada än ett vanligt maxslag.'],
  ['dis','Disciplin','Lägre risk att fumla och tappa fokus, mindre trötthet och formförlust.'],
@@ -62,7 +62,7 @@ const BRKN=['mycket låg','låg','ganska låg','medel','ganska hög','hög','myc
 const ITEMS={};
 function addItem(o){ITEMS[o.id]=o;return o}
 WTYPES.forEach(t=>{[0,1].forEach(two=>{const names=WN[t][two];if(!names)return;names.forEach((n,i)=>{
- const m=two?(t==='sta'?.76:t==='sva'?1.26:1.33):1;let d=[Math.round(WD[i][0]*m),Math.round(WD[i][1]*m)];
+ const m=two?(t==='sta'?.76:t==='sva'?1.35:1.7):1;let d=[Math.round(WD[i][0]*m),Math.round(WD[i][1]*m)];
  const o={id:`w_${t}_${two}_${i}`,cat:'weapon',type:t,n,two:!!two,offOk:!two,act:t==='sta'?2:1,defx:(t==='sva'&&two)?1:0,d,
   pot:Math.round(d[1]*2.1+WLV[i]*1.3)*(t==='yxa'?1.1:1),wt:WWT[i]+(two?3:0)+(t==='ham'?1:0)-(t==='sti'&&!two?1:0),brk:Math.round(WBRK[i]*5*(t==='ham'?1.3:1)*(two?1.2:1)),
   req:{lv:WLV[i],str:Math.round(WSTR[i]*(two?1.25:1)*(t==='sta'?.6:1)),sk:WSK[i]},crit:{ch:t==='sva'?.5:0,max:t==='sva'?.5:0,dmg:t==='yxa'?.12:t==='sti'?.06:.03},
@@ -76,10 +76,10 @@ const SHN=['Träsköld','Buckler','Rundsköld','Scutum','Tornsköld','Runsköld'
 SHN.forEach((n,i)=>addItem({id:`s_${i}`,cat:'shield',n,abs:[2,3,4,5,6,8,9,11,13,15][i],brk:[20,28,36,46,56,70,84,100,118,140][i],wt:[3,3,4,5,6,6,7,7,8,8][i],req:{lv:WLV[i],str:[0,6,14,24,34,46,58,72,86,100][i],sk:[0,8,16,26,36,48,60,74,88,104][i]},bon:{},price:Math.round(WPR[i]*.9),slots:1,gems:['onyx','rubin','topas'],tier:i}));
 
 /* ---------- rustning ---------- */
-const SLOTS=[['huv','Huvud',20,1,1,1],['axl','Axlar',10,.7,.6,.6],['bro','Bröst',25,1.3,2,1.4],['han','Händer',9,.6,.5,.5],['ben','Ben',24,1.1,1.5,1.1],['fot','Fötter',12,.7,.6,.6]];
+const SLOTS=[['huv','Huvud',15,1,1,1],['axl','Axlar',15,.7,.6,.6],['bro','Bröst',30,1.3,2,1.4],['han','Händer',10,.6,.5,.5],['ben','Ben',20,1.1,1.5,1.1],['fot','Fötter',10,.7,.6,.6]];
 const AMAT=[['Tyg',1,0],['Läder',1,0],['Ringbrynje',10,1],['Fjäll',10,1],['Plåt',15,1],['Svartståls',20,1],['Drakskinns',26,0],['Drakfjälls',33,1]];
 const AW={soft:{huv:'mössa',axl:'vaddar',bro:'jacka',han:'handskar',ben:'byxor',fot:'skor'},hard:{huv:'hjälm',axl:'axelskydd',bro:'harnesk',han:'handskar',ben:'benskydd',fot:'stövlar'}};
-const ABLK=[2,4,8,11,14,18,24,30],AWT=[0,1,2,2,3,3,2,3],ASTR=[0,5,15,28,42,58,75,95],APR=[5,25,70,160,320,560,900,1400];
+const ABLK=[1,2,4,5,6,8,10,13],AWT=[0,1,2,2,3,3,2,3],ASTR=[0,5,15,28,42,58,75,95],APR=[5,25,70,160,320,560,900,1400];
 AMAT.forEach(([p,lv,hard],i)=>SLOTS.forEach(([s,,,bm,wm,pm])=>addItem({id:`a_${s}_${i}`,cat:'armor',slot:s,n:p+AW[hard?'hard':'soft'][s],blk:Math.max(1,Math.round(ABLK[i]*bm)),wt:Math.round(AWT[i]*wm),req:{lv,str:ASTR[i]},bon:{},price:Math.round(APR[i]*pm),tier:i})));
 
 /* ---------- accessoarer ---------- */
