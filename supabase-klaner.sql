@@ -99,3 +99,65 @@ grant execute on function public.clan_apply(text, text) to authenticated;
 grant execute on function public.clan_member(text, uuid, boolean) to authenticated;
 grant execute on function public.clan_reject(text, uuid) to authenticated;
 grant execute on function public.clan_pay(text, uuid, int) to authenticated;
+
+-- =====================================================================
+-- LAGSPEL med riktiga spelare
+-- =====================================================================
+create table if not exists public.team_games (
+  id bigint generated always as identity primary key,
+  host uuid references auth.users(id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 40),
+  settings jsonb not null default '{}'::jsonb,
+  slots jsonb not null default '[]'::jsonb,
+  chat jsonb not null default '[]'::jsonb,
+  status text not null default 'open' check (status in ('open','done')),
+  report text,
+  result jsonb,
+  ver int not null default 0,
+  created_at timestamptz not null default now(),
+  done_at timestamptz
+);
+alter table public.team_games enable row level security;
+drop policy if exists "lagspel syns" on public.team_games;
+create policy "lagspel syns" on public.team_games for select using (true);
+drop policy if exists "skapa lagspel" on public.team_games;
+create policy "skapa lagspel" on public.team_games for insert with check (auth.uid() = host);
+drop policy if exists "deltagare ändrar lagspel" on public.team_games;
+create policy "deltagare ändrar lagspel" on public.team_games for update
+  using (auth.uid() = host or exists (select 1 from jsonb_array_elements(slots) e where e->>'uid' = auth.uid()::text))
+  with check (true);
+drop policy if exists "värd raderar lagspel" on public.team_games;
+create policy "värd raderar lagspel" on public.team_games for delete using (auth.uid() = host);
+grant select, insert, update, delete on public.team_games to authenticated;
+grant select on public.team_games to anon;
+
+create or replace function public.tg_join(gid bigint, team int, entry jsonb)
+returns void language plpgsql security definer set search_path = public as $$
+declare g team_games%rowtype; per int; n int; lv int;
+begin
+  select * into g from team_games where id = gid for update;
+  if g.id is null or g.status <> 'open' then raise exception 'Lagspelet finns inte längre'; end if;
+  if exists (select 1 from jsonb_array_elements(g.slots) e where e->>'uid' = auth.uid()::text) then raise exception 'Du är redan med'; end if;
+  per := coalesce((g.settings->>'per')::int, 2);
+  if team < 0 or team > 1 then raise exception 'Fel lag'; end if;
+  if team = 1 and coalesce((g.settings->>'beast')::boolean, false) then raise exception 'Lag 2 är odjur'; end if;
+  select count(*) into n from jsonb_array_elements(g.slots) e where (e->>'team')::int = team;
+  if n >= per then raise exception 'Laget är fullt'; end if;
+  lv := coalesce((entry->>'lvl')::int, 1);
+  if lv < coalesce((g.settings->>'lo')::int, 1) or lv > coalesce((g.settings->>'hi')::int, 99) then raise exception 'Din grad passar inte'; end if;
+  update team_games set slots = slots || jsonb_build_array(entry || jsonb_build_object('uid', auth.uid(), 'team', team, 'ready', false)), ver = ver + 1 where id = gid;
+end $$;
+
+create or replace function public.tg_leave(gid bigint)
+returns void language plpgsql security definer set search_path = public as $$
+declare g team_games%rowtype; rest jsonb;
+begin
+  select * into g from team_games where id = gid for update;
+  if g.id is null or g.status <> 'open' then return; end if;
+  rest := coalesce((select jsonb_agg(e) from jsonb_array_elements(g.slots) e where e->>'uid' <> auth.uid()::text), '[]'::jsonb);
+  if g.host = auth.uid() then delete from team_games where id = gid;
+  else update team_games set slots = rest, ver = ver + 1 where id = gid; end if;
+end $$;
+
+grant execute on function public.tg_join(bigint, int, jsonb) to authenticated;
+grant execute on function public.tg_leave(bigint) to authenticated;
