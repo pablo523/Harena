@@ -1,5 +1,15 @@
 /* ===================== HARENA – spelet ===================== */
 {
+/* ---------- egna bilder (bilder.js) ---------- */
+{const B=window.HARENA_BILDER||{},ok=u=>typeof u==='string'&&u.trim(),q=u=>encodeURI(u.trim()),im=(u,c,a='')=>`<img class="uimg ${c}" src="${q(u)}" alt="${a}">`;
+ const css=[];if(ok(B.bakgrund))css.push(`html,body{background:#6e6e6e url("${q(B.bakgrund)}") center top/cover fixed}`);if(ok(B.pergament))css.push(`.parch{background:url("${q(B.pergament)}") center/auto repeat !important}`);
+ if(css.length){const st=document.createElement('style');st.textContent=css.join('\n');document.head.appendChild(st)}
+ if(ok(B.banner)){window.bannerArt=bannerArt=()=>im(B.banner,'ban','Harena')}
+ if(ok(B.hjalte)){window.heroArt=heroArt=()=>im(B.hjalte,'hero','Gladiatorer på arenan')}
+ if(ok(B.maskot)){window.krax=krax=()=>im(B.maskot,'krax','Krax')}
+ const P0=portrait,pr=B.portratt||{};window.portrait=portrait=(rid,o={})=>{const u=(o.g==='Kvinna'&&ok(pr[rid+'_kvinna']))?pr[rid+'_kvinna']:pr[rid];return ok(u)?im(u,'port',''):P0(rid,o)};
+ const BA=beastArt,bs=B.bestar||{};window.beastArt=beastArt=b=>ok(bs[b.n])?im(bs[b.n],'beast',b.n):BA(b);
+ window.HB_P0=P0;if(ok(B.logga)){const l=document.querySelector('.ghead .lg');if(l)l.innerHTML=`<img class="lgimg" src="${q(B.logga)}" alt="Harena Gladiator">`}window.HB_MERCH=B.kopman||{};window.HB_IM=im;window.HB_OK=ok;}
 const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
 function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>el.classList.remove('on'),3000)}
 const hash=s=>{let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return (h>>>0).toString(36)};
@@ -382,7 +392,7 @@ function merchOpen(m){const now=new Date();if(m.races&&!m.races.includes(S.race)
  if(m.night){const h=now.getHours();if(h>=6&&h<20)return 'kommer först när mörkret faller (20–06)'}if(m.travel&&!ylvaHere())return `är på resande fot. Nästa besök ${clock(ylvaNext())}`;return ''}
 const ylvaPer=()=>(bLv('vag')>=2?4.5:6)*HOUR;const ylvaHere=()=>Date.now()%ylvaPer()<HOUR;const ylvaNext=()=>Date.now()-Date.now()%ylvaPer()+ylvaPer();
 const MPORT={torv:['dva',{g:'Man',v:2,body:1}],eler:['alv',{g:'Man',v:1,body:3}],grus:['ork',{g:'Man',v:2,body:2}],ssar:['odl',{g:'Man',v:0,body:1}],mast:['gob',{g:'Man',v:1,body:4}],livi:['man',{g:'Kvinna',v:2}],mort:['man',{g:'Man',v:1,helm:0}],djur:['man',{g:'Man',v:2,body:1}],ylva:['man',{g:'Kvinna',v:0,body:1}]};
-const mPic=m=>{const p=MPORT[m.id]||['man',{}];return portrait(p[0],p[1])};
+const mPic=m=>{if(HB_OK(HB_MERCH[m.id]))return HB_IM(HB_MERCH[m.id],'merch',m.n);const p=MPORT[m.id]||['man',{}];return HB_P0(p[0],p[1])};
 const MCOL={torv:['#7a3b22','#e8d6b0'],eler:['#3f5a3a','#e6e2c4'],grus:['#3a3a3a','#b8862f'],ssar:['#2f5a52','#d9c9a0'],mast:['#5a2a4a','#e3cf9a'],livi:['#7a5a8a','#f0e6d0'],mort:['#222','#6a6a6a'],djur:['#6a4a1a','#d8b878'],ylva:['#2a4a7a','#e8d8a8']};
 const MGREET={torv:n=>`Välkommen, ${n}! Titta runt i lugn och ro. Har jag det inte, så finns det inte.`,eler:n=>`${n}. Alvstål är lätt i handen och tungt i arenan. Välj med omsorg.`,grus:n=>`Svartblod känner igen svartblod. Vad vill du ha, ${n}?`,ssar:n=>`Sssså, ${n}. Exotissska varor för den som vågar.`,mast:n=>`Mina smiden är inte billiga, ${n}. Men de håller längre än du.`,livi:n=>`Ett gott rykte öppnar dörrar, ${n}. Och mitt skrin.`,mort:n=>`Tyst nu, ${n}. Det här har du inte köpt av mig.`,djur:n=>`Akta fingrarna, ${n}. De här bits.`,ylva:n=>`Jag stannar inte länge, ${n}. Välj snabbt!`};
 const mTags=m=>{if(m.pets)return 'Djur och följeslagare';const c={weapon:'Vapen',shield:'Sköldar',armor:'Rustning',acc:'Föremål',mix:'Mixturer',ench:'Besvärjelser'};const g=Object.values(ITEMS).filter(x=>m.stock(x)&&x.price>0);const t=Object.keys(c).filter(k=>g.some(x=>x.cat===k)).map(k=>c[k]);if(m.id==='torv'||m.id==='ylva')t.push('Material');return t.join(' · ')};
