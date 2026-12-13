@@ -218,6 +218,8 @@ const ACH=[
 
 const NPCN=['Grimbold','Sigrun','Vax','Odda','Kael','Brann','Ysolde','Torva','Mårk','Ilse','Garr','Fenna','Drask','Halvar','Nyx','Rudo','Esk','Velka','Borg','Ivra','Tjodolf','Ragna','Skrymer','Lute','Hrodna','Vigge','Torgil','Sabra','Kaelix','Zoran','Ulva','Brisk'];
 const NPCE=['den Grymme','Järnhand','Skallkrossaren','från Kärret','den Tyste','Blodtand','Ärrögat','den Snabbe','Stenhud','Askvandraren','Benbrytaren','Korpvän','Svärdsdansaren','Sandbiten'];
+// Klanvidunder (klanens sida Vidunder och server/klan.js).
+const CMON=[{n:'Skogstroll',lo:4,hi:20,tries:20,m:5,ret:'Dagligen'},{n:'Grottbjörn',lo:8,hi:25,tries:20,m:6,ret:'Dagligen'},{n:'Trehövdad hydra',lo:15,hi:40,tries:15,m:7,ret:'Varannan dag'},{n:'Havsjätte',lo:20,hi:45,tries:12,m:8,ret:'Varannan dag'},{n:'Ent',lo:25,hi:60,tries:10,m:9,ret:'Varannan dag'},{n:'Svart drake',lo:35,hi:60,tries:5,m:11,ret:'Veckovis'}];
 const CLANS=[{id:'jarn',n:'Järnbrödraskapet',m:'Ingen faller ensam.'},{id:'korp',n:'Korpens skugga',m:'Vi ser allt.'},{id:'blod',n:'Blodsanden',m:'Sanden törstar.'},{id:'guld',n:'Guldtandsgillet',m:'Allt har ett pris.'},{id:'ask',n:'Askans barn',m:'Ur askan, till sanden.'}];
 const TITLES=[[1,'Novis'],[4,'Lärling'],[10,'Gladiator'],[15,'Mästare'],[20,'Gladiatormästare'],[26,'Ärelös'],[35,'Erfaren ärelös'],[45,'Veteran']];
 const PRIM=[['nor','Normal'],['off','Offensiv'],['def','Defensiv'],['ber','Bärsärk']],SEC=[['nor','Normala attacker'],['tun','Tunga attacker'],['lat','Lätta attacker']];
@@ -679,6 +681,25 @@ const HANDL={
       S.hp=Math.min(S.hp,calc(S).kp);return {toast:`${t.n} bärs nu.`}},
     unequip(S,a){if(!(a.slot in S.eq))return {error:'Där bär du inget.'};delete S.eq[a.slot];S.hp=Math.min(S.hp,calc(S).kp);return {toast:'Du tog av föremålet.'}},
     // Mixturer och besvärjelser
+    // Verkstaden: yrke, ritningar och arbete.
+    job(S,a){if(S.job)return {error:'Du har redan ett yrke.'};if(!JOBS.some(x=>x[0]===a.id))return {error:'Okänt yrke.'};S.job={id:a.id,lv:1,xp:0};return {}},
+    quitjob(S){S.job=null;S.proj=null;return {}},
+    craft(S,a){const j=S.job,r=RECIPES[a.r];if(!j)return {error:'Du har inget yrke.'};if(S.proj)return {error:'Du har redan ett projekt.'};
+      if(!Number.isInteger(a.r)||!r||r.job!==j.id||r.lv>j.lv)return {error:'Du kan inte tillverka det.'};
+      if(!Object.entries(r.mats).every(([k,n])=>(S.mats[k]||0)>=n))return {error:'Du har inte materialen.'};
+      Object.entries(r.mats).forEach(([k,n])=>S.mats[k]-=n);S.proj={r:a.r,done:0};return {}},
+    work(S,a,ctx){const j=S.job,pr=S.proj,r=pr&&RECIPES[pr.r];if(!j||!r)return {error:'Du har inget projekt.'};const g=ctx.g;
+      const n=Math.min(S.tid,r.rounds-pr.done);if(n<1)return {error:'Du har ingen tid kvar.'};
+      const jn=JOBS.find(x=>x[0]===j.id)[1];S.tid-=n;pr.done+=n;j.xp+=n;g.st('work',n);if(S.stats.work>=1000)g.ach('work1k');if(S.stats.work>=10000)g.ach('work10k');
+      while(JOBXP[j.lv]&&j.xp>=JOBXP[j.lv]){j.lv++;g.msg(`Ditt yrke ${jn.toLowerCase()} har nått nivå ${j.lv}!`)}
+      if(pr.done>=r.rounds){const out=r.out.startsWith('mat:')?MAT[r.out.slice(4)].n:ITEMS[r.out].n;if(r.out.startsWith('mat:'))g.addMat(r.out.slice(4));else g.give(r.out);g.msg(`Du har tillverkat ${out}!`);S.proj=null}
+      return {}},
+    abort(S){if(!S.proj)return {error:'Du har inget projekt.'};S.proj=null;return {toast:'Projektet är avbrutet. Materialen är förbrukade.'}},
+    // Klanens träningslokal: erfarenhet var 12:e timme. ctx.clan kommer från databasen (migrering 013).
+    ctrain(S,a,ctx){if(!ctx.clan)return {error:'Du är inte med i någon klan.'};if(S.ctrainT&&ctx.now-S.ctrainT<12*3600e3)return {error:'Du har redan tränat. Vänta tills tiden har gått.'};
+      const lv=ctx.clan.tra||1;S.ctrainT=ctx.now;const up=ctx.g.gainXp(60*lv);return {toast:`Du tränade och fick ${60*lv} erfarenhet${up?' och steg i grad!':'.'}`}},
+    // Avbryt eller avsluta ett äventyr (läget sparas på servern).
+    advquit(S){S.adv=null;return {}},
     usemix(S,a,ctx){const i=S.inv.find(x=>x.u===a.u),t=i&&ITEMS[i.id];if(!t||t.cat!=='mix')return {error:'Mixturen finns inte.'};
       if(t.req.lv>S.lvl)return {error:'För låg grad.'};S.mix=S.mix.filter(m=>m.id!==t.id);if(S.mix.length>=3)return {error:'Du kan ha högst tre mixturer aktiva samtidigt.'};
       S.mix.push({id:t.id,until:ctx.now+t.dur*60000});S.inv=S.inv.filter(x=>x!==i);return {toast:`Du dricker ${t.n.toLowerCase()}.`}},
@@ -720,4 +741,4 @@ const HANDL={
 };
 
 
-export {ABLK,ACCS,ACH,ADVENTURES,AGES,ALLK,AMAT,ANC,APR,ASTR,AW,AWT,BEASTR,BEASTS,BOTS,BRKN,BUILD,CITY,CLANS,CLOCK,ENCH,ENCH_T,EQS,GEMS,HANDL,ITEMS,JOBS,JOBXP,LOCW,LOOKW,MAT,MATS,MERCHANTS,MID,NAMES,NPCE,NPCN,OLD,PARTS,PER_LVL,PETS,PLAYABLE,PRIM,RACES,RECIPES,RNG,ROLES,RULES,RX,SCHOOL,SEC,SEVW,SHN,SKILLS,SLOTS,SPEL,START_PTS,STATS,TAC,TAC2,TIERS,TITLES,WBRK,WD,WDESC,WKIND,WLV,WN,WPOOL,WPR,WRED,WSK,WSPEC,WSTR,WTIER,WTYPES,WWT,XPNEXT,addItem,ageMods,ageStage,battle,battleCore,beastFighter,bestOf,bonuses,brkOf,calc,clamp,esc,genBeast,genGlad,getEq,hitLoc,mkF,mulberry32,now,petStats,pick,race,rand,rec,rnd,totBonus,tpl,wRed,withRng};
+export {ABLK,ACCS,ACH,ADVENTURES,AGES,ALLK,AMAT,ANC,APR,ASTR,AW,AWT,BEASTR,BEASTS,BOTS,BRKN,BUILD,CITY,CLANS,CLOCK,CMON,ENCH,ENCH_T,EQS,GEMS,HANDL,ITEMS,JOBS,JOBXP,LOCW,LOOKW,MAT,MATS,MERCHANTS,MID,NAMES,NPCE,NPCN,OLD,PARTS,PER_LVL,PETS,PLAYABLE,PRIM,RACES,RECIPES,RNG,ROLES,RULES,RX,SCHOOL,SEC,SEVW,SHN,SKILLS,SLOTS,SPEL,START_PTS,STATS,TAC,TAC2,TIERS,TITLES,WBRK,WD,WDESC,WKIND,WLV,WN,WPOOL,WPR,WRED,WSK,WSPEC,WSTR,WTIER,WTYPES,WWT,XPNEXT,addItem,ageMods,ageStage,battle,battleCore,beastFighter,bestOf,bonuses,brkOf,calc,clamp,esc,genBeast,genGlad,getEq,hitLoc,mkF,mulberry32,now,petStats,pick,race,rand,rec,rnd,totBonus,tpl,wRed,withRng};

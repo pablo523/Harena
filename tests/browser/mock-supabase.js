@@ -5,7 +5,7 @@
 (function(){
   const KEY='__mockdb';
   const blank=()=>({seq:1,users:[],profiles:[],gladiators:[],notices:[],letters:[],threads:[],posts:[],news:[],votes:[],
-    world:[{id:1,data:{}}],clans:[],auctions:[],team_games:[],challenges:[],protected:[],log:[],tournaments:[],tournament_signups:[]});
+    world:[{id:1,data:{}}],clans:[],auctions:[],team_games:[],challenges:[],protected:window.__LAS?['gold','bank','inv','eq','mats','job','proj','adv','evDone','tgClaimed','chal','ctrainT']:[],log:[],tournaments:[],tournament_signups:[]});
   const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))||blank()}catch(e){return blank()}};
   const store=T=>localStorage.setItem(KEY,JSON.stringify(T));
   const sessKey='__mocksess';
@@ -55,10 +55,16 @@
         T.log.push({user:uid(),source:'client',changed:Object.keys(payload)});return {ok:true,ver:1,ignored:[],data:null}}
       if(g.ver!==expected_ver)return {ok:false,conflict:true,ver:g.ver,data:g.data};
       let merged=clone(payload);const ign=[];
-      T.protected.forEach(k=>{if(JSON.stringify(payload[k])!==JSON.stringify(g.data[k])){ign.push(k);merged=keep(merged,g.data,k)}});
+      // Som migrering 014: en ny gladiator (den gamla är död) får startvärden i skyddade fält.
+      const START={gold:120,bank:0,inv:[],eq:{},mats:{},job:null,proj:null,adv:null,evDone:[],tgClaimed:[],chal:{},ctrainT:0};
+      if(g.data.dead&&!payload.dead)T.protected.forEach(k=>{if(k in START){if(payload[k]!==undefined&&JSON.stringify(payload[k])!==JSON.stringify(START[k]))ign.push(k);merged[k]=clone(START[k])}});
+      else T.protected.forEach(k=>{if(JSON.stringify(payload[k])!==JSON.stringify(g.data[k])){ign.push(k);merged=keep(merged,g.data,k)}});
       Object.assign(g,{name:merged.name,race:merged.race,lvl:merged.lvl||1,wins:(merged.stats||{}).wins||0,losses:(merged.stats||{}).loss||0,dead:!!merged.dead,data:merged,ver:g.ver+1,updated_at:nowIso()});
       T.log.push({user:uid(),source:'client',ignored:ign});
+      // LAS=1: varje fält som webbläsaren försöker ändra blir ett JavaScript-fel i testet.
+      if(window.__LAS&&ign.length&&!window.__lasOk)setTimeout(()=>{throw new Error('LAS: webbläsaren försökte ändra '+ign.join(', '))});
       return {ok:true,ver:g.ver,ignored:ign,data:ign.length?merged:null}},
+    admin_set(T,{p_data}){const p=T.profiles.find(x=>x.id===uid());if(!p||!p.is_admin)throw 'Bara admin.';const g=T.gladiators.find(x=>x.user_id===uid());g.data=clone(p_data);g.lvl=p_data.lvl||g.lvl;g.ver++;return {ok:true,ver:g.ver,data:clone(g.data)}},
     claim_notice(T,{nid}){const n=T.notices.find(x=>x.id===nid&&x.user_id===uid()&&!x.seen);if(!n)return null;n.seen=true;return n},
     contribute(T,{building,share}){const w=T.world[0].data;w.build=w.build||{};const b=w.build[building]||{lv:1,p:0};b.p+=share;if(b.p>=1){b.lv++;b.p=0}w.build[building]=b;return w},
     buy_auction(T,{aid}){const a=T.auctions.find(x=>x.id===aid);if(!a)throw 'varan är redan såld';const g=T.gladiators.find(x=>x.user_id===uid());
@@ -83,7 +89,7 @@
     clan_create(T,{cid,cname,cmotto}){if(T.gladiators.find(g=>g.user_id===uid()).clan)throw 'Du är redan med i en klan';T.clans.push({id:cid,name:cname,motto:cmotto,leader:uid(),created_at:nowIso(),data:{allowApps:true,bank:0,tax:0},ver:0});const gg=T.gladiators.find(g=>g.user_id===uid());gg.clan=cid;if(gg.data.gold<200)throw 'Det kostar 200 silvermynt att grunda en klan';gg.data.gold-=200;gg.ver++;return null},
     clan_update(T,{cid,expected_ver,newdata}){const c=T.clans.find(x=>x.id===cid);if(!c)throw 'Klanen finns inte';if(c.ver!==expected_ver)return null;
       let d=keep(newdata,c.data,'apps');if(c.leader!==uid()){['ranks','mrank','invites','allowApps','tax','news','bio'].forEach(k=>{d=keep(d,c.data,k)})}
-      if((d.bank||0)<(c.data.bank||0))d.bank=c.data.bank;c.data=d;c.ver++;return clone(c)},
+      ['store','taxPaid','build','mineDay','bank','mon','battles','contrib'].forEach(k=>{d=keep(d,c.data,k)});c.data=d;c.ver++;return clone(c)},
     clan_apply(){return null},clan_member(){return null},clan_reject(){return null},clan_pay(){return null},
     tg_join(T,{gid,team,entry}){const g=T.team_games.find(x=>x.id===gid);g.slots.push({...entry,uid:uid(),team,ready:false});g.ver++;return null},
     tg_leave(T,{gid}){const g=T.team_games.find(x=>x.id===gid);if(!g)return null;if(g.host===uid())T.team_games=T.team_games.filter(x=>x!==g);else{g.slots=g.slots.filter(s=>s.uid!==uid());g.ver++}return null},
@@ -127,6 +133,17 @@
     tour_cancel(T,{p_tid}){const t=T.tournaments.find(x=>x.id===p_tid);T.tournament_signups.filter(x=>x.tournament_id===p_tid).forEach(s=>{const g=T.gladiators.find(x=>x.user_id===s.user_id);g.data.gold+=s.fee;g.ver++});t.status='cancelled';t.result={cancelled:'Inställd av arrangören'};return true},
     tg_finish(T,{gid,rep,res}){const g=T.team_games.find(x=>x.id===gid);if(g.host!==uid())throw 'Bara värden kan starta lagspelet';if(g.status!=='open')return clone(g);Object.assign(g,{status:'done',report:rep,result:res,done_at:nowIso()});g.ver++;return clone(g)}
   };
+  const clanOf=(T,u)=>{const g=T.gladiators.find(x=>x.user_id===u);const c=g&&g.clan&&T.clans.find(x=>x.id===g.clan);return c?{id:c.id,lar:((c.data.build||{}).lar||{}).lv||1,tra:((c.data.build||{}).tra||{}).lv||1}:null};
+  const clanCtx=async cid=>{const T=load();const c=T.clans.find(x=>x.id===cid);if(!c)return {clan:null,members:[]};
+    return {clan:{id:c.id,name:c.name,leader:c.leader,data:clone(c.data||{})},members:T.gladiators.filter(g=>g.clan===cid&&!g.dead).sort((a,b)=>b.lvl-a.lvl).map(g=>({user_id:g.user_id,name:g.name,race:g.race,lvl:g.lvl,data:clone(g.data)}))}};
+  const clanApply=async(cid,u,ops)=>{const T=load();const c=T.clans.find(x=>x.id===cid);const d=c.data=c.data||{};const now=Date.now();let killed=false;
+    const log=t=>{d.log=[{at:now,t},...(d.log||[])].slice(0,200)};
+    if(ops.battle){d.battles=[ops.battle,...(d.battles||[])].slice(0,15);d.bank=(d.bank||0)+Math.max(0,ops.battle.gain||0)}
+    if(ops.monAdd){const act=(d.mon||[]).filter(x=>x.hp>0&&now-x.at<3*864e5);if(act.length>=2)return {ok:false,error:'Klanen har redan två aktiva vidunder.'};d.mon=[ops.monAdd,...act]}
+    if(ops.monHit){const m=(d.mon||[]).find(x=>x.id===ops.monHit.id);if(!m)return {ok:false,error:'Vidundret finns inte längre.'};if(m.hp<=0)return {ok:false,error:'Vidundret är redan besegrat.'};
+      if(m.used>=m.tries)return {ok:false,error:'Inga försök kvar.'};if(now-((m.by||{})[u]||0)<864e5)return {ok:false,error:'Du har redan attackerat i dag.'};
+      m.hp=Math.max(0,m.hp-Math.max(0,ops.monHit.dealt));m.used++;m.by={...(m.by||{}),[u]:now};if(m.hp<=0){killed=true;d.bank=(d.bank||0)+m.rw;log(`${m.n} är besegrat! Kassan fick ${m.rw} silvermynt`)}}
+    (ops.log||[]).forEach(log);c.ver++;store(T);window.__clanOps=[...(window.__clanOps||[]),ops];return {ok:true,killed}};
   window.__mock={load,store,blank,reset(){localStorage.removeItem(KEY)}};
   window.supabase={createClient:()=>({
     from:t=>new Q(t),
@@ -135,7 +152,7 @@
     functions:{invoke:async(name,{body})=>{
       if(name!=='fight')return {data:null,error:{message:'okänd funktion'}};
       if(body&&body.kind==='act'){const me2=uid();const db2={
-          context:async(u,rid)=>{const T=load();const g=T.gladiators.find(x=>x.user_id===u),a=(T.actions||{})[rid];return {glad:g?{data:clone(g.data),ver:g.ver}:null,action:a?clone(a):null,world:clone((T.world[0]||{}).data||{})}},
+          context:async(u,rid)=>{const T=load();const g=T.gladiators.find(x=>x.user_id===u),a=(T.actions||{})[rid];return {glad:g?{data:clone(g.data),ver:g.ver}:null,action:a?clone(a):null,world:clone((T.world[0]||{}).data||{}),clan:clanOf(T,u)}},
           apply:async a=>{const T=load();T.actions??={};const g=T.gladiators.find(x=>x.user_id===a.uid);
             if(T.actions[a.request_id]){const p=T.actions[a.request_id];return {ok:true,replay:true,ver:g.ver,data:clone(g.data),response:p.response}}
             if(g.ver!==a.expected_ver)return {ok:false,conflict:true,ver:g.ver};
@@ -155,7 +172,7 @@
       const me=uid();
       const db={
         context:async(u,rid)=>{const T=load();const g=T.gladiators.find(x=>x.user_id===u),a=(T.actions||{})[rid];
-          return {glad:g?{data:clone(g.data),ver:g.ver}:null,action:a?clone(a):null,world:clone((T.world[0]||{}).data||{})}},
+          return {glad:g?{data:clone(g.data),ver:g.ver}:null,action:a?clone(a):null,world:clone((T.world[0]||{}).data||{}),clan:clanOf(T,u)}},
         apply:async a=>{const T=load();T.actions??={};T.fights??=[];const g=T.gladiators.find(x=>x.user_id===a.uid);
           if(T.actions[a.request_id]){const p=T.actions[a.request_id];if(p.user_id!==a.uid)throw 'request_id tillhör en annan spelare';return {ok:true,replay:true,ver:g.ver,data:clone(g.data),response:p.response}}
           if(g.ver!==a.expected_ver)return {ok:false,conflict:true,ver:g.ver};
@@ -166,7 +183,9 @@
         glad:async u=>{const T=load();const g=T.gladiators.find(x=>x.user_id===u);return g?{user_id:u,name:g.name,data:clone(g.data)}:null},
         notice:async n=>{const T=load();T.notices.push({id:T.seq++,user_id:n.user_id,from_user:n.from_user,kind:'defense',text:n.text,report:n.report,won:n.won,gold:0,seen:false,created_at:nowIso()});store(T)},
         tgGet:async id=>{const T=load();const g=T.team_games.find(x=>x.id===id);return g?clone(g):null},
+        clanContext:clanCtx,clanApply,
         applyTeam:async(id,rep,res)=>{const T=load();const g=T.team_games.find(x=>x.id===id);if(g.status==='open'){g.status='done';g.report=rep;g.result=res;g.done_at=nowIso();g.ver++;store(T)}return clone(g)}});
+      if(body&&body.kind==='cmon_start')return {data:await KLAN.monStart({uid:me,body:clone(body),db,nowMs:Date.now(),seed:(Math.random()*4294967296)>>>0}),error:null};
       if(body&&body.kind==='tg_run'){window.__tgRuns=(window.__tgRuns||0)+1;return {data:await LAG.run({uid:me,body:clone(body),db,nowMs:Date.now(),seed:(Math.random()*4294967296)>>>0}),error:null}}
       window.__kinds=[...(window.__kinds||[]),body&&body.kind];
       const r=await STRID.run({uid:me,body:clone(body),db,nowMs:Date.now(),seed:(Math.random()*4294967296)>>>0});

@@ -6,6 +6,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 src = open(os.path.join(ROOT, 'index.html'), encoding='utf-8').read()
 page = re.sub(r'<script src="vendor/supabase/supabase\.js[^"]*"></script>', '<script src="tests/browser/mock-supabase.js"></script>', src)
 page = re.sub(r'(<script src="config\.js[^"]*"></script>)', r'\1\n<script>HARENA_CONFIG.serverhandling={}</script>', page)
+if os.environ.get('LAS'): page = page.replace('<script src="tests/browser/mock-supabase.js"></script>', '<script>window.__LAS=1</script><script src="tests/browser/mock-supabase.js"></script>')
 open(os.path.join(ROOT, '_mock8.html'), 'w', encoding='utf-8').write(page)
 URL = 'file://' + os.path.join(ROOT, '_mock8.html'); GAME = URL + '#spel'
 fails = []

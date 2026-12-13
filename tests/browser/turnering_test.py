@@ -7,6 +7,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 src = open(os.path.join(ROOT, 'index.html'), encoding='utf-8').read()
 page = re.sub(r'<script src="vendor/supabase/supabase\.js[^"]*"></script>', '<script src="tests/browser/mock-supabase.js"></script>', src)
 page = re.sub(r'(<script src="spel\.js[^"]*"></script>)', r'\1\n<script src="server/strid.js"></script>\n<script src="server/turnering.js"></script>', page)
+if os.environ.get('LAS'): page = page.replace('<script src="tests/browser/mock-supabase.js"></script>', '<script>window.__LAS=1</script><script src="tests/browser/mock-supabase.js"></script>')
 open(os.path.join(ROOT, '_mock4.html'), 'w', encoding='utf-8').write(page)
 URL = 'file://' + os.path.join(ROOT, '_mock4.html'); GAME = URL + '#spel'
 

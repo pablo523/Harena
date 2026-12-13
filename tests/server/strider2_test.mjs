@@ -34,10 +34,14 @@ function newGlad(name,o={}){
     inv:[{u:1,id:'w_sva_0_0',ench:[]}],eq:{main:1},nu:2,...o});
   const k=K.calc(S);S.hp=k.kp;S.tid=k.tidMax;S.stats={};return S;
 }
-const save=(uid,S)=>{const ver=+(q1(`select coalesce((select ver from public.gladiators where user_id='${uid}'),0)`)||0);as(uid,`select public.save_gladiator(${ver},'${JSON.stringify(S).replace(/'/g,"''")}'::jsonb)`)};
+// Testerna sätter upp gladiatorer direkt i databasen (skyddade fält, migrering 014, går inte att spara från klienten).
+const put=(uid,S)=>psql(`update public.gladiators set data='${JSON.stringify(S).replace(/'/g,"''")}'::jsonb, lvl=${S.lvl||1}, ver=ver+1 where user_id='${uid}'`);
+const save0=(uid,S)=>{const ver=+(q1(`select coalesce((select ver from public.gladiators where user_id='${uid}'),0)`)||0);as(uid,`select public.save_gladiator(${ver},'${JSON.stringify(S).replace(/'/g,"''")}'::jsonb)`)};
 const g=uid=>JSON.parse(q1(`select data from public.gladiators where user_id='${uid}'`));
 const refill=uid=>{const S=g(uid);S.sick=0;const k=K.calc(S);S.hp=k.kp;S.tid=k.tidMax;save(uid,S)};
-save(A,newGlad('Anna'));save(B,newGlad('Bertil'));save(C,newGlad('Cesar',{lvl:3}));
+save0(A,newGlad('Anna'));save0(B,newGlad('Bertil'));save0(C,newGlad('Cesar',{lvl:3}));
+const save=(uid,S)=>{if(+q1(`select count(*) from public.gladiators where user_id='${uid}'`))put(uid,S);else save0(uid,S)};
+put(A,newGlad('Anna'));put(B,newGlad('Bertil'));put(C,newGlad('Cesar',{lvl:3}));
 
 const kids=[];
 const start=(cmd,args,env,ready)=>new Promise((res,rej)=>{const p=spawn(cmd,args,{env:{...process.env,...env},stdio:['ignore','pipe','pipe']});kids.push(p);let out='';

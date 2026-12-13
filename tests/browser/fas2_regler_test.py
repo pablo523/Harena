@@ -17,7 +17,7 @@ def page(name, files):
     for src, path in files.items():
         js = open(path, encoding='utf8').read()
         if src == 'game.js':
-            js = js.replace('window.__h={', 'window.__t={after,tick,gainXp,tgClaim,get S(){return S}};window.__h={', 1)
+            js = js.replace('window.__h={', 'window.__t={after,tick,gainXp,tgClaim:typeof tgClaim0!=="undefined"?tgClaim0:tgClaim,get S(){return S}};window.__h={', 1)  # tgClaim0: den lokala belöningen
         out = f'_ekv_{name}_{src}'
         open(os.path.join(ROOT, out), 'w', encoding='utf8').write(js)
         html = re.sub(r'<script src="' + re.escape(src) + r'\?v=\d*"></script>', f'<script src="{out}"></script>', html)

@@ -216,6 +216,8 @@ const ACH=[
 
 const NPCN=['Grimbold','Sigrun','Vax','Odda','Kael','Brann','Ysolde','Torva','Mårk','Ilse','Garr','Fenna','Drask','Halvar','Nyx','Rudo','Esk','Velka','Borg','Ivra','Tjodolf','Ragna','Skrymer','Lute','Hrodna','Vigge','Torgil','Sabra','Kaelix','Zoran','Ulva','Brisk'];
 const NPCE=['den Grymme','Järnhand','Skallkrossaren','från Kärret','den Tyste','Blodtand','Ärrögat','den Snabbe','Stenhud','Askvandraren','Benbrytaren','Korpvän','Svärdsdansaren','Sandbiten'];
+// Klanvidunder (klanens sida Vidunder och server/klan.js).
+const CMON=[{n:'Skogstroll',lo:4,hi:20,tries:20,m:5,ret:'Dagligen'},{n:'Grottbjörn',lo:8,hi:25,tries:20,m:6,ret:'Dagligen'},{n:'Trehövdad hydra',lo:15,hi:40,tries:15,m:7,ret:'Varannan dag'},{n:'Havsjätte',lo:20,hi:45,tries:12,m:8,ret:'Varannan dag'},{n:'Ent',lo:25,hi:60,tries:10,m:9,ret:'Varannan dag'},{n:'Svart drake',lo:35,hi:60,tries:5,m:11,ret:'Veckovis'}];
 const CLANS=[{id:'jarn',n:'Järnbrödraskapet',m:'Ingen faller ensam.'},{id:'korp',n:'Korpens skugga',m:'Vi ser allt.'},{id:'blod',n:'Blodsanden',m:'Sanden törstar.'},{id:'guld',n:'Guldtandsgillet',m:'Allt har ett pris.'},{id:'ask',n:'Askans barn',m:'Ur askan, till sanden.'}];
 const TITLES=[[1,'Novis'],[4,'Lärling'],[10,'Gladiator'],[15,'Mästare'],[20,'Gladiatormästare'],[26,'Ärelös'],[35,'Erfaren ärelös'],[45,'Veteran']];
 const PRIM=[['nor','Normal'],['off','Offensiv'],['def','Defensiv'],['ber','Bärsärk']],SEC=[['nor','Normala attacker'],['tun','Tunga attacker'],['lat','Lätta attacker']];

@@ -6,6 +6,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 src = open(os.path.join(ROOT, 'index.html'), encoding='utf-8').read()
 page = re.sub(r'<script src="vendor/supabase/supabase\.js[^"]*"></script>', '<script src="tests/browser/mock-supabase.js"></script>', src)
 page = re.sub(r'(<script src="config\.js[^"]*"></script>)', r'\1\n<script>HARENA_CONFIG.serverhandling={};HARENA_CONFIG.serverklan=true;HARENA_CONFIG.serverklanbygg=true</script>', page)
+if os.environ.get('LAS'): page = page.replace('<script src="tests/browser/mock-supabase.js"></script>', '<script>window.__LAS=1</script><script src="tests/browser/mock-supabase.js"></script>')
 open(os.path.join(ROOT, '_mockB.html'), 'w', encoding='utf-8').write(page)
 URL = 'file://' + os.path.join(ROOT, '_mockB.html'); GAME = URL + '#spel'
 fails = []
@@ -27,7 +28,9 @@ with sync_playwright() as p:
     for k, v in [('hal', 40), ('str', 40), ('uth', 25), ('sva', 30), ('sko', 15)]:
         pg.fill(f'input[data-k={k}]', str(v)); pg.wait_for_timeout(40)
     pg.click('#cn'); pg.wait_for_timeout(150); pg.click('#cn'); pg.wait_for_timeout(900)
-    pg.evaluate("(()=>{const S=window.__h.S;S.gold=1000;S.lvl=10;S.inv=[{u:700,id:'w_sva_0_0',ench:[]}];S.eq={};S.nu=800})()"); pg.evaluate('saveNow()'); pg.wait_for_timeout(400)
+    # Direkt i databasen (silver och föremål kan inte sparas från webbläsaren, migrering 014)
+    pg.evaluate("(()=>{const T=window.__mock.load();const g=T.gladiators.find(x=>x.user_id==='u1');Object.assign(g.data,{gold:1000,lvl:10,inv:[{u:700,id:'w_sva_0_0',ench:[]}],eq:{},nu:800});g.lvl=10;g.ver++;window.__mock.store(T)})()")
+    pg.goto(GAME); pg.reload(); pg.wait_for_timeout(900)
     pg.evaluate("window.__h.go('klaner')"); pg.wait_for_timeout(600)
     if pg.locator('#kn').count() == 0:
         btn = pg.locator('text=Grunda').first

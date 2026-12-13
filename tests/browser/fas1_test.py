@@ -12,6 +12,7 @@ assert mock != src, 'hittade inte Supabase-skriptet i index.html'
 # Fas 1-testerna gäller striderna i webbläsaren: servern stängs av här (testas i fas3_test.py).
 mock = re.sub(r'(<script src="config\.js[^"]*"></script>)', r'\1\n<script>HARENA_CONFIG.serverstrid={};HARENA_CONFIG.serverhandling={}</script>', mock)
 assert 'serverstrid={}' in mock
+if os.environ.get('LAS'): page = page.replace('<script src="tests/browser/mock-supabase.js"></script>', '<script>window.__LAS=1</script><script src="tests/browser/mock-supabase.js"></script>')
 open(os.path.join(ROOT, '_mock.html'), 'w', encoding='utf-8').write(mock)
 URL = 'file://' + os.path.join(ROOT, '_mock.html')
 GAME = URL + '#spel'

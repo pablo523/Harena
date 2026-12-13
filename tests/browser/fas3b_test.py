@@ -9,6 +9,7 @@ src = open(os.path.join(ROOT, 'index.html'), encoding='utf-8').read()
 page = re.sub(r'<script src="vendor/supabase/supabase\.js[^"]*"></script>',
               '<script src="tests/browser/mock-supabase.js"></script>', src)
 page = re.sub(r'(<script src="spel\.js[^"]*"></script>)', r'\1\n<script src="server/strid.js"></script>\n<script src="server/lagspel.js"></script>', page)
+if os.environ.get('LAS'): page = page.replace('<script src="tests/browser/mock-supabase.js"></script>', '<script>window.__LAS=1</script><script src="tests/browser/mock-supabase.js"></script>')
 open(os.path.join(ROOT, '_mock3b.html'), 'w', encoding='utf-8').write(page)
 URL = 'file://' + os.path.join(ROOT, '_mock3b.html'); GAME = URL + '#spel'
 
@@ -91,10 +92,10 @@ with sync_playwright() as p:
     ok(len([k for k in kinds(pg) if k == 'team']) == c, 'en hämtad belöning hämtas inte igen')
 
     # --- Gammal server (utan de nya striderna): spelet faller tillbaka till webbläsaren ---
-    boost(pg); pg.evaluate("(()=>{window.__oldFlow=STRID.FLOWS.slump;delete STRID.FLOWS.slump})()")
+    boost(pg); pg.evaluate("(()=>{window.__lasOk=1;window.__oldFlow=STRID.FLOWS.slump;delete STRID.FLOWS.slump})()")  # lokalt fungerar bara utan lås
     go(pg, 'slump'); pg.click('#tgo'); pg.wait_for_timeout(400)
     if pg.locator('#srch').count(): pg.click('#srch'); pg.wait_for_timeout(900)
-    ok(pg.locator('.report').count() == 1, 'om servern saknar striden körs den lokalt som förut')
+    if not os.environ.get('LAS'): ok(pg.locator('.report').count() == 1, 'om servern saknar striden körs den lokalt som förut')
     pg.evaluate("(()=>{STRID.FLOWS.slump=window.__oldFlow})()")
 
     ok(not errs, 'inga JavaScript-fel' + (': ' + '; '.join(errs[:3]) if errs else ''))

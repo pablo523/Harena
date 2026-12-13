@@ -126,10 +126,10 @@ function tick(){const now=Date.now();
  worldTick(now);if(S){resolveEvents(now);setTimeout(runDailyQ,0)}save()}
 function worldTick(now){const w=W(),h=(now-w.t)/HOUR;if(h<.02)return;w.t=now;
  if(!NET.on)BUILD.forEach(b=>{const s=w.build[b.id],nx=b.lv[s.lv];if(!nx)return;s.p=Math.min(1,(s.p||0)+h*.04);if(s.p>=1&&(s.r||0)>=0){finishBuild(b,s)}});
- // auktioner
- w.auk=w.auk.filter(a=>{if(a.end>now){if(!a.mine&&a.bidder!=='me'&&Math.random()<h*1.5)a.price=Math.round(a.price*1.08+1),a.bidder='npc';if(a.bidder==='me'&&Math.random()<h*.6){const acc=DB.acc[a.who];if(acc&&acc.g){acc.g.gold+=a.paid||0;if(S&&a.who===DB.cur){S.gold+=0;msg(`Du har blivit överbjuden på ${ITEMS[a.id].n}. Dina mynt är tillbaka.`)}}a.price=Math.round(a.price*1.1+1);a.bidder='npc';a.outbid=1}return true}
+ // auktioner (datorstyrda, bara offline)
+ if(!NET.on)w.auk=w.auk.filter(a=>{if(a.end>now){if(!a.mine&&a.bidder!=='me'&&Math.random()<h*1.5)a.price=Math.round(a.price*1.08+1),a.bidder='npc';if(a.bidder==='me'&&Math.random()<h*.6){const acc=DB.acc[a.who];if(acc&&acc.g){acc.g.gold+=a.paid||0;if(S&&a.who===DB.cur){S.gold+=0;msg(`Du har blivit överbjuden på ${ITEMS[a.id].n}. Dina mynt är tillbaka.`)}}a.price=Math.round(a.price*1.1+1);a.bidder='npc';a.outbid=1}return true}
   if(a.bidder==='me'&&S&&a.who===DB.cur){give(a.id);msg(`Du vann auktionen på ${ITEMS[a.id].n} för ${a.price} sm.`)}else if(a.mine&&S&&a.who===DB.cur){if(a.bidder==='npc'||Math.random()<.6){S.gold+=a.price;msg(`${ITEMS[a.id].n} såldes på auktion för ${a.price} sm.`)}else{give(a.id);msg(`Ingen köpte ${ITEMS[a.id].n}. Föremålet ligger åter i din arsenal.`)}}return false});
- if(now-(w.aukT||0)>20*MIN){w.aukT=now;const pool=Object.values(ITEMS).filter(x=>['weapon','shield','armor','acc'].includes(x.cat)&&x.price>0);for(let i=w.auk.filter(a=>!a.mine).length;i<12;i++){const it=pick(pool);w.auk.push({k:Math.random().toString(36).slice(2),id:it.id,seller:`${pick(NPCN)} ${pick(NPCE)}`,price:Math.round(it.price*(.35+Math.random()*.3)),buy:Math.random()<.6?Math.round(it.price*(.7+Math.random()*.25)):0,end:now+rnd(15,180)*MIN,bidder:null})}}}
+ if(!NET.on&&now-(w.aukT||0)>20*MIN){w.aukT=now;const pool=Object.values(ITEMS).filter(x=>['weapon','shield','armor','acc'].includes(x.cat)&&x.price>0);for(let i=w.auk.filter(a=>!a.mine).length;i<12;i++){const it=pick(pool);w.auk.push({k:Math.random().toString(36).slice(2),id:it.id,seller:`${pick(NPCN)} ${pick(NPCE)}`,price:Math.round(it.price*(.35+Math.random()*.3)),buy:Math.random()<.6?Math.round(it.price*(.7+Math.random()*.25)):0,end:now+rnd(15,180)*MIN,bidder:null})}}}
 function finishBuild(b,s){s.lv++;s.p=0;s.r=0;s.m={};if(S)msg(`Stadsbyggnaden ${b.n} har nått nivå ${s.lv}!`)}
 function msg(t){if(S)G().msg(t);else toast(t)}
 
@@ -185,18 +185,21 @@ async function serverFight(kind,back,extra={},fallback,quiet){if(fightBusy&&!qui
  finally{if(!quiet){fightBusy=false;if(btn&&btn.isConnected)btn.disabled=false}}return r}
 /* Handlingar i staden (fas 4). Samma regler i webbläsaren och på servern (handling.js).
    config.js: serverhandling slår på servern per handling. */
-const hctx=()=>({now:Date.now(),bLv,hour:new Date().getHours(),g:G(),world:W()});
+let CLANCTX=null; // klanens byggnader när Min klan visas (bara för lokala handlingar)
+const hctx=()=>({now:Date.now(),bLv,hour:new Date().getHours(),g:G(),world:W(),clan:CLANCTX});
 const serverAct=k=>onlineGame()&&!!((window.HARENA_CONFIG||{}).serverhandling||{})[k];
 let actBusy=false;
 async function doAct(kind,args,back,done){
  if(serverAct(kind)){if(actBusy)return;actBusy=true;
   try{await saveNow();const r=await NET.fight({kind:'act',act:kind,args});
+   if(r&&!r.ok&&r.error==='Okänd handling.'){actBusy=false;console.warn('servern saknar',kind,'– körs lokalt');return actLocal(kind,args,back,done)}
    if(!r||!r.ok){toast((r&&r.error)||'Det gick inte.');return}
    NET.ver=r.ver;takeServer(r.data);if(BC)BC.postMessage({uid:NET.user.id,ver:r.ver});
    if(r.world)applyWorld(r.world);(r.toasts||[]).forEach(t=>toast(t));if(r.toast)toast(r.toast);if(back)go(back);if(done)done(r)}
   catch(e){console.warn('handling',e);toast('Kunde inte nå servern. Försök igen om en stund.')}
   finally{actBusy=false}return}
- const r=HANDL.run(S,kind,args,hctx());if(r.error)return toast(r.error);save();if(r.toast)toast(r.toast);if(back)go(back);if(done)done(r)}
+ actLocal(kind,args,back,done)}
+function actLocal(kind,args,back,done){const r=HANDL.run(S,kind,args,hctx());if(r.error)return toast(r.error);save();if(r.toast)toast(r.toast);if(back)go(back);if(done)done(r)}
 function showReport(rep,back){sfxFight(rep);render(P(`<div class="report">${cleanReport(rep)}</div><div class="row" style="margin-top:12px"><button class="btn" id="back">Tillbaka</button>${S.pts?'<button class="btn" data-v="poang">Fördela poäng</button>':''}</div>`,'Stridsrapport'));chrome();$('#back').onclick=()=>go(back)}
 function duel(opp,kind,back,extra={}){if(!canFight())return;const P=mkF(S,0,tacOpt());const E=extra.fighter||mkF(opp,1,{give:extra.death?0:.15,tac:opp.tac});
  const res=battle([P],[E],{death:extra.death});showReport(after(res,P,kind,opp,{...extra,foes:[E]}),back)}
@@ -647,9 +650,9 @@ function runTour(ev){st('tour');ach('tour');const rounds=ev.kind==='legend'?4:3;
 
 /* ---------- äventyr ---------- */
 VIEWS.aventyr=function(){const srv=serverFlow('adv');if(srv&&S.adv)sel.adv=null;const a=srv?(S.adv||sel.adv):sel.adv;if(a){const ad=ADVENTURES.find(x=>x.id===a.id),lvl=ad.lv[a.stage];
-  if(!lvl){render(P(`<p>Du har klarat ${ad.n}!</p><button class="btn" id="end">Avsluta äventyret</button>`,'Äventyr'));$('#end').onclick=()=>{sel.adv=null;S.adv=null;save();go('aventyr')};return}
+  if(!lvl){render(P(`<p>Du har klarat ${ad.n}!</p><button class="btn" id="end">Avsluta äventyret</button>`,'Äventyr'));$('#end').onclick=()=>{sel.adv=null;if(S.adv)return doAct('advquit',{},'aventyr');go('aventyr')};return}
   render(P(`<h4 style="margin-top:0">${ad.n} – nivå ${a.stage+1} av ${ad.lv.length}</h4><p>Framför dig: <b class="e">${lvl[0]}</b> (grad ${lvl[1]}, ${lvl[2]} st). Möjligt byte: ${lvl[4]}.</p><p>Ditt följe: ${a.bots.map(b=>BOTS[b][0]).join(' och ')}.</p><div class="art" style="max-width:220px">${beastPic(lvl[0],lvl[3])}</div>${tacForm('Gå till anfall')}<p><button class="lnk" id="quit">Avbryt äventyret</button></p>`,'Äventyr'));bindTac();
-  $('#quit').onclick=()=>{sel.adv=null;if(S.adv){S.adv=null;save()}go('aventyr')};
+  $('#quit').onclick=()=>{sel.adv=null;if(S.adv)return doAct('advquit',{},'aventyr');go('aventyr')};
   if(srv){$('#tgo').onclick=()=>{if(!canFight(20))return;serverFight('adv','aventyr',{adv:a.id,bots:a.bots},()=>{sel.adv=a;advLocal(a)}).then(r=>{if(r&&r.ok)sel.adv=null})};return}
   $('#tgo').onclick=()=>advLocal(a);return}
  advList()};
@@ -767,16 +770,15 @@ VIEWS.bygg=function(){const w=W();
  $$('[data-use2]').forEach(x=>x.onclick=()=>doAct('train',{b:x.dataset.use2},'bygg'))};
 function useBtn(id,cur){const cd=(S.cd[id]||0)-Date.now(),inClan=!!S.clan;return `<p>${inClan?'<span class="small">Gladiatorer i klan kan inte använda stadens anläggning.</span>':`<button class="btn" data-use2="${id}" ${cd>0?'disabled':''}>${id==='tra'?'Träna':'Studera'}</button> ${cd>0?`<span class="small">Tillgänglig om ${fmtT(cd)}</span>`:''}`}</p>`}
 VIEWS.verkstad=function(){const j=S.job;
- if(!j){render(P(`<p>I verkstaden kan du lära dig ett yrke och tillverka utrustning, mixturer och besvärjelser av material. Varje projekt kräver rundor och material. Du kan bara ha ett yrke.</p><table class="t"><tbody>${JOBS.map(([id,n])=>`<tr><td><b>${n}</b><div class="small">${{alk:'Mixturer och drycker.',for:'Mantlar, halsband, ringar, armband, amuletter och ornament.',rus:'Rustning och uppgradering av material.',vap:'Vapen, sköldar och besvärjelser av ädelstenar.'}[id]}</div></td><td class="n"><button class="btn" data-job="${id}">Välj</button></td></tr>`).join('')}</tbody></table>`,'Verkstaden'));$$('[data-job]').forEach(b=>b.onclick=()=>{S.job={id:b.dataset.job,lv:1,xp:0};save();go('verkstad')});return}
+ if(!j){render(P(`<p>I verkstaden kan du lära dig ett yrke och tillverka utrustning, mixturer och besvärjelser av material. Varje projekt kräver rundor och material. Du kan bara ha ett yrke.</p><table class="t"><tbody>${JOBS.map(([id,n])=>`<tr><td><b>${n}</b><div class="small">${{alk:'Mixturer och drycker.',for:'Mantlar, halsband, ringar, armband, amuletter och ornament.',rus:'Rustning och uppgradering av material.',vap:'Vapen, sköldar och besvärjelser av ädelstenar.'}[id]}</div></td><td class="n"><button class="btn" data-job="${id}">Välj</button></td></tr>`).join('')}</tbody></table>`,'Verkstaden'));$$('[data-job]').forEach(b=>b.onclick=()=>doAct('job',{id:b.dataset.job},'verkstad'));return}
  const jn=JOBS.find(x=>x[0]===j.id)[1],nextXp=JOBXP[j.lv]||null,pr=S.proj;
  const recs=RECIPES.map((r,i)=>({...r,i})).filter(r=>r.job===j.id&&r.lv<=Math.min(9,j.lv+1)).sort((a,b)=>a.lv-b.lv);
  const outN=r=>r.out.startsWith('mat:')?MAT[r.out.slice(4)].n:ITEMS[r.out].n;
  render(P(`<dl class="kv"><dt>Yrke</dt><dd>${jn} nivå ${j.lv}</dd><dt>Yrkeserfarenhet</dt><dd>${j.xp}${nextXp?` / ${nextXp}`:''}</dd><dt>Din tid</dt><dd>${S.tid} rundor</dd></dl>${pr?`<h4>Pågående projekt</h4><p><b>${outN(RECIPES[pr.r])}</b>: ${pr.done} av ${RECIPES[pr.r].rounds} rundor</p><p><button class="btn" id="work" ${S.tid<1?'disabled':''}>Arbeta ${Math.min(S.tid,RECIPES[pr.r].rounds-pr.done)} rundor</button> <button class="lnk" id="abort">Avbryt projektet</button></p>`:''}
  <h4>Ritningar</h4><table class="t"><tbody>${recs.map(r=>{const ok=r.lv<=j.lv&&hasMats(r.mats);return `<tr style="${r.lv>j.lv?'opacity:.5':''}"><td><b>${outN(r)}</b><div class="small">${r.out.startsWith('mat:')?'':itemInfo(ITEMS[r.out])}</div></td><td class="small">nivå ${r.lv}<br>${r.rounds} rundor<br>${matTxt(r.mats)}</td><td class="n">${pr?'':`<button class="btn" data-rec="${r.i}" ${ok?'':'disabled'}>Påbörja</button>`}</td></tr>`}).join('')}</tbody></table><p style="margin-top:10px"><button class="lnk" id="quitjob">Byt yrke (nivån nollställs)</button></p>`,'Verkstaden'));
- $$('[data-rec]').forEach(b=>b.onclick=()=>{const r=RECIPES[+b.dataset.rec];if(!hasMats(r.mats))return;useMats(r.mats);S.proj={r:+b.dataset.rec,done:0};save();go('verkstad')});
- const wk=$('#work');if(wk)wk.onclick=()=>{tick();const r=RECIPES[S.proj.r],n=Math.min(S.tid,r.rounds-S.proj.done);S.tid-=n;S.proj.done+=n;j.xp+=n;st('work',n);if(S.stats.work>=1000)ach('work1k');if(S.stats.work>=10000)ach('work10k');while(JOBXP[j.lv]&&j.xp>=JOBXP[j.lv]){j.lv++;msg(`Ditt yrke ${jn.toLowerCase()} har nått nivå ${j.lv}!`)}
-  if(S.proj.done>=r.rounds){if(r.out.startsWith('mat:'))addMat(r.out.slice(4));else give(r.out);msg(`Du har tillverkat ${outN(r)}!`);S.proj=null}save();go('verkstad')};
- const ab=$('#abort');if(ab)ab.onclick=()=>{S.proj=null;save();toast('Projektet är avbrutet. Materialen är förbrukade.');go('verkstad')};$('#quitjob').onclick=()=>{S.job=null;S.proj=null;save();go('verkstad')}};
+ $$('[data-rec]').forEach(b=>b.onclick=()=>{const r=RECIPES[+b.dataset.rec];if(!hasMats(r.mats))return;doAct('craft',{r:+b.dataset.rec},'verkstad')});
+ const wk=$('#work');if(wk)wk.onclick=()=>{tick();doAct('work',{},'verkstad')};
+ const ab=$('#abort');if(ab)ab.onclick=()=>doAct('abort',{},'verkstad');$('#quitjob').onclick=()=>doAct('quitjob',{},'verkstad')};
 VIEWS.sok=function(){render(P(`<div class="form"><label for="q">Namn</label><input type="text" id="q" placeholder="Sök gladiator"></div><div id="res"></div>`,'Sök gladiator'));
  const show=()=>{const q=$('#q').value.trim().toLowerCase(),l=W().ladder.map((x,i)=>({...x,i})).filter(x=>!q||x.n.toLowerCase().includes(q)).slice(0,40);
   $('#res').innerHTML=`<table class="t"><tbody>${l.map(x=>`<tr><td>${esc(x.n)}</td><td>${race(x.r).n}</td><td class="n">grad ${x.lv}</td><td class="n"><button class="btn" data-s="${x.i}" ${exam()?'':'disabled'}>Utmana</button></td></tr>`).join('')}</tbody></table>`;
@@ -805,7 +807,9 @@ VIEWS.fusk=function(){if(!isAdmin())return go('info');
   build:()=>BUILD.forEach(b=>{W().build[b.id].lv=b.lv.length;W().build[b.id].p=0})};
  $$('[data-ch]').forEach(b=>b.onclick=()=>{const c=b.dataset.ch;
   if(c==='sim'){let w=0,r=0;for(let i=0;i<200;i++){const f=mkF(S,0,tacOpt());f.hp=f.max;const res=battle([f],[mkF(genGlad(S.lvl),1)]);if(res.winA)w++;r+=res.rounds}$('#chout').textContent=`${S.name} vann ${w} av 200 (${Math.round(w/2)} %) mot slumpade gladiatorer av grad ${S.lvl}, i snitt ${(r/200).toFixed(1)} rundor per strid.`;return}
-  A[c]();save();toast('Klart.');go('fusk')})};
+  if(!onlineGame()){A[c]();save();toast('Klart.');return go('fusk')}
+  // Online är silver och föremål låsta (migrering 014): admin sparar med admin_set.
+  let D=null;saveNow().then(()=>{A[c]();D=JSON.parse(JSON.stringify(S));return NET.rpc('admin_set',{p_data:D})}).then(r=>{if(r&&r.ok){NET.ver=r.ver;takeServer(r.data);if(BC)BC.postMessage({uid:NET.user.id,ver:r.ver})}toast('Klart.');go('fusk')}).catch(e=>{console.warn('admin_set',e);if(D){takeServer(D);save()}toast('Klart.');go('fusk')})})};
 VIEWS.regler=function(){render(P(rulesHtml(),'Förtäljare'))};
 
 /* ================= online ================= */
@@ -833,7 +837,7 @@ const CBUILD=[
  {id:'lar',n:'Lärosal',t:'Gamla mästare lär ut sina knep. Alla medlemmar får mer erfarenhet i varje strid.',max:5,need:l=>({r:1200*l,sm:700*l}),eff:l=>`+${l*2} % erfarenhet`},
  {id:'gru',n:'Gruva',t:'Klanens egen gruva ger silver till kassan varje dag.',max:4,need:l=>({r:1800*l,sm:500*l}),eff:l=>`${l*60} silvermynt per dag`},
  {id:'for',n:'Förrådsutrymme',t:'Ett större förråd rymmer fler vapen, rustningar och föremål.',max:6,need:l=>({r:1200*l,sm:0}),eff:l=>`${10+l*5} platser`}];
-const CMON=[{n:'Skogstroll',lo:4,hi:20,tries:20,m:5,ret:'Dagligen'},{n:'Grottbjörn',lo:8,hi:25,tries:20,m:6,ret:'Dagligen'},{n:'Trehövdad hydra',lo:15,hi:40,tries:15,m:7,ret:'Varannan dag'},{n:'Havsjätte',lo:20,hi:45,tries:12,m:8,ret:'Varannan dag'},{n:'Ent',lo:25,hi:60,tries:10,m:9,ret:'Varannan dag'},{n:'Svart drake',lo:35,hi:60,tries:5,m:11,ret:'Veckovis'}];
+// CMON finns i data.js (används också av servern).
 const DRANKS=[{id:'cen',n:'Centurion',perm:{acc:1,news:1,kick:1,bank:1,take:1,rank:1}},{id:'vet',n:'Veteran',perm:{acc:1,news:1,take:1}},{id:'leg',n:'Legionär',perm:{take:1}},{id:'rek',n:'Rekryt',perm:{}}];
 const PERMS=[['acc','Anta','Anta ansökningar och bjuda in'],['news','Nyheter','Skriva nyheter'],['kick','Sparka','Sparka medlemmar'],['bank','Kassa','Skicka silver och ändra skatt'],['take','Förråd','Hämta ur förrådet'],['rank','Ranker','Ge medlemmar ranker']];
 const cRanks=d=>d.ranks&&d.ranks.length?d.ranks:DRANKS;
@@ -891,7 +895,7 @@ async function clanPage(id,member){render(P('<p class="small">Laddar klanen…</
  try{[c,mem]=await Promise.all([CL.get(id),CL.members(id)])}catch(e){return render(P(`<p class="e">${esc(e.message)}</p>`,'Klaner'))}
  if(!c){if(member){S.clan=null;save()}return render(P('<p>Klanen finns inte längre.</p><p><button class="lnk" data-v="klaner">« Alla klaner</button></p>','Klaner'))}
  if(member)await clanDaily(c);if(member)c=await CL.get(id);
- const d=c.data||{},lead=c.leader===myId(),can=p=>member&&(lead||!!(cRankOf(d,myId()).perm||{})[p]),tab=member?(sel.ctab||'info'):(['info','medlemmar'].includes(sel.ctab)?sel.ctab:'info');S.clanLar=member?cbLv(d,'lar'):0;
+ const d=c.data||{},lead=c.leader===myId(),can=p=>member&&(lead||!!(cRankOf(d,myId()).perm||{})[p]),tab=member?(sel.ctab||'info'):(['info','medlemmar'].includes(sel.ctab)?sel.ctab:'info');S.clanLar=member?cbLv(d,'lar'):0;CLANCTX=member?{id:c.id,lar:cbLv(d,'lar'),tra:cbLv(d,'tra')}:null;
  const tabs=member?CTABS:CTABS.filter(t=>['info','medlemmar'].includes(t[0]));
  const leaderName=(mem.find(m=>m.user_id===c.leader)||{}).name||'(okänd)';
  const head=`<div class="chead">${emblem(c)}<div><h3>${esc(c.name)}</h3><div class="small"><i>${esc(c.motto||'')}</i></div></div>${member?'':`<div class="cact">${S.clan?'':(d.allowApps===false?'<span class="small">Tar inte emot ansökningar</span>':((d.apps||[]).some(a=>a.uid===myId())?'<span class="small">Ansökan skickad</span>':`<button class="btn" id="capp" ${exam()?'':'disabled'}>${NET.on?'Ansök om medlemskap':'Gå med'}</button>`))}</div>`}</div>
@@ -937,19 +941,21 @@ async function clanPage(id,member){render(P('<p class="small">Laddar klanen…</
  q('#cinvb',async()=>{const n=$('#cinv').value.trim();if(!n)return;try{const g=NET.on?await NET.userIdByGlad(n):null;if(NET.on&&!g)return toast('Hittade ingen gladiator med det namnet.');if(g&&g.clan)return toast('Gladiatorn är redan med i en klan.');const uid=g?g.user_id:'x'+n;mut(d=>{d.invites=[...(d.invites||[]).filter(i=>i.uid!==uid),{uid,name:g?g.name:n,by:S.name,at:Date.now()}];cLog(d,`${S.name} bjöd in ${g?g.name:n}`)},'Inbjudan skickad.')}catch(e){toast(e.message)}});
  $$('[data-uninv]').forEach(b=>b.onclick=()=>mut(d=>{d.invites=(d.invites||[]).filter(i=>i.uid!==b.dataset.uninv)}));
  q('#clv',()=>{if(!confirm(lead&&mem.length>1?'Du är ledare. Lämnar du går ledarskapet över till medlemmen med högst grad. Vill du lämna?':'Vill du lämna klanen?'))return;CL.leave(id).then(()=>{toast('Du har lämnat klanen.');go('klaner')}).catch(e=>toast(e.message))});
- q('#cfight',()=>{const n=+$('#csz').value;if(!canFight(10))return;const team=mem.slice(0,n).map(m=>m.user_id===myId()?S:(m.data||genGlad(m.lvl,{race:m.race,n:m.name})));const opp=pick(CLANS.filter(x=>x.id!==id)).n+(NET.on?' (gästlag)':'');
+ q('#cfight',()=>{const n=+$('#csz').value;if(!canFight(10))return;if(serverFlow('cfight'))return serverFight('cfight','minklan',{cid:id,n},()=>cfightLocal(n));cfightLocal(n)});
+ const cfightLocal=n=>{const team=mem.slice(0,n).map(m=>m.user_id===myId()?S:(m.data||genGlad(m.lvl,{race:m.race,n:m.name})));const opp=pick(CLANS.filter(x=>x.id!==id)).n+(NET.on?' (gästlag)':'');
   const A=team.map((g,i)=>{const f=mkF(g,0,g===S?{...tacOpt(),hp:undefined}:{});if(g===S)f.isP=true;f.hp=f.max;return f}),B=team.map(g=>mkF(genGlad(clamp(g.lvl+rnd(-1,1),1,60)),1));const res=battle(A,B,{});const P0=A.find(f=>f.isP)||A[0];
   const rep=after(res,P0,'team',{lvl:Math.round(team.reduce((s,g)=>s+g.lvl,0)/team.length)},{type:'klanstrid',title:`${c.name} mot ${opp}`,team:true});const won=res.winA,gain=won?150*n:0;
-  CL.mutate(id,d=>{d.battles=[{at:Date.now(),opp,team:team.map(g=>g.name).join(', '),won,rep:rep.length<60000?rep:''},...(d.battles||[])].slice(0,15);d.bank=(d.bank||0)+gain;cLog(d,`Klanstrid mot ${opp}: ${won?'vinst, kassan fick '+gain+' sm':'förlust'}`)}).catch(e=>toast(e.message));showReport(rep,'minklan')});
+  CL.mutate(id,d=>{d.battles=[{at:Date.now(),opp,team:team.map(g=>g.name).join(', '),won,rep:rep.length<60000?rep:''},...(d.battles||[])].slice(0,15);d.bank=(d.bank||0)+gain;cLog(d,`Klanstrid mot ${opp}: ${won?'vinst, kassan fick '+gain+' sm':'förlust'}`)}).catch(e=>toast(e.message));showReport(rep,'minklan')};
  $$('[data-crep]').forEach(b=>b.onclick=()=>showReport(d.battles[+b.dataset.crep].rep,'minklan'));
- $$('[data-mst]').forEach(b=>b.onclick=()=>{const m=CMON[+b.dataset.mst],avg=Math.round(mem.reduce((s,x)=>s+x.lvl,0)/mem.length),lv=clamp(avg+3,m.lo,m.hi),bb=BEASTS.find(x=>x.n===m.n)||BEASTS[BEASTS.length-1],f=beastFighter(bb,lv,1),max=f.max*m.m;mut(d=>{if((d.mon||[]).filter(x=>x.hp>0&&Date.now()-x.at<3*864e5).length>=2)return false;d.mon=[{id:'m'+Date.now(),n:m.n,lo:m.lo,hi:m.hi,lv,hp:max,max,tries:m.tries,used:0,at:Date.now(),by:{},rw:m.m*400},...(d.mon||[]).filter(x=>x.hp>0&&Date.now()-x.at<3*864e5)];cLog(d,`${S.name} påbörjade en strid mot ${m.n}`)},`Striden mot ${m.n} har börjat!`)});
- $$('[data-mat]').forEach(b=>b.onclick=()=>{const m=(d.mon||[]).find(x=>x.id===b.dataset.mat);if(!m||!canFight(10))return;const bb=BEASTS.find(x=>x.n===m.n)||BEASTS[BEASTS.length-1];const E=beastFighter(bb,m.lv,1);E.hp=Math.min(E.max,m.hp);const P0=mkF(S,0,tacOpt());const res=battle([P0],[E],{});const dealt=Math.min(m.hp,P0.st.dd);
+ $$('[data-mst]').forEach(b=>b.onclick=async()=>{if(serverFlow('cmon')){const r=await NET.fight({kind:'cmon_start',cid:id,m:+b.dataset.mst}).catch(()=>null);if(r&&r.ok){toast(r.toast);return again()}if(r&&r.error!=='Okänd strid.')return toast((r&&r.error)||'Kunde inte nå servern.')}const m=CMON[+b.dataset.mst],avg=Math.round(mem.reduce((s,x)=>s+x.lvl,0)/mem.length),lv=clamp(avg+3,m.lo,m.hi),bb=BEASTS.find(x=>x.n===m.n)||BEASTS[BEASTS.length-1],f=beastFighter(bb,lv,1),max=f.max*m.m;mut(d=>{if((d.mon||[]).filter(x=>x.hp>0&&Date.now()-x.at<3*864e5).length>=2)return false;d.mon=[{id:'m'+Date.now(),n:m.n,lo:m.lo,hi:m.hi,lv,hp:max,max,tries:m.tries,used:0,at:Date.now(),by:{},rw:m.m*400},...(d.mon||[]).filter(x=>x.hp>0&&Date.now()-x.at<3*864e5)];cLog(d,`${S.name} påbörjade en strid mot ${m.n}`)},`Striden mot ${m.n} har börjat!`)});
+ $$('[data-mat]').forEach(b=>b.onclick=()=>{const m=(d.mon||[]).find(x=>x.id===b.dataset.mat);if(!m||!canFight(10))return;if(serverFlow('cmon'))return serverFight('cmon','minklan',{cid:id,mid:m.id},()=>cmonLocal(m));cmonLocal(m)});
+ const cmonLocal=m=>{const bb=BEASTS.find(x=>x.n===m.n)||BEASTS[BEASTS.length-1];const E=beastFighter(bb,m.lv,1);E.hp=Math.min(E.max,m.hp);const P0=mkF(S,0,tacOpt());const res=battle([P0],[E],{});const dealt=Math.min(m.hp,P0.st.dd);
   const rep=after(res,P0,'beast',{lvl:m.lv},{fighter:E,beast:bb,title:m.n+' (klanvidunder)',foes:[E]});
-  CL.mutate(id,d=>{const x=(d.mon||[]).find(y=>y.id===m.id);if(!x)return;x.hp=Math.max(0,x.hp-dealt);x.used++;x.by=x.by||{};x.by[myId()]=Date.now();cLog(d,`${S.name} gjorde ${dealt} i skada på ${x.n}`);if(x.hp<=0){d.bank=(d.bank||0)+x.rw;cLog(d,`${x.n} är besegrat! Kassan fick ${x.rw} silvermynt`)}}).then(()=>{if(m.hp-dealt<=0){gainXp(50*m.lv);save();msg(`${m.n} är besegrat! Du får ${50*m.lv} erfarenhet.`)}}).catch(e=>toast(e.message));showReport(rep+`<p class="fin"><b>Du gjorde ${dealt} i skada på vidundret.</b></p>`,'minklan')});
+  CL.mutate(id,d=>{const x=(d.mon||[]).find(y=>y.id===m.id);if(!x)return;x.hp=Math.max(0,x.hp-dealt);x.used++;x.by=x.by||{};x.by[myId()]=Date.now();cLog(d,`${S.name} gjorde ${dealt} i skada på ${x.n}`);if(x.hp<=0){d.bank=(d.bank||0)+x.rw;cLog(d,`${x.n} är besegrat! Kassan fick ${x.rw} silvermynt`)}}).then(()=>{if(m.hp-dealt<=0){gainXp(50*m.lv);save();msg(`${m.n} är besegrat! Du får ${50*m.lv} erfarenhet.`)}}).catch(e=>toast(e.message));showReport(rep+`<p class="fin"><b>Du gjorde ${dealt} i skada på vidundret.</b></p>`,'minklan')};
  $$('[data-cb]').forEach(b=>b.onclick=()=>{sel.cbuild=b.dataset.cb;again()});
  const work=(r,sm)=>{const b=CBUILD.find(x=>x.id===sel.cbuild);r=Math.min(r,S.tid);sm=Math.min(sm,S.gold);if(!r&&!sm)return toast('Ange rundor eller silvermynt.');if(klanBygg())return klanRpc('clan_work',{cid:id,b:b.id,p_r:r,p_sm:sm},'Tack för hjälpen!').then(x=>{if(x)go('minklan')});mut(d=>{d.build=d.build||{};const p=d.build[b.id]||(d.build[b.id]={lv:1,r:0,sm:0});const n=b.need(p.lv);const rr=Math.min(r,n.r-p.r),ss=Math.min(sm,n.sm-p.sm);p.r+=Math.max(0,rr);p.sm+=Math.max(0,ss);S.tid-=Math.max(0,rr);S.gold-=Math.max(0,ss);cGive(d,'r',Math.max(0,rr));cGive(d,'sm',Math.max(0,ss));cLog(d,`${S.name} arbetade ${Math.max(0,rr)} rundor och gav ${Math.max(0,ss)} sm till ${b.n}`);if(p.r>=n.r&&p.sm>=n.sm&&p.lv<b.max){p.lv++;p.r=0;p.sm=0;cLog(d,`${b.n} byggdes ut till grad ${p.lv}!`)}},'Tack för hjälpen!')};
  q('#cbw',()=>work(num('#cbr'),num('#cbs2')));q('#cbwall',()=>work(S.tid,0));
- q('#ctrain',()=>{const lv=cbLv(d,'tra');S.ctrainT=Date.now();const up=gainXp(60*lv);save();toast(`Du tränade och fick ${60*lv} erfarenhet${up?' och steg i grad!':'.'}`);mut(d=>cLog(d,`${S.name} tränade i träningslokalen`))});
+ q('#ctrain',()=>{if(serverAct('ctrain'))return doAct('ctrain',{},null,()=>{mut(d=>cLog(d,`${S.name} tränade i träningslokalen`))});const lv=cbLv(d,'tra');S.ctrainT=Date.now();const up=gainXp(60*lv);save();toast(`Du tränade och fick ${60*lv} erfarenhet${up?' och steg i grad!':'.'}`);mut(d=>cLog(d,`${S.name} tränade i träningslokalen`))});
  q('#cdonb',()=>{const n=Math.min(num('#cdon'),S.gold);if(!n)return toast('Ange ett belopp.');if(klanOn())return klanRpc('clan_donate',{cid:id,amount:n},`Du skänkte ${n} silvermynt.`).then(r=>{if(r)go('minklan')});mut(d=>{S.gold-=n;d.bank=(d.bank||0)+n;cGive(d,'sm',n);cLog(d,`${S.name} skänkte ${n} silvermynt till kassan`)},`Du skänkte ${n} silvermynt.`)});
  q('#cpay',()=>{const n=num('#cpam'),to=$('#cpto').value,m=mem.find(x=>x.user_id===to);if(!n)return toast('Ange ett belopp.');CL.pay(id,to,n).then(()=>mut(d=>cLog(d,`${S.name} skickade ${n} silvermynt till ${m?m.name:'en medlem'}`),'Skickat.')).catch(e=>toast(e.message))});
  const tx=$('#ctax');if(tx)tx.onchange=()=>mut(d=>{d.tax=+tx.value;cLog(d,`${S.name} satte skatten till ${tx.value} %`)});
@@ -998,7 +1004,7 @@ function tgFight(g){const st=g.settings,per=st.per||2,me=myId();let slots=g.slot
  const rep=`<p class="hd"><b>typ:</b> lagspel – ${esc(g.name)}<br><b>info:</b> En match mellan ${T[0].length+T[1].length} deltagare. Utspelades ${new Date().toLocaleString('sv-SE')}.</p><p class="hd"><b>Lag 1</b><br>${T[0].map(who).join('<br>')}</p><p class="hd"><b>Lag 2</b><br>${T[1].map(who).join('<br>')}</p>${res.out.join('')}<div class="rcard rend"><p class="fin"><b>Lag ${won+1} går segrande ur striden!</b></p>${res.sum.join('')}</div>`;
  return {rep,result:{win:won,rounds:res.rounds,per:per2}}}
 const TGCLAIM=new Set();
-function tgClaim(g,show){S.tgClaimed=S.tgClaimed||[];if(S.tgClaimed.includes(g.id))return;const me=(g.result&&g.result.per||{})[myId()];if(!me){if(S.myTg&&S.myTg.id===g.id){S.myTg=null;save()}return}
+function tgClaim(g,show){if((S.tgClaimed||[]).includes(g.id))return;const me=(g.result&&g.result.per||{})[myId()];if(!me){if(S.myTg&&S.myTg.id===g.id){S.myTg=null;save()}return}
  if(serverFlow('team')){if(TGCLAIM.has(g.id))return;TGCLAIM.add(g.id);serverFight('team','lagspel',{gid:g.id},()=>tgClaim0(g,show),!show).then(r=>{if(r&&r.ok&&!show)msg(`Lagspelet "${g.name}" är avgjort: ${r.won?'ditt lag vann':'ditt lag förlorade'}.`);if(r&&r.ok&&show)LASTWIN=r.won}).finally(()=>TGCLAIM.delete(g.id));return}
  tgClaim0(g,show)}
 function tgClaim0(g,show){if(S.myTg&&S.myTg.id===g.id){S.myTg=null;save()}S.tgClaimed=S.tgClaimed||[];if(S.tgClaimed.includes(g.id))return;const me=(g.result&&g.result.per||{})[myId()];if(!me)return;S.tgClaimed=[g.id,...S.tgClaimed].slice(0,60);
@@ -1081,7 +1087,7 @@ if(NET.on){
  // Resultat från databasen: gladiatorns nya läge.
  const aukDo=async(fn,msg2,onOk)=>{try{await saveNow();const r=await fn();if(r&&r.ok===false)return toast(r.error);if(r&&r.data){NET.ver=r.ver;takeServer(r.data);if(BC)BC.postMessage({uid:NET.user.id,ver:r.ver})}if(msg2)toast(msg2);if(onOk)onOk();await aukLoad();go('auktion')}catch(e){toast(e.message)}};
  const AUKCATS=[['all','Alla'],['weapon','Vapen'],['shield','Sköldar'],['armor','Rustning'],['acc','Föremål'],['mix','Mixturer'],['ench','Besvärjelser'],['mat','Material']];
- VIEWS.auktion=function(){if(!NET.on||!NET.user)return npcAuk();if(bLv('auk')<2)return npcAuk();
+ VIEWS.auktion=function(){if(!NET.on||!NET.user)return npcAuk(); // online: alltid auktioner mellan spelare (datorstyrda bara offline)
   const intro=`<div class="intro"><div><p><em>På marknaden trängs gladiatorer som vill sälja sin gamla (och ibland helt nya) utrustning, för att få råd med bättre vapen, ett nytt äventyr eller bara nästa kväll på värdshuset. ”Första, andra, tredje. Sålt till gladiatorn i rött!” ropar en man vid podiet.</em></p><p>Du kan lägga bud, eller köpa direkt om säljaren har satt ett utköpspris. Säljaren bestämmer hur länge auktionen pågår. När tiden har gått ut avslutas auktionen automatiskt och den som har högsta budet vinner. Ditt bud dras direkt och betalas tillbaka om någon bjuder över dig.</p><p><b>OBS!</b> En auktion avslutas inte förrän det sista budet har legat still i tre minuter utan att någon har bjudit högre.</p></div>${DB.aukHide?'':`<div class="art">${pImg('bilder/auktion.png')}</div>`}</div><label class="small"><input type="checkbox" id="ahide" ${DB.aukHide?'checked':''}> Dölj info/bild</label>`;
   if(sel.auk!=null){const a=AUK.open.concat(AUK.done).find(x=>x.id===sel.auk);if(a)return aukView(a,intro);sel.auk=null}
   if(sel.aukNew)return aukForm();

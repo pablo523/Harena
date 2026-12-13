@@ -29,7 +29,9 @@ Alla filer körs i Supabase: **SQL Editor → New query**, klistra in hela filen
 11. `migrations/010_klan.sql` – klanens silver och förråd i databasen (skänk, skatt, utbetalning, förråd, grunda klan). Notiser kan inte längre ge silver. Ingen funktion behöver läggas in.
 12. `migrations/011_klanbygg.sql` – klanbyggnader och gruvan i databasen. Ingen funktion behöver läggas in.
 13. `migrations/012_strider2.sql` – slumpduell, utmaningar, äventyr, dagliga bataljer och lagspel på servern (servern får skicka försvararens notis och spara lagspel med `apply_team`). Kräver att funktionen `fight` läggs in på nytt. Inget gammalt stängs ännu.
-14. Servern används först när flödet slås på i `config.js` (`serverstrid`). Saknar funktionen en strid svarar den "Okänd strid." och spelet kör då striden i webbläsaren som förut.
+14. `migrations/013_klanstrid.sql` – klanstrider, vidunder och klanträning på servern; kassan, vidunder, klanstrider och bidrag kan inte längre ändras från webbläsaren; servern räknar lärosalens bonus själv. Kräver att funktionen `fight` läggs in på nytt.
+15. `migrations/014_las.sql` – låser silver, föremål, utrustning, material, verkstad, äventyr och liknande fält: de ändras bara av servern. Nya gladiatorer får startvärden. Stänger `tg_finish` och `send_defense`. Ger admin `admin_set` för fuskpanelen. Kör först när 013 och den nya funktionen fungerar live. Backa med `014_las_down.sql`.
+16. Servern används först när flödet slås på i `config.js` (`serverstrid`). Saknar funktionen en strid svarar den "Okänd strid." och spelet kör då striden i webbläsaren som förut.
 
 Backa: sätt `serverstrid:{}` i `config.js`, kör `migrations/001_strider_down.sql` och ta bort funktionen.
 

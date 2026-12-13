@@ -60,6 +60,25 @@ const HANDL={
       S.hp=Math.min(S.hp,calc(S).kp);return {toast:`${t.n} bärs nu.`}},
     unequip(S,a){if(!(a.slot in S.eq))return {error:'Där bär du inget.'};delete S.eq[a.slot];S.hp=Math.min(S.hp,calc(S).kp);return {toast:'Du tog av föremålet.'}},
     // Mixturer och besvärjelser
+    // Verkstaden: yrke, ritningar och arbete.
+    job(S,a){if(S.job)return {error:'Du har redan ett yrke.'};if(!JOBS.some(x=>x[0]===a.id))return {error:'Okänt yrke.'};S.job={id:a.id,lv:1,xp:0};return {}},
+    quitjob(S){S.job=null;S.proj=null;return {}},
+    craft(S,a){const j=S.job,r=RECIPES[a.r];if(!j)return {error:'Du har inget yrke.'};if(S.proj)return {error:'Du har redan ett projekt.'};
+      if(!Number.isInteger(a.r)||!r||r.job!==j.id||r.lv>j.lv)return {error:'Du kan inte tillverka det.'};
+      if(!Object.entries(r.mats).every(([k,n])=>(S.mats[k]||0)>=n))return {error:'Du har inte materialen.'};
+      Object.entries(r.mats).forEach(([k,n])=>S.mats[k]-=n);S.proj={r:a.r,done:0};return {}},
+    work(S,a,ctx){const j=S.job,pr=S.proj,r=pr&&RECIPES[pr.r];if(!j||!r)return {error:'Du har inget projekt.'};const g=ctx.g;
+      const n=Math.min(S.tid,r.rounds-pr.done);if(n<1)return {error:'Du har ingen tid kvar.'};
+      const jn=JOBS.find(x=>x[0]===j.id)[1];S.tid-=n;pr.done+=n;j.xp+=n;g.st('work',n);if(S.stats.work>=1000)g.ach('work1k');if(S.stats.work>=10000)g.ach('work10k');
+      while(JOBXP[j.lv]&&j.xp>=JOBXP[j.lv]){j.lv++;g.msg(`Ditt yrke ${jn.toLowerCase()} har nått nivå ${j.lv}!`)}
+      if(pr.done>=r.rounds){const out=r.out.startsWith('mat:')?MAT[r.out.slice(4)].n:ITEMS[r.out].n;if(r.out.startsWith('mat:'))g.addMat(r.out.slice(4));else g.give(r.out);g.msg(`Du har tillverkat ${out}!`);S.proj=null}
+      return {}},
+    abort(S){if(!S.proj)return {error:'Du har inget projekt.'};S.proj=null;return {toast:'Projektet är avbrutet. Materialen är förbrukade.'}},
+    // Klanens träningslokal: erfarenhet var 12:e timme. ctx.clan kommer från databasen (migrering 013).
+    ctrain(S,a,ctx){if(!ctx.clan)return {error:'Du är inte med i någon klan.'};if(S.ctrainT&&ctx.now-S.ctrainT<12*3600e3)return {error:'Du har redan tränat. Vänta tills tiden har gått.'};
+      const lv=ctx.clan.tra||1;S.ctrainT=ctx.now;const up=ctx.g.gainXp(60*lv);return {toast:`Du tränade och fick ${60*lv} erfarenhet${up?' och steg i grad!':'.'}`}},
+    // Avbryt eller avsluta ett äventyr (läget sparas på servern).
+    advquit(S){S.adv=null;return {}},
     usemix(S,a,ctx){const i=S.inv.find(x=>x.u===a.u),t=i&&ITEMS[i.id];if(!t||t.cat!=='mix')return {error:'Mixturen finns inte.'};
       if(t.req.lv>S.lvl)return {error:'För låg grad.'};S.mix=S.mix.filter(m=>m.id!==t.id);if(S.mix.length>=3)return {error:'Du kan ha högst tre mixturer aktiva samtidigt.'};
       S.mix.push({id:t.id,until:ctx.now+t.dur*60000});S.inv=S.inv.filter(x=>x!==i);return {toast:`Du dricker ${t.n.toLowerCase()}.`}},

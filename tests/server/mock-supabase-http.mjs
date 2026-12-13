@@ -35,6 +35,10 @@ http.createServer(async(req,res)=>{
     if(u.pathname==='/rest/v1/team_games'&&req.method==='GET'){
       const id=(u.searchParams.get('id')||'').replace(/^eq\./,'');
       const r=await asService(c=>c.query('select id,host,name,settings,slots,status,result,report from public.team_games where id=$1',[id]));return send(res,200,r.rows)}
+    if(u.pathname==='/rest/v1/rpc/clan_context'&&req.method==='POST'){
+      const a=JSON.parse(body);const r=await asService(c=>c.query('select public.clan_context($1) as r',[a.p_cid]));return send(res,200,r.rows[0].r)}
+    if(u.pathname==='/rest/v1/rpc/clan_apply'&&req.method==='POST'){
+      const a=JSON.parse(body);const r=await asService(c=>c.query('select public.clan_apply($1,$2,$3) as r',[a.p_cid,a.p_uid,a.p_ops]));return send(res,200,r.rows[0].r)}
     if(u.pathname==='/rest/v1/rpc/apply_team'&&req.method==='POST'){
       const a=JSON.parse(body);const r=await asService(c=>c.query('select public.apply_team($1,$2,$3) as r',[a.p_gid,a.p_report,a.p_result]));return send(res,200,r.rows[0].r)}
     if(u.pathname==='/rest/v1/rpc/fight_context'&&req.method==='POST'){

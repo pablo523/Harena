@@ -5,7 +5,7 @@ import {readFileSync,writeFileSync,existsSync,mkdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {dirname,join} from 'node:path';
 const root=join(dirname(fileURLToPath(import.meta.url)),'..');
-const files=['data.js','engine.js','rules.js','spel.js','handling.js','server/strid.js','server/turnering.js','server/lagspel.js','server/deno.js'];
+const files=['data.js','engine.js','rules.js','spel.js','handling.js','server/strid.js','server/turnering.js','server/lagspel.js','server/klan.js','server/deno.js'];
 const out='// @ts-nocheck\n// GENERERAD FIL – ändra inte här. Källor: '+files.join(', ')+'.\n// Bygg om med: node tools/bygg-server.mjs\n'+
   files.map(f=>`// ---- ${f} ----\n`+readFileSync(join(root,f),'utf8')).join('\n');
 const p=join(root,'supabase/functions/fight/index.ts');

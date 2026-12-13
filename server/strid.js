@@ -129,6 +129,7 @@ const STRID={
       if(!row)return {ok:false,error:'Du har ingen gladiator.'};
       const S=SPEL.fix(JSON.parse(JSON.stringify(row.data))),toasts=[];
       const bLv=id=>((world.build||{})[id]||{}).lv||1;
+      if(ctx&&'clan' in ctx)S.clanLar=ctx.clan?ctx.clan.lar:0; // lärosalen räknas av databasen (migrering 013)
       const pre=flow.pre?await flow.pre(db,body,uid):null;STRID._now=nowMs;body._uid=uid;
       const out=withRng(seed,()=>{
         const k=calc(S);Object.assign(S,RULES.regen(S,k.kp,k.tidMax,nowMs));S.mix=S.mix.filter(m=>m.until>nowMs);
@@ -147,6 +148,7 @@ const STRID={
       if(!r||!r.ok)return {ok:false,error:(r&&r.error)||'Striden kunde inte sparas.'};
       if(r.replay)return {ok:true,replay:true,ver:r.ver,data:r.data,...(r.response||{})};
       if(out.notice&&db.notice)await db.notice(out.notice).catch(()=>{});
+      if(out.clanOps&&db.clanApply)await db.clanApply(out.clanOps.cid,uid,out.clanOps.ops).catch(e=>console.error('klan',e));
       return {ok:true,ver:r.ver,data:S,...response};
     }
     return {ok:false,error:'Gladiatorn ändrades samtidigt. Försök igen.'};
@@ -170,8 +172,9 @@ const STRID={
       const bLv=id=>((world.build||{})[id]||{}).lv||1;
       const out=withRng(seed,()=>{
         const k=calc(S);Object.assign(S,RULES.regen(S,k.kp,k.tidMax,nowMs));S.mix=S.mix.filter(m=>m.until>nowMs);
+        if(ctx&&'clan' in ctx)S.clanLar=ctx.clan?ctx.clan.lar:0;
         const g=SPEL.ctx(S,{toast:t=>toasts.push(t),clock:STRID.clock,bLv,world:()=>null});
-        return HANDL.run(S,act,body.args||{},{now:nowMs,bLv,hour:STRID.hour(nowMs),g,world});
+        return HANDL.run(S,act,body.args||{},{now:nowMs,bLv,hour:STRID.hour(nowMs),g,world,clan:ctx&&ctx.clan});
       },nowMs);
       if(out.error)return {ok:false,error:out.error};
       const response={toast:out.toast,toasts,info:out.info};

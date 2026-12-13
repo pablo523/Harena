@@ -10,6 +10,7 @@ page = re.sub(r'<script src="vendor/supabase/supabase\.js[^"]*"></script>',
               '<script src="tests/browser/mock-supabase.js"></script>', src)
 page = re.sub(r'(<script src="spel\.js[^"]*"></script>)', r'\1\n<script src="server/strid.js"></script>', page)
 assert 'mock-supabase' in page and 'server/strid.js' in page
+if os.environ.get('LAS'): page = page.replace('<script src="tests/browser/mock-supabase.js"></script>', '<script>window.__LAS=1</script><script src="tests/browser/mock-supabase.js"></script>')
 open(os.path.join(ROOT, '_mock3.html'), 'w', encoding='utf-8').write(page)
 URL = 'file://' + os.path.join(ROOT, '_mock3.html')
 GAME = URL + '#spel'

@@ -1,5 +1,5 @@
 // @ts-nocheck
-// GENERERAD FIL – ändra inte här. Källor: data.js, engine.js, rules.js, spel.js, handling.js, server/strid.js, server/turnering.js, server/lagspel.js, server/deno.js.
+// GENERERAD FIL – ändra inte här. Källor: data.js, engine.js, rules.js, spel.js, handling.js, server/strid.js, server/turnering.js, server/lagspel.js, server/klan.js, server/deno.js.
 // Bygg om med: node tools/bygg-server.mjs
 // ---- data.js ----
 /* ===================== HARENA – speldata ===================== */
@@ -220,6 +220,8 @@ const ACH=[
 
 const NPCN=['Grimbold','Sigrun','Vax','Odda','Kael','Brann','Ysolde','Torva','Mårk','Ilse','Garr','Fenna','Drask','Halvar','Nyx','Rudo','Esk','Velka','Borg','Ivra','Tjodolf','Ragna','Skrymer','Lute','Hrodna','Vigge','Torgil','Sabra','Kaelix','Zoran','Ulva','Brisk'];
 const NPCE=['den Grymme','Järnhand','Skallkrossaren','från Kärret','den Tyste','Blodtand','Ärrögat','den Snabbe','Stenhud','Askvandraren','Benbrytaren','Korpvän','Svärdsdansaren','Sandbiten'];
+// Klanvidunder (klanens sida Vidunder och server/klan.js).
+const CMON=[{n:'Skogstroll',lo:4,hi:20,tries:20,m:5,ret:'Dagligen'},{n:'Grottbjörn',lo:8,hi:25,tries:20,m:6,ret:'Dagligen'},{n:'Trehövdad hydra',lo:15,hi:40,tries:15,m:7,ret:'Varannan dag'},{n:'Havsjätte',lo:20,hi:45,tries:12,m:8,ret:'Varannan dag'},{n:'Ent',lo:25,hi:60,tries:10,m:9,ret:'Varannan dag'},{n:'Svart drake',lo:35,hi:60,tries:5,m:11,ret:'Veckovis'}];
 const CLANS=[{id:'jarn',n:'Järnbrödraskapet',m:'Ingen faller ensam.'},{id:'korp',n:'Korpens skugga',m:'Vi ser allt.'},{id:'blod',n:'Blodsanden',m:'Sanden törstar.'},{id:'guld',n:'Guldtandsgillet',m:'Allt har ett pris.'},{id:'ask',n:'Askans barn',m:'Ur askan, till sanden.'}];
 const TITLES=[[1,'Novis'],[4,'Lärling'],[10,'Gladiator'],[15,'Mästare'],[20,'Gladiatormästare'],[26,'Ärelös'],[35,'Erfaren ärelös'],[45,'Veteran']];
 const PRIM=[['nor','Normal'],['off','Offensiv'],['def','Defensiv'],['ber','Bärsärk']],SEC=[['nor','Normala attacker'],['tun','Tunga attacker'],['lat','Lätta attacker']];
@@ -681,6 +683,25 @@ const HANDL={
       S.hp=Math.min(S.hp,calc(S).kp);return {toast:`${t.n} bärs nu.`}},
     unequip(S,a){if(!(a.slot in S.eq))return {error:'Där bär du inget.'};delete S.eq[a.slot];S.hp=Math.min(S.hp,calc(S).kp);return {toast:'Du tog av föremålet.'}},
     // Mixturer och besvärjelser
+    // Verkstaden: yrke, ritningar och arbete.
+    job(S,a){if(S.job)return {error:'Du har redan ett yrke.'};if(!JOBS.some(x=>x[0]===a.id))return {error:'Okänt yrke.'};S.job={id:a.id,lv:1,xp:0};return {}},
+    quitjob(S){S.job=null;S.proj=null;return {}},
+    craft(S,a){const j=S.job,r=RECIPES[a.r];if(!j)return {error:'Du har inget yrke.'};if(S.proj)return {error:'Du har redan ett projekt.'};
+      if(!Number.isInteger(a.r)||!r||r.job!==j.id||r.lv>j.lv)return {error:'Du kan inte tillverka det.'};
+      if(!Object.entries(r.mats).every(([k,n])=>(S.mats[k]||0)>=n))return {error:'Du har inte materialen.'};
+      Object.entries(r.mats).forEach(([k,n])=>S.mats[k]-=n);S.proj={r:a.r,done:0};return {}},
+    work(S,a,ctx){const j=S.job,pr=S.proj,r=pr&&RECIPES[pr.r];if(!j||!r)return {error:'Du har inget projekt.'};const g=ctx.g;
+      const n=Math.min(S.tid,r.rounds-pr.done);if(n<1)return {error:'Du har ingen tid kvar.'};
+      const jn=JOBS.find(x=>x[0]===j.id)[1];S.tid-=n;pr.done+=n;j.xp+=n;g.st('work',n);if(S.stats.work>=1000)g.ach('work1k');if(S.stats.work>=10000)g.ach('work10k');
+      while(JOBXP[j.lv]&&j.xp>=JOBXP[j.lv]){j.lv++;g.msg(`Ditt yrke ${jn.toLowerCase()} har nått nivå ${j.lv}!`)}
+      if(pr.done>=r.rounds){const out=r.out.startsWith('mat:')?MAT[r.out.slice(4)].n:ITEMS[r.out].n;if(r.out.startsWith('mat:'))g.addMat(r.out.slice(4));else g.give(r.out);g.msg(`Du har tillverkat ${out}!`);S.proj=null}
+      return {}},
+    abort(S){if(!S.proj)return {error:'Du har inget projekt.'};S.proj=null;return {toast:'Projektet är avbrutet. Materialen är förbrukade.'}},
+    // Klanens träningslokal: erfarenhet var 12:e timme. ctx.clan kommer från databasen (migrering 013).
+    ctrain(S,a,ctx){if(!ctx.clan)return {error:'Du är inte med i någon klan.'};if(S.ctrainT&&ctx.now-S.ctrainT<12*3600e3)return {error:'Du har redan tränat. Vänta tills tiden har gått.'};
+      const lv=ctx.clan.tra||1;S.ctrainT=ctx.now;const up=ctx.g.gainXp(60*lv);return {toast:`Du tränade och fick ${60*lv} erfarenhet${up?' och steg i grad!':'.'}`}},
+    // Avbryt eller avsluta ett äventyr (läget sparas på servern).
+    advquit(S){S.adv=null;return {}},
     usemix(S,a,ctx){const i=S.inv.find(x=>x.u===a.u),t=i&&ITEMS[i.id];if(!t||t.cat!=='mix')return {error:'Mixturen finns inte.'};
       if(t.req.lv>S.lvl)return {error:'För låg grad.'};S.mix=S.mix.filter(m=>m.id!==t.id);if(S.mix.length>=3)return {error:'Du kan ha högst tre mixturer aktiva samtidigt.'};
       S.mix.push({id:t.id,until:ctx.now+t.dur*60000});S.inv=S.inv.filter(x=>x!==i);return {toast:`Du dricker ${t.n.toLowerCase()}.`}},
@@ -853,6 +874,7 @@ const STRID={
       if(!row)return {ok:false,error:'Du har ingen gladiator.'};
       const S=SPEL.fix(JSON.parse(JSON.stringify(row.data))),toasts=[];
       const bLv=id=>((world.build||{})[id]||{}).lv||1;
+      if(ctx&&'clan' in ctx)S.clanLar=ctx.clan?ctx.clan.lar:0; // lärosalen räknas av databasen (migrering 013)
       const pre=flow.pre?await flow.pre(db,body,uid):null;STRID._now=nowMs;body._uid=uid;
       const out=withRng(seed,()=>{
         const k=calc(S);Object.assign(S,RULES.regen(S,k.kp,k.tidMax,nowMs));S.mix=S.mix.filter(m=>m.until>nowMs);
@@ -871,6 +893,7 @@ const STRID={
       if(!r||!r.ok)return {ok:false,error:(r&&r.error)||'Striden kunde inte sparas.'};
       if(r.replay)return {ok:true,replay:true,ver:r.ver,data:r.data,...(r.response||{})};
       if(out.notice&&db.notice)await db.notice(out.notice).catch(()=>{});
+      if(out.clanOps&&db.clanApply)await db.clanApply(out.clanOps.cid,uid,out.clanOps.ops).catch(e=>console.error('klan',e));
       return {ok:true,ver:r.ver,data:S,...response};
     }
     return {ok:false,error:'Gladiatorn ändrades samtidigt. Försök igen.'};
@@ -894,8 +917,9 @@ const STRID={
       const bLv=id=>((world.build||{})[id]||{}).lv||1;
       const out=withRng(seed,()=>{
         const k=calc(S);Object.assign(S,RULES.regen(S,k.kp,k.tidMax,nowMs));S.mix=S.mix.filter(m=>m.until>nowMs);
+        if(ctx&&'clan' in ctx)S.clanLar=ctx.clan?ctx.clan.lar:0;
         const g=SPEL.ctx(S,{toast:t=>toasts.push(t),clock:STRID.clock,bLv,world:()=>null});
-        return HANDL.run(S,act,body.args||{},{now:nowMs,bLv,hour:STRID.hour(nowMs),g,world});
+        return HANDL.run(S,act,body.args||{},{now:nowMs,bLv,hour:STRID.hour(nowMs),g,world,clan:ctx&&ctx.clan});
       },nowMs);
       if(out.error)return {ok:false,error:out.error};
       const response={toast:out.toast,toasts,info:out.info};
@@ -1052,6 +1076,65 @@ const LAG={
     const saved=await db.applyTeam(gid,out.rep,out.result);return {ok:true,game:saved}}
 };
 
+// ---- server/klan.js ----
+/* ===================== HARENA – klanstrider och vidunder på servern =====================
+   Läggs till i STRID.FLOWS. Klanen och medlemmarnas gladiatorer läses med
+   clan_context, och resultatet skrivs med clan_apply (migrering 013).
+   Beror på data.js, engine.js, rules.js, spel.js och server/strid.js. */
+const KLAN={
+  // Vidundrets grad och hälsa, som i game.js när en strid påbörjas.
+  monOf(m,members){const avg=Math.round(members.reduce((s,x)=>s+(x.lvl||1),0)/Math.max(1,members.length)),lv=clamp(avg+3,m.lo,m.hi),
+    bb=BEASTS.find(x=>x.n===m.n)||BEASTS[BEASTS.length-1],f=beastFighter(bb,lv,1);return {lv,max:Math.round(f.max*m.m)}},
+  active:(d,now)=>(d.mon||[]).filter(x=>x.hp>0&&now-x.at<3*864e5),
+  // Ledaren påbörjar en strid mot ett vidunder (kind cmon_start). Ändrar bara klanen.
+  async monStart({uid,body,db,nowMs,seed=1}){
+    const cx=await db.clanContext(String(body.cid||''));if(!cx||!cx.clan)return {ok:false,error:'Klanen finns inte.'};
+    if(cx.clan.leader!==uid)return {ok:false,error:'Bara ledaren kan påbörja en strid mot ett vidunder.'};
+    const m=CMON[body.m];if(!Number.isInteger(body.m)||!m)return {ok:false,error:'Okänt vidunder.'};
+    if(KLAN.active(cx.clan.data||{},nowMs).length>=2)return {ok:false,error:'Klanen har redan två aktiva vidunder.'};
+    const me=cx.members.find(x=>x.user_id===uid);
+    const {lv,max}=withRng(seed,()=>KLAN.monOf(m,cx.members),nowMs);
+    const r=await db.clanApply(cx.clan.id,uid,{monAdd:{id:'m'+nowMs,n:m.n,lo:m.lo,hi:m.hi,lv,hp:max,max,tries:m.tries,used:0,at:nowMs,by:{},rw:m.m*400},
+      log:[`${me?me.name:'Ledaren'} påbörjade en strid mot ${m.n}`]});
+    return r&&r.ok?{ok:true,toast:`Striden mot ${m.n} har börjat!`}:{ok:false,error:(r&&r.error)||'Det gick inte.'}}
+};
+const clanPre=(db,body)=>/^[a-z0-9-]{3,24}$/.test(String(body.cid||''))?db.clanContext(body.cid):null;
+const E_=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// Klanstrid: ledaren startar, var sjätte timme. Lagets gladiatorer läses från databasen.
+STRID.FLOWS.cfight=Object.assign(function(S,g,body,cx){
+  if(!cx||!cx.clan)return {error:'Klanen finns inte.'};const c=cx.clan,d=c.data||{},uid=body._uid,now=STRID._now;
+  if(c.leader!==uid)return {error:'Bara ledaren kan starta en klanstrid.'};
+  const last=(d.battles||[])[0];if(last&&now-last.at<6*3600e3)return {error:'Nästa klanstrid kan inte startas än.'};
+  const mem=cx.members;const n=Math.floor(+body.n||0);if(n<1||n>Math.min(5,mem.length))return {error:'Ogiltig lagstorlek.'};
+  const e=g.fightBlock(10);if(e)return {error:e};
+  const team=mem.slice(0,n).map(m=>m.user_id===uid?S:SPEL.fix(JSON.parse(JSON.stringify(m.data))));if(!team.includes(S))team[team.length-1]=S;
+  const others=CLANS.filter(x=>x.id!==c.id),opp=pick(others).n+' (gästlag)';
+  const A=team.map(x=>{const f=mkF(x,0,x===S?{...g.tacOpt(),hp:undefined}:{});if(x===S)f.isP=true;f.hp=f.max;return f}),B=team.map(x=>mkF(genGlad(clamp(x.lvl+rnd(-1,1),1,60)),1));
+  const res=battle(A,B,{});const P0=A.find(f=>f.isP);
+  const rep=g.after(res,P0,'team',{lvl:Math.round(team.reduce((s,x)=>s+x.lvl,0)/team.length)},{type:'klanstrid',title:`${c.name} mot ${opp}`,team:true});
+  const won=res.winA,gain=won?150*n:0;
+  return {won,rep,rounds:res.rounds,events:res.events,opponent:{n:opp,clan:c.id},
+    clanOps:{cid:c.id,ops:{battle:{at:now,opp,team:team.map(x=>x.name).join(', '),won,rep:rep.length<60000?rep:'',gain},log:[`Klanstrid mot ${opp}: ${won?'vinst, kassan fick '+gain+' sm':'förlust'}`]}}};
+},{pre:clanPre});
+
+// Attack mot klanens vidunder: en gång per dygn och medlem.
+STRID.FLOWS.cmon=Object.assign(function(S,g,body,cx){
+  if(!cx||!cx.clan)return {error:'Klanen finns inte.'};const c=cx.clan,uid=body._uid,now=STRID._now;
+  if(!cx.members.some(x=>x.user_id===uid))return {error:'Du är inte medlem i klanen.'};
+  const m=KLAN.active(c.data||{},now).find(x=>x.id===body.mid);if(!m)return {error:'Vidundret finns inte längre.'};
+  if(S.lvl<m.lo||S.lvl>m.hi)return {error:`Vidundret är för grad ${m.lo}–${m.hi}.`};
+  if(m.used>=m.tries)return {error:'Inga försök kvar.'};
+  if((m.by||{})[uid]&&now-m.by[uid]<864e5)return {error:'Du har redan attackerat i dag.'};
+  const e=g.fightBlock(10);if(e)return {error:e};
+  const bb=BEASTS.find(x=>x.n===m.n)||BEASTS[BEASTS.length-1];const E=beastFighter(bb,m.lv,1);E.hp=Math.min(E.max,m.hp);const P0=mkF(S,0,g.tacOpt());
+  const res=battle([P0],[E],{});const dealt=Math.max(0,Math.round(Math.min(m.hp,P0.st.dd)));
+  let rep=g.after(res,P0,'beast',{lvl:m.lv},{fighter:E,beast:bb,title:m.n+' (klanvidunder)',foes:[E]})+`<p class="fin"><b>Du gjorde ${dealt} i skada på vidundret.</b></p>`;
+  if(m.hp-dealt<=0){g.gainXp(50*m.lv);g.msg(`${m.n} är besegrat! Du får ${50*m.lv} erfarenhet.`)}
+  return {won:res.winA,rep,rounds:res.rounds,events:res.events,opponent:{n:m.n,lvl:m.lv,clanMon:m.id},
+    clanOps:{cid:c.id,ops:{monHit:{id:m.id,dealt},log:[`${S.name} gjorde ${dealt} i skada på ${m.n}`]}}};
+},{pre:clanPre});
+
 // ---- server/deno.js ----
 /* Edge Function "fight": tar emot anropet, kontrollerar spelaren och kör STRID.run.
    Serverns nyckel (SUPABASE_SERVICE_ROLE_KEY) finns bara här på servern och
@@ -1069,6 +1152,8 @@ const DB={
   async notice(n){return rest('/rest/v1/notices',{method:'POST',body:JSON.stringify({user_id:n.user_id,from_user:n.from_user||null,kind:'defense',text:String(n.text).slice(0,500),report:String(n.report||'').slice(0,200000),won:!!n.won})})},
   async tgGet(id){const r=await rest(`/rest/v1/team_games?id=eq.${id}&select=id,host,name,settings,slots,status,result,report`);return r&&r[0]||null},
   async applyTeam(id,rep,res){return rest('/rest/v1/rpc/apply_team',{method:'POST',body:JSON.stringify({p_gid:id,p_report:rep,p_result:res})})},
+  async clanContext(cid){return rest('/rest/v1/rpc/clan_context',{method:'POST',body:JSON.stringify({p_cid:cid})})},
+  async clanApply(cid,uid,ops){return rest('/rest/v1/rpc/clan_apply',{method:'POST',body:JSON.stringify({p_cid:cid,p_uid:uid,p_ops:ops})})},
   async tourContext(id){return rest('/rest/v1/rpc/tour_context',{method:'POST',body:JSON.stringify({p_tid:id})})},
   async applyTour(a){return rest('/rest/v1/rpc/apply_tournament',{method:'POST',body:JSON.stringify({p_tid:a.id,p_status:a.status,p_updates:a.updates,p_result:a.result})})},
   async apply(a){if(!a.fight)return rest('/rest/v1/rpc/apply_action',{method:'POST',body:JSON.stringify({p_uid:a.uid,p_request_id:a.request_id,p_kind:a.kind,p_expected_ver:a.expected_ver,p_data:a.data,p_response:a.response,p_build:a.build?a.build.b:null,p_share:a.build?a.build.share:null})});
@@ -1088,6 +1173,7 @@ Deno.serve(async req=>{
   const seed=crypto.getRandomValues(new Uint32Array(1))[0];
   try{
     if(body&&body.kind==='act')return reply(await STRID.act({uid,body,db:DB,nowMs:Date.now(),seed}));
+    if(body&&body.kind==='cmon_start')return reply(await KLAN.monStart({uid,body,db:DB,nowMs:Date.now(),seed}));
     if(body&&body.kind==='tg_run')return reply(await LAG.run({uid,body,db:DB,nowMs:Date.now(),seed}));
     if(body&&body.kind==='tour_run')return reply(await TURN.run({body,db:DB,nowMs:Date.now(),seed}));
     return reply(await STRID.run({uid,body,db:DB,nowMs:Date.now(),seed}))}
