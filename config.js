@@ -10,5 +10,5 @@ window.HARENA_CONFIG={
   serverstrid:{school:true,beast:true},
   // Handlingar i staden som räknas på servern (fas 4). Slå på när migrering 007 är körd
   // och funktionen fight är inlagd på nytt.
-  serverhandling:{buy:true,buymat:true,sell:true,bank:true,kneg:true,haggis:true,heal:true,sickout:true,equip:true,unequip:true,usemix:true,enchant:true,dice:true,pet:true}
+  serverhandling:{buy:true,buymat:true,sell:true,bank:true,kneg:true,haggis:true,heal:true,sickout:true,equip:true,unequip:true,usemix:true,enchant:true,dice:true,pet:true,train:true,build:true}
 };

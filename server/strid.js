@@ -96,15 +96,15 @@ const STRID={
       const out=withRng(seed,()=>{
         const k=calc(S);Object.assign(S,RULES.regen(S,k.kp,k.tidMax,nowMs));S.mix=S.mix.filter(m=>m.until>nowMs);
         const g=SPEL.ctx(S,{toast:t=>toasts.push(t),clock:STRID.clock,bLv,world:()=>null});
-        return HANDL.run(S,act,body.args||{},{now:nowMs,bLv,hour:STRID.hour(nowMs),g});
+        return HANDL.run(S,act,body.args||{},{now:nowMs,bLv,hour:STRID.hour(nowMs),g,world});
       },nowMs);
       if(out.error)return {ok:false,error:out.error};
       const response={toast:out.toast,toasts,info:out.info};
-      const r=await db.apply({uid,request_id:rid,kind:'act:'+act,seed,expected_ver:row.ver,data:S,fight:null,response});
+      const r=await db.apply({uid,request_id:rid,kind:'act:'+act,seed,expected_ver:row.ver,data:S,fight:null,response,build:out.build||null});
       if(r&&r.conflict)continue;
       if(!r||!r.ok)return {ok:false,error:(r&&r.error)||'Handlingen kunde inte sparas.'};
       if(r.replay)return {ok:true,replay:true,ver:r.ver,data:r.data,...(r.response||{})};
-      return {ok:true,ver:r.ver,data:S,...response};
+      return {ok:true,ver:r.ver,data:S,...response,world:r.world||null};
     }
     return {ok:false,error:'Gladiatorn ändrades samtidigt. Försök igen.'};
   }

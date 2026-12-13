@@ -12,7 +12,8 @@ const DB={
   async context(uid,rid){return rest('/rest/v1/rpc/fight_context',{method:'POST',body:JSON.stringify({p_uid:uid,p_request_id:rid})})},
   async tourContext(id){return rest('/rest/v1/rpc/tour_context',{method:'POST',body:JSON.stringify({p_tid:id})})},
   async applyTour(a){return rest('/rest/v1/rpc/apply_tournament',{method:'POST',body:JSON.stringify({p_tid:a.id,p_status:a.status,p_updates:a.updates,p_result:a.result})})},
-  async apply(a){return rest('/rest/v1/rpc/apply_fight',{method:'POST',body:JSON.stringify({p_uid:a.uid,p_request_id:a.request_id,p_kind:a.kind,p_seed:a.seed,p_expected_ver:a.expected_ver,p_data:a.data,p_fight:a.fight,p_response:a.response})})}
+  async apply(a){if(!a.fight)return rest('/rest/v1/rpc/apply_action',{method:'POST',body:JSON.stringify({p_uid:a.uid,p_request_id:a.request_id,p_kind:a.kind,p_expected_ver:a.expected_ver,p_data:a.data,p_response:a.response,p_build:a.build?a.build.b:null,p_share:a.build?a.build.share:null})});
+    return rest('/rest/v1/rpc/apply_fight',{method:'POST',body:JSON.stringify({p_uid:a.uid,p_request_id:a.request_id,p_kind:a.kind,p_seed:a.seed,p_expected_ver:a.expected_ver,p_data:a.data,p_fight:a.fight,p_response:a.response})})}
 };
 // Vem är spelaren? Avgörs av Supabase Auth utifrån spelarens token, aldrig av något klienten skriver.
 async function userId(req){

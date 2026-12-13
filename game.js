@@ -181,7 +181,7 @@ async function serverFight(kind,back,extra={}){if(fightBusy)return;fightBusy=tru
  finally{fightBusy=false;if(btn&&btn.isConnected)btn.disabled=false}}
 /* Handlingar i staden (fas 4). Samma regler i webbläsaren och på servern (handling.js).
    config.js: serverhandling slår på servern per handling. */
-const hctx=()=>({now:Date.now(),bLv,hour:new Date().getHours(),g:G()});
+const hctx=()=>({now:Date.now(),bLv,hour:new Date().getHours(),g:G(),world:W()});
 const serverAct=k=>onlineGame()&&!!((window.HARENA_CONFIG||{}).serverhandling||{})[k];
 let actBusy=false;
 async function doAct(kind,args,back,done){
@@ -189,7 +189,7 @@ async function doAct(kind,args,back,done){
   try{await saveNow();const r=await NET.fight({kind:'act',act:kind,args});
    if(!r||!r.ok){toast((r&&r.error)||'Det gick inte.');return}
    NET.ver=r.ver;takeServer(r.data);if(BC)BC.postMessage({uid:NET.user.id,ver:r.ver});
-   (r.toasts||[]).forEach(t=>toast(t));if(r.toast)toast(r.toast);if(back)go(back);if(done)done(r)}
+   if(r.world)applyWorld(r.world);(r.toasts||[]).forEach(t=>toast(t));if(r.toast)toast(r.toast);if(back)go(back);if(done)done(r)}
   catch(e){console.warn('handling',e);toast('Kunde inte nå servern. Försök igen om en stund.')}
   finally{actBusy=false}return}
  const r=HANDL.run(S,kind,args,hctx());if(r.error)return toast(r.error);save();if(r.toast)toast(r.toast);if(back)go(back);if(done)done(r)}
@@ -745,10 +745,11 @@ VIEWS.bygg=function(){const w=W();
   return `<h4>${b.n} – nivå ${s.lv}</h4><p>${b.t}</p>${cur&&cur.e?`<p class="small">Nu: ${cur.e}</p>`:''}${nx?`<p>Nästa nivå: ${nx.e}<br><span class="small">Kräver ${nx.r} rundor${nx.g?`, ${nx.g} sm`:''} och ${matTxt(nx.m)}. Klart: ${Math.round((s.p||0)*100)} %</span></p><div class="meter" style="height:8px;background:#e6dcc2;border:1px solid #999;max-width:320px"><i style="display:block;height:100%;width:${Math.round((s.p||0)*100)}%;background:#8a5a00"></i></div><div class="row" style="margin-top:6px"><button class="btn" data-br="${b.id}" ${S.tid<10?'disabled':''}>Bidra med ${S.tid} rundor</button><button class="btn" data-bm2="${b.id}">Bidra med material</button>${nx.g?`<button class="btn" data-bg="${b.id}" ${S.gold<100?'disabled':''}>Bidra med 100 sm</button>`:''}</div>`:'<p class="small">Fullt utbyggd.</p>'}
   ${b.id==='tra'?useBtn('tra',cur):''}${b.id==='bib'?useBtn('bib',cur):''}`}).join('')}`,'Stadsbyggnader'));
  const contrib=(id,share)=>buildShare(id,share);
- $$('[data-br]').forEach(x=>x.onclick=()=>{const b=bDef(x.dataset.br),nx=b.lv[w.build[b.id].lv];const n=S.tid;S.tid=0;st('build',n);toast(`Du bidrog med ${n} rundor.`);contrib(b.id,n/nx.r*.6)});
- $$('[data-bm2]').forEach(x=>x.onclick=()=>{const b=bDef(x.dataset.bm2),nx=b.lv[w.build[b.id].lv];let gave=0,tot=0;for(const [m,n] of Object.entries(nx.m)){tot+=n;const g=Math.min(S.mats[m]||0,n);if(g){S.mats[m]-=g;gave+=g}}if(!gave)return toast('Du har inga av de material som behövs.');toast(`Du bidrog med ${gave} material.`);contrib(b.id,gave/tot*.4)});
- $$('[data-bg]').forEach(x=>x.onclick=()=>{const b=bDef(x.dataset.bg),nx=b.lv[w.build[b.id].lv];S.gold-=100;contrib(b.id,100/nx.g*.2)});
- $$('[data-use2]').forEach(x=>x.onclick=()=>{const id=x.dataset.use2,cur=bDef(id).lv[w.build[id].lv-1];if(id==='tra'){const g=xpGain(cur.xp);gainXp(g);S.cd.tra=Date.now()+12*HOUR;toast(`Du tränar och får ${g} EP.`)}else{const k=pick(['str','hal','uth','ini','und']);S.static[k]=(S.static[k]||0)+cur.p;S.cd.bib=Date.now()+cur.cd*HOUR;toast(`Du studerar och får ${cur.p} statisk${cur.p>1?'a':''} poäng i ${NAMES[k].toLowerCase()}.`)}save();go('bygg')})};
+ const bAct=(b,what)=>{if(serverAct('build'))return doAct('build',{b,what},'bygg');const r=HANDL.run(S,'build',{b,what},hctx());if(r.error)return toast(r.error);toast(r.toast);contrib(b,r.build.share)};
+ $$('[data-br]').forEach(x=>x.onclick=()=>bAct(x.dataset.br,'tid'));
+ $$('[data-bm2]').forEach(x=>x.onclick=()=>bAct(x.dataset.bm2,'mats'));
+ $$('[data-bg]').forEach(x=>x.onclick=()=>bAct(x.dataset.bg,'gold'));
+ $$('[data-use2]').forEach(x=>x.onclick=()=>doAct('train',{b:x.dataset.use2},'bygg'))};
 function useBtn(id,cur){const cd=(S.cd[id]||0)-Date.now(),inClan=!!S.clan;return `<p>${inClan?'<span class="small">Gladiatorer i klan kan inte använda stadens anläggning.</span>':`<button class="btn" data-use2="${id}" ${cd>0?'disabled':''}>${id==='tra'?'Träna':'Studera'}</button> ${cd>0?`<span class="small">Tillgänglig om ${fmtT(cd)}</span>`:''}`}</p>`}
 VIEWS.verkstad=function(){const j=S.job;
  if(!j){render(P(`<p>I verkstaden kan du lära dig ett yrke och tillverka utrustning, mixturer och besvärjelser av material. Varje projekt kräver rundor och material. Du kan bara ha ett yrke.</p><table class="t"><tbody>${JOBS.map(([id,n])=>`<tr><td><b>${n}</b><div class="small">${{alk:'Mixturer och drycker.',for:'Mantlar, halsband, ringar, armband, amuletter och ornament.',rus:'Rustning och uppgradering av material.',vap:'Vapen, sköldar och besvärjelser av ädelstenar.'}[id]}</div></td><td class="n"><button class="btn" data-job="${id}">Välj</button></td></tr>`).join('')}</tbody></table>`,'Verkstaden'));$$('[data-job]').forEach(b=>b.onclick=()=>{S.job={id:b.dataset.job,lv:1,xp:0};save();go('verkstad')});return}

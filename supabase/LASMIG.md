@@ -25,7 +25,8 @@ Alla filer körs i Supabase: **SQL Editor → New query**, klistra in hela filen
 7. `migrations/006_turneringstaktik.sql` – egen taktik i turneringar. Kräver att funktionen `fight` läggs in på nytt.
 8. `migrations/007_ekonomi.sql` – transaktionsloggen (`ledger`) och handlingar i staden på servern. Kräver att funktionen `fight` läggs in på nytt.
 9. `migrations/008_auktioner.sql` – auktioner mellan spelare i databasen (bud, utköp, tillbakadragning, avslut efter sluttid). Ingen funktion behöver läggas in.
-10. Servern används först när flödet slås på i `config.js` (`serverstrid`).
+10. `migrations/009_byggnader.sql` – stadsbyggnader och träning på servern; stänger `contribute` för spelare. Kräver att funktionen `fight` läggs in på nytt.
+11. Servern används först när flödet slås på i `config.js` (`serverstrid`).
 
 Backa: sätt `serverstrid:{}` i `config.js`, kör `migrations/001_strider_down.sql` och ta bort funktionen.
 

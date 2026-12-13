@@ -127,7 +127,9 @@
           apply:async a=>{const T=load();T.actions??={};const g=T.gladiators.find(x=>x.user_id===a.uid);
             if(T.actions[a.request_id]){const p=T.actions[a.request_id];return {ok:true,replay:true,ver:g.ver,data:clone(g.data),response:p.response}}
             if(g.ver!==a.expected_ver)return {ok:false,conflict:true,ver:g.ver};
-            g.data=clone(a.data);g.ver++;T.actions[a.request_id]={user_id:a.uid,response:a.response};T.log.push({user_id:a.uid,source:'server',actor:'apply_fight'});store(T);return {ok:true,ver:g.ver,response:a.response}}};
+            g.data=clone(a.data);g.ver++;T.actions[a.request_id]={user_id:a.uid,response:a.response};T.log.push({user_id:a.uid,source:'server',actor:'apply_fight'});
+            let w=null;if(a.build){w=T.world[0].data;w.build??={};const bb=w.build[a.build.b]||(w.build[a.build.b]={lv:1,p:0});bb.p=(bb.p||0)+Math.min(.25,a.build.share);if(bb.p>=1){bb.lv++;bb.p=0}w=clone(w)}
+            store(T);return {ok:true,ver:g.ver,response:a.response,world:w}}};
         window.__actCalls=(window.__actCalls||0)+1;
         return {data:await STRID.act({uid:me2,body:clone(body),db:db2,nowMs:Date.now()}),error:null}}
       if(body&&body.kind==='tour_run'){const db={

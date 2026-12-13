@@ -37,6 +37,8 @@ http.createServer(async(req,res)=>{
       const a=JSON.parse(body);const r=await asService(c=>c.query('select public.tour_context($1) as r',[a.p_tid]));return send(res,200,r.rows[0].r)}
     if(u.pathname==='/rest/v1/rpc/apply_tournament'&&req.method==='POST'){
       const a=JSON.parse(body);const r=await asService(c=>c.query('select public.apply_tournament($1,$2,$3,$4) as r',[a.p_tid,a.p_status,JSON.stringify(a.p_updates),a.p_result]));return send(res,200,r.rows[0].r)}
+    if(u.pathname==='/rest/v1/rpc/apply_action'&&req.method==='POST'){
+      const a=JSON.parse(body);const r=await asService(c=>c.query('select public.apply_action($1,$2,$3,$4,$5,$6,$7,$8) as r',[a.p_uid,a.p_request_id,a.p_kind,a.p_expected_ver,a.p_data,a.p_response,a.p_build,a.p_share]));return send(res,200,r.rows[0].r)}
     if(u.pathname==='/rest/v1/rpc/apply_fight'&&req.method==='POST'){
       const a=JSON.parse(body);
       const r=await asService(c=>c.query('select public.apply_fight($1,$2,$3,$4,$5,$6,$7,$8) as r',[a.p_uid,a.p_request_id,a.p_kind,a.p_seed,a.p_expected_ver,a.p_data,a.p_fight,a.p_response]));

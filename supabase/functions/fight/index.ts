@@ -672,6 +672,22 @@ const HANDL={
     // Husdjur hos djurhandlaren
     pet(S,a){const p=PETS.find(x=>x.id===a.pet);if(!p)return {error:'Okänt djur.'};if(S.lvl<p.lv)return {error:'För låg grad.'};if(S.gold<p.price)return {error:'Du har inte råd.'};
       S.gold-=p.price;const o={u:S.nu++,kind:p.id,lvl:1,xp:0,name:''};S.pets.push(o);if(!S.petOn)S.petOn=o.u;return {toast:`Du köpte en ${p.n.toLowerCase()}! Ge den ett namn under Följeslagare.`}},
+    // Stadsbyggnader: bidrag med tid, material eller silver. Servern räknar andelen
+    // från byggnadens krav (data.js); klienten skickar bara vilken byggnad.
+    build(S,a,ctx){const b=BUILD.find(x=>x.id===a.b);if(!b)return {error:'Okänd byggnad.'};const st=(ctx.world.build||{})[b.id]||{lv:1},nx=b.lv[st.lv];
+      if(!nx)return {error:'Byggnaden är redan färdig.'};let share=0,msg='';
+      if(a.what==='tid'){const n=S.tid;if(n<10)return {error:'Du har för lite tid.'};S.tid=0;ctx.g.st('build',n);share=n/nx.r*.6;msg=`Du bidrog med ${n} rundor.`}
+      else if(a.what==='mats'){let gave=0,tot=0;for(const [m,n] of Object.entries(nx.m)){tot+=n;const g=Math.min(S.mats[m]||0,n);if(g){S.mats[m]-=g;gave+=g}}
+        if(!gave)return {error:'Du har inga av de material som behövs.'};share=gave/tot*.4;msg=`Du bidrog med ${gave} material.`}
+      else if(a.what==='gold'){if(!nx.g)return {error:'Byggnaden behöver inget silver.'};if(S.gold<100)return {error:'Du har inte råd.'};S.gold-=100;share=100/nx.g*.2;msg='Du bidrog med 100 silvermynt.'}
+      else return {error:'Okänt bidrag.'};
+      ctx.g.ach('build');return {toast:msg,build:{b:b.id,share:Math.min(.25,share)}}},
+    // Träningshallen och biblioteket (för gladiatorer utan klan).
+    train(S,a,ctx){const id=a.b;if(id!=='tra'&&id!=='bib')return {error:'Okänd anläggning.'};if(S.clan)return {error:'Gladiatorer i klan kan inte använda stadens anläggning.'};
+      if((S.cd[id]||0)>ctx.now)return {error:'Du måste vänta innan du kan göra det igen.'};const lv=ctx.bLv(id),cur=BUILD.find(x=>x.id===id).lv[lv-1];
+      if(id==='tra'){if(!cur||!cur.xp)return {error:'Träningshallen är inte byggd.'};const g=ctx.g.xpGain(cur.xp);ctx.g.gainXp(g);S.cd.tra=ctx.now+12*3600e3;return {toast:`Du tränar och får ${g} EP.`}}
+      if(!cur||!cur.p)return {error:'Biblioteket är inte byggt.'};const k=pick(['str','hal','uth','ini','und']);S.static[k]=(S.static[k]||0)+cur.p;S.cd.bib=ctx.now+cur.cd*3600e3;
+      return {toast:`Du studerar och får ${cur.p} statisk${cur.p>1?'a':''} poäng i ${NAMES[k].toLowerCase()}.`}},
   },
 
   // Krav för att bära ett föremål (som canWear i game.js).
@@ -780,15 +796,15 @@ const STRID={
       const out=withRng(seed,()=>{
         const k=calc(S);Object.assign(S,RULES.regen(S,k.kp,k.tidMax,nowMs));S.mix=S.mix.filter(m=>m.until>nowMs);
         const g=SPEL.ctx(S,{toast:t=>toasts.push(t),clock:STRID.clock,bLv,world:()=>null});
-        return HANDL.run(S,act,body.args||{},{now:nowMs,bLv,hour:STRID.hour(nowMs),g});
+        return HANDL.run(S,act,body.args||{},{now:nowMs,bLv,hour:STRID.hour(nowMs),g,world});
       },nowMs);
       if(out.error)return {ok:false,error:out.error};
       const response={toast:out.toast,toasts,info:out.info};
-      const r=await db.apply({uid,request_id:rid,kind:'act:'+act,seed,expected_ver:row.ver,data:S,fight:null,response});
+      const r=await db.apply({uid,request_id:rid,kind:'act:'+act,seed,expected_ver:row.ver,data:S,fight:null,response,build:out.build||null});
       if(r&&r.conflict)continue;
       if(!r||!r.ok)return {ok:false,error:(r&&r.error)||'Handlingen kunde inte sparas.'};
       if(r.replay)return {ok:true,replay:true,ver:r.ver,data:r.data,...(r.response||{})};
-      return {ok:true,ver:r.ver,data:S,...response};
+      return {ok:true,ver:r.ver,data:S,...response,world:r.world||null};
     }
     return {ok:false,error:'Gladiatorn ändrades samtidigt. Försök igen.'};
   }
@@ -919,7 +935,8 @@ const DB={
   async context(uid,rid){return rest('/rest/v1/rpc/fight_context',{method:'POST',body:JSON.stringify({p_uid:uid,p_request_id:rid})})},
   async tourContext(id){return rest('/rest/v1/rpc/tour_context',{method:'POST',body:JSON.stringify({p_tid:id})})},
   async applyTour(a){return rest('/rest/v1/rpc/apply_tournament',{method:'POST',body:JSON.stringify({p_tid:a.id,p_status:a.status,p_updates:a.updates,p_result:a.result})})},
-  async apply(a){return rest('/rest/v1/rpc/apply_fight',{method:'POST',body:JSON.stringify({p_uid:a.uid,p_request_id:a.request_id,p_kind:a.kind,p_seed:a.seed,p_expected_ver:a.expected_ver,p_data:a.data,p_fight:a.fight,p_response:a.response})})}
+  async apply(a){if(!a.fight)return rest('/rest/v1/rpc/apply_action',{method:'POST',body:JSON.stringify({p_uid:a.uid,p_request_id:a.request_id,p_kind:a.kind,p_expected_ver:a.expected_ver,p_data:a.data,p_response:a.response,p_build:a.build?a.build.b:null,p_share:a.build?a.build.share:null})});
+    return rest('/rest/v1/rpc/apply_fight',{method:'POST',body:JSON.stringify({p_uid:a.uid,p_request_id:a.request_id,p_kind:a.kind,p_seed:a.seed,p_expected_ver:a.expected_ver,p_data:a.data,p_fight:a.fight,p_response:a.response})})}
 };
 // Vem är spelaren? Avgörs av Supabase Auth utifrån spelarens token, aldrig av något klienten skriver.
 async function userId(req){

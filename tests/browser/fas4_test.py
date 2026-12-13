@@ -61,9 +61,14 @@ def run2(pg, server):
     pg.click('[data-off="main"]'); pg.wait_for_timeout(700); ok('main' not in S()['eq'], f'{tag}: tar av vapnet')
     pg.evaluate("window.__h.go('vardshus')"); pg.wait_for_timeout(300); pg.fill('#bet', '20'); g0 = S()['gold']
     pg.click('#roll'); pg.wait_for_timeout(700); ok('Du slår' in pg.inner_text('#dice') and abs(S()['gold'] - g0) == 20, f'{tag}: tärningsspel')
+    if server:
+        pg.evaluate("window.HARENA_CONFIG.serverhandling.build=true"); pg.evaluate("(()=>{window.__h.S.tid=100})()"); pg.evaluate('saveNow()'); pg.wait_for_timeout(300)
+        pg.evaluate("window.__h.go('bygg')"); pg.wait_for_timeout(300); pg.locator('[data-br]').first.click(); pg.wait_for_timeout(800)
+        w = pg.evaluate("window.__mock.load().world[0].data")
+        ok(S()['tid'] == 0 and any(v.get('p', 0) > 0 or v.get('lv', 1) > 1 for v in (w.get('build') or {}).values()), 'servern: bidrag till en stadsbyggnad')
     pg.wait_for_timeout(400); ok(canon(S()) == canon(dbS()), f'{tag}: webbläsaren och databasen stämmer')
     calls = pg.evaluate('window.__actCalls||0') - c0
-    ok((calls == 4) if server else (calls == 0), f'{tag}: {calls} anrop till servern')
+    ok((calls == 5) if server else (calls == 0), f'{tag}: {calls} anrop till servern')
 
 with sync_playwright() as p:
     b = p.chromium.launch(); ctx = b.new_context(viewport={'width': 1100, 'height': 900}); pg = ctx.new_page()

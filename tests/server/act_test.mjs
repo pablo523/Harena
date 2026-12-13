@@ -30,7 +30,7 @@ const save=(uid,S)=>{const ver=+(q1(`select coalesce((select ver from public.gla
 const glad=uid=>JSON.parse(q1(`select json_build_object('data',data,'ver',ver) from public.gladiators where user_id='${uid}'`));
 // Gladiatorerna skapas innan 007 körs: startraden i loggen ska då komma från migreringen.
 save(A,newGlad('Anna'));
-psql(null,join(ROOT,'supabase/migrations/007_ekonomi.sql'));psql(null,join(ROOT,'supabase/migrations/007_ekonomi.sql'));
+psql(null,join(ROOT,'supabase/migrations/007_ekonomi.sql'));psql(null,join(ROOT,'supabase/migrations/007_ekonomi.sql'));psql(null,join(ROOT,'supabase/migrations/008_auktioner.sql'));psql(null,join(ROOT,'supabase/migrations/009_byggnader.sql'));psql(null,join(ROOT,'supabase/migrations/009_byggnader.sql'));
 ok(true,'migrering 007 kördes, och kan köras två gånger');
 save(B,newGlad('Bertil',{race:'ork'}));
 const sumOk=uid=>+q1(`select coalesce(sum(delta),0) from public.ledger where user_id='${uid}'`)===glad(uid).data.gold;
@@ -102,6 +102,17 @@ try{
    r=await act('tok-anna','dice',{bet:10e9});ok(!r.ok,'för hög insats nekas');
    const p0=C.PETS.find(p=>p.lv<=30);r=await act('tok-anna','pet',{pet:p0.id});ok(r.ok&&glad(A).data.pets.length===1,'köper ett husdjur');
    {const S2=glad(A).data;S2.lvl=1;save(A,S2);const p1=C.PETS.find(p=>p.lv>1);if(p1){r=await act('tok-anna','pet',{pet:p1.id});ok(!r.ok&&/grad/.test(r.error),'husdjur kräver grad')}S2.lvl=30;save(A,S2)}}
+  // Stadsbyggnader och träning
+  {const S=glad(A).data;S.tid=100;S.gold=1000;S.mats={...S.mats,jarn:50,granatra:50};S.clan=null;save(A,S);
+   const w0=JSON.parse(q1(`select coalesce(data,'{}'::jsonb) from public.world where id=1`)),p0=((w0.build||{}).kop||{}).p||0;
+   r=await act('tok-anna','build',{b:'kop',what:'tid'});const w1=JSON.parse(q1(`select data from public.world where id=1`));
+   ok(r.ok&&glad(A).data.tid===0&&(w1.build.kop.p>p0||w1.build.kop.lv>((w0.build||{}).kop||{lv:1}).lv)&&r.world,'bidrag med tid: tiden dras och byggnaden växer (andelen räknas av servern)');
+   const gb=C.BUILD.find(b=>b.lv[1]&&b.lv[1].g>0);const g0=glad(A).data.gold;r=await act('tok-anna','build',{b:gb.id,what:'gold'});ok(r.ok&&glad(A).data.gold===g0-100,`bidrag med silver till ${gb.n}: 100 sm dras`);
+   r=await act('tok-anna','build',{b:'fusk',what:'tid'});ok(!r.ok,'okänd byggnad nekas');
+   r=await act('tok-anna','build',{b:'kop',what:'tid'});ok(!r.ok&&/tid/.test(r.error),'utan tid går det inte att bidra med tid');
+   ok(/permission denied/.test((()=>{try{as(A,`select public.contribute('kop',0.25)`);return ''}catch(e){return String(e.stderr)}})()),'spelare kan inte längre anropa contribute direkt');
+   r=await act('tok-anna','train',{b:'tra'});ok(r.ok||/inte byggd/.test(r.error),'träningshallen: '+(r.ok?'tränar':'inte byggd ännu, nekas'));
+   {const S2=glad(A).data;S2.clan='x';save(A,S2);r=await act('tok-anna','train',{b:'bib'});ok(!r.ok&&/klan/.test(r.error),'gladiatorer i klan kan inte använda anläggningen');S2.clan=null;save(A,S2)}}
   // Loggen
   ok(sumOk(A)&&sumOk(B),'summan i loggen stämmer med silvret efter alla handlingar');
   ok(+q1(`select count(*) from public.ledger where user_id='${A}' and source='server' and actor='apply_fight' and ref like 'act:%'`)>=8,'serverns handlingar loggas med källa, funktion och request_id');
