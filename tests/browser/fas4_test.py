@@ -89,7 +89,7 @@ with sync_playwright() as p:
     if not LAS: run2(pg, False)
     run2(pg, True)
     # Servern nekar: meddelandet visas
-    pg.evaluate("window.HARENA_CONFIG.serverhandling={haggis:true}"); pg.evaluate("(()=>{window.__h.S.form=100})()"); pg.evaluate('saveNow()'); pg.wait_for_timeout(300)
+    setS(pg, "S.form=100;S.formT=Date.now()"); pg.evaluate("window.HARENA_CONFIG.serverhandling={haggis:true}")
     pg.evaluate("window.__h.go('vardshus')"); pg.wait_for_timeout(300); pg.evaluate("document.querySelector('#hag').disabled=false"); pg.click('#hag'); pg.wait_for_timeout(700)
     ok('redan full' in pg.inner_text('body'), 'servern nekar och meddelandet visas')
     ok(not errs, 'inga JavaScript-fel' + ('' if not errs else ': ' + '; '.join(errs[:3])))

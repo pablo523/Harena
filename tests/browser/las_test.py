@@ -30,7 +30,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(); ctx = b.new_context(viewport={'width': 1100, 'height': 900}); pg = ctx.new_page()
     errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto(URL); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(400)
-    ok(len(db(pg)['protected']) == 12, 'attrappen har de låsta fälten från migrering 014')
+    ok(len(db(pg)['protected']) == 33, 'attrappen har de låsta fälten från migrering 014 och 015')
     pg.click('.bubble [data-p=medlem]'); pg.wait_for_timeout(200)
     pg.fill('#ju', 'Anna'); pg.fill('#je', 'a@t.se'); pg.fill('#jp', 'hemligt1'); pg.fill('#jp2', 'hemligt1'); pg.click('#join .btn'); pg.wait_for_timeout(600)
     create(pg, 'Anna')
@@ -50,6 +50,15 @@ with sync_playwright() as p:
         go(pg, v)
     pg.evaluate('window.__h.tick()'); pg.evaluate('saveNow()'); pg.wait_for_timeout(600)
 
+    # Egenskapspoäng
+    mutate(pg, "const g=T.gladiators.find(x=>x.user_id==='u1');g.data.pts=20;g.ver++"); pg.goto(GAME); pg.reload(); pg.wait_for_timeout(900)
+    go(pg, 'poang'); b0 = mine(pg)['data']['base'].get('str', 0)
+    pg.fill('input[data-al=str]', '15'); pg.wait_for_timeout(300); pg.click('#fsave'); pg.wait_for_timeout(900)
+    d = mine(pg)['data']; ok(d['pts'] == 5 and d['base']['str'] == b0 + 15, 'egenskapspoäng fördelas av servern')
+    # Avböj en utmaning
+    mutate(pg, "const g=T.gladiators.find(x=>x.user_id==='u1');g.data.inc=[{at:Date.now(),f:{name:'X',race:'man',lvl:1}}];g.data.pop=3;g.data.lvl=5;g.lvl=5;g.ver++"); pg.goto(GAME); pg.reload(); pg.wait_for_timeout(900)
+    go(pg, 'utmaning'); pg.click('[data-id]'); pg.wait_for_timeout(900)
+    d = mine(pg)['data']; ok(d['pop'] == 2 and not d['inc'], 'avböjd utmaning: publiken muttrar (servern drar ett i popularitet)')
     # Döden och en ny gladiator
     mutate(pg, "const g=T.gladiators.find(x=>x.user_id==='u1');g.data.dead=Date.now();g.data.gold=4321;g.dead=true;g.ver++"); pg.goto(GAME); pg.reload(); pg.wait_for_timeout(1200)
     if pg.locator('#nm').count() == 0: go(pg, 'skapa')
@@ -57,6 +66,10 @@ with sync_playwright() as p:
     d = mine(pg)['data']; ok(d['name'] == 'Bertil' and d['gold'] == 120 and d['inv'] == [], f"en ny gladiator efter döden får startvärden ({d['gold']} sm)")
     ok(pg.evaluate('window.__h.S.gold') == 120, 'webbläsaren visar samma silver som servern')
 
+    # Radera gladiatorn och skapa en ny
+    go(pg, 'info'); pg.click('#del'); pg.wait_for_timeout(200); pg.click('#dok'); pg.wait_for_timeout(900)
+    create(pg, 'Cesar'); pg.wait_for_timeout(600)
+    d = mine(pg)['data']; ok(d['name'] == 'Cesar' and d['lvl'] == 1 and sum(d['base'].values()) <= 150 and d['gold'] == 120, 'en raderad gladiator kan ersättas med en ny')
     # Admin: fuskpanelen fungerar med admin_set
     mutate(pg, "T.profiles.find(x=>x.id==='u1').is_admin=true"); pg.goto(GAME); pg.reload(); pg.wait_for_timeout(900)
     go(pg, 'fusk'); pg.click('[data-ch=g1]'); pg.wait_for_timeout(900)

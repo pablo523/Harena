@@ -15,7 +15,7 @@ const err=(uid,sql)=>{try{as(uid,sql);return ''}catch(e){return String(e.stderr)
 
 execFileSync('psql',['-h','/tmp','-p','5433','-U','postgres','-q','-c',`drop database if exists ${DB}`,'-c',`create database ${DB}`],{stdio:'ignore'});
 psql(null,join(ROOT,'tests/sql/supabase_mock.sql'));
-const migs=readdirSync(join(ROOT,'supabase/migrations')).filter(f=>/^\d{3}_.*\.sql$/.test(f)&&!/_down/.test(f)).sort();
+const migs=readdirSync(join(ROOT,'supabase/migrations')).filter(f=>/^\d{3}_.*\.sql$/.test(f)&&!/_down/.test(f)&&f<'015').sort();
 for(const f of migs)psql(null,join(ROOT,'supabase/migrations',f));
 psql(null,join(ROOT,'supabase/migrations/014_las.sql'));
 ok(true,'alla migreringar kördes, och 014 kan köras två gånger');
@@ -52,5 +52,18 @@ ok(+q1(`select coalesce(sum(delta),0) from public.ledger where user_id='${A}'`)=
 // Backa
 psql(null,join(ROOT,'supabase/migrations/014_las_down.sql'));
 r=save(A,{...g(A),gold:5});ok(g(A).gold===5,'014_las_down: fälten går att spara igen');
+
+// ---- Migrering 015: gladiatorns utveckling ----
+psql(null,join(ROOT,'supabase/migrations/014_las.sql'));psql(null,join(ROOT,'supabase/migrations/015_las2.sql'));psql(null,join(ROOT,'supabase/migrations/015_las2.sql'));
+ok(true,'015 kördes, och kan köras två gånger');
+{const before=g(A);r=save(A,{...before,lvl:60,xp:999999,pts:500,base:{...(before.base||{}),str:9999},stats:{wins:1000},hp:99999,tid:99999,school:40,race:'odo',bio:'hej'});
+ const d=g(A);ok(r.ok&&d.lvl===before.lvl&&d.xp===before.xp&&d.pts===before.pts&&JSON.stringify(d.base)===JSON.stringify(before.base)&&d.race===before.race&&d.hp===before.hp&&d.bio==='hej','grad, erfarenhet, poäng, egenskaper, ras och KP ändras inte från webbläsaren, men biografin sparas')}
+save(A,{...g(A),dead:Date.now()});
+ok(/För många/.test(err(A,`select public.save_gladiator(${ver(A)},'${JSON.stringify(glad('Fuskare',{base:{str:500}}))}'::jsonb)`)),'en ny gladiator med fler än 150 egenskapspoäng nekas');
+ok(/Ogiltig ras/.test(err(A,`select public.save_gladiator(${ver(A)},'${JSON.stringify(glad('Odöd',{race:'odo',base:{str:10}}))}'::jsonb)`)),'en ny gladiator med en ras som inte går att välja nekas');
+r=save(A,glad('Ny',{lvl:40,xp:5,pts:99,base:{str:80,hal:70},school:9,stats:{wins:5}}));
+{const d=g(A);ok(r.ok&&d.lvl===1&&d.xp===0&&d.pts===0&&d.school===1&&!d.stats.wins&&d.base.str===80,'en ny gladiator börjar på grad 1 med sina 150 poäng')}
+psql(null,join(ROOT,'supabase/migrations/015_las2_down.sql'));
+r=save(A,{...g(A),pts:3});ok(g(A).pts===3,'015_las2_down: utvecklingen går att spara igen');
 console.log(fails?`\n${fails} TEST MISSLYCKADES`:'\nALLA LÅSTESTER KLARA');
 process.exit(fails?1:0);

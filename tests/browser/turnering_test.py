@@ -94,7 +94,8 @@ with sync_playwright() as p:
     ok(next(x for x in db(pg)['tournaments'] if x['id'] == 999)['status'] == 'cancelled', 'admin kan ställa in en turnering')
 
     # Meriter
-    pg.evaluate("(()=>{const S=window.__h.S;S.lvl=31;S.merits={legend:[{t:Date.now(),n:'Legendspelen'},{t:Date.now(),n:'Legendspelen'}]}})()"); go(pg, 'info')
+    mutate(pg, "const g=T.gladiators.find(x=>x.user_id==='u1');g.data.lvl=31;g.lvl=31;g.ver++"); pg.goto(GAME); pg.reload(); pg.wait_for_timeout(900)
+    pg.evaluate("(()=>{const S=window.__h.S;S.merits={legend:[{t:Date.now(),n:'Legendspelen'},{t:Date.now(),n:'Legendspelen'}]}})()"); go(pg, 'info')
     txt = pg.inner_text('.merits')
     ok('Meriter' in txt and 'Legend' in txt and 'Veteran (grad 30)' in txt and '2' in txt, 'meriterna visas på profilen (Legend ×2, Veteran grad 30)')
 

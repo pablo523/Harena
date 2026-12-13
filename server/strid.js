@@ -102,6 +102,8 @@ const STRID={
   // Taktiken är det enda klienten får välja, och den gäller bara den här striden.
   // Standardtaktiken (S.tac/S.give, mot odjur S.btac/S.bgive) ändras inte.
   // Okända värden ignoreras.
+  // Värden utanför det tillåtna (t.ex. från en gammal sparning) rättas innan servern räknar.
+  clampS(S,k){if(!(S.hp<=k.kp))S.hp=k.kp;if(!(S.tid<=k.tidMax))S.tid=k.tidMax;if(!(S.form<=100))S.form=100;if(S.tid<0)S.tid=0},
   fightTac(S,body,beast){
     const base=beast?{p:(S.btac||S.tac).p,s:(S.btac||S.tac).s,give:S.bgive??S.give}:{p:S.tac.p,s:S.tac.s,give:S.give};
     const t=body&&body.tac;
@@ -132,7 +134,7 @@ const STRID={
       if(ctx&&'clan' in ctx)S.clanLar=ctx.clan?ctx.clan.lar:0; // lärosalen räknas av databasen (migrering 013)
       const pre=flow.pre?await flow.pre(db,body,uid):null;STRID._now=nowMs;body._uid=uid;
       const out=withRng(seed,()=>{
-        const k=calc(S);Object.assign(S,RULES.regen(S,k.kp,k.tidMax,nowMs));S.mix=S.mix.filter(m=>m.until>nowMs);
+        const k=calc(S);Object.assign(S,RULES.regen(S,k.kp,k.tidMax,nowMs));S.mix=S.mix.filter(m=>m.until>nowMs);STRID.clampS(S,k);
         const tac=STRID.fightTac(S,body,kind==='beast');
         // Gravgården sparas inte online (inte heller före fas 3), därför world:()=>null.
         const g=SPEL.ctx(S,{toast:t=>toasts.push(t),clock:STRID.clock,bLv,world:()=>null,tac});
@@ -171,7 +173,7 @@ const STRID={
       const S=SPEL.fix(JSON.parse(JSON.stringify(row.data))),toasts=[];
       const bLv=id=>((world.build||{})[id]||{}).lv||1;
       const out=withRng(seed,()=>{
-        const k=calc(S);Object.assign(S,RULES.regen(S,k.kp,k.tidMax,nowMs));S.mix=S.mix.filter(m=>m.until>nowMs);
+        const k=calc(S);Object.assign(S,RULES.regen(S,k.kp,k.tidMax,nowMs));S.mix=S.mix.filter(m=>m.until>nowMs);STRID.clampS(S,k);
         if(ctx&&'clan' in ctx)S.clanLar=ctx.clan?ctx.clan.lar:0;
         const g=SPEL.ctx(S,{toast:t=>toasts.push(t),clock:STRID.clock,bLv,world:()=>null});
         return HANDL.run(S,act,body.args||{},{now:nowMs,bLv,hour:STRID.hour(nowMs),g,world,clan:ctx&&ctx.clan});

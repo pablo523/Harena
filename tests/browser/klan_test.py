@@ -43,7 +43,8 @@ with sync_playwright() as p:
     ok(not any(i['u'] == 700 for i in S(pg)['inv']) and len(clan(pg).get('store', [])) == 1, 'lämna ett föremål i förrådet')
     tab(pg, 'forrad'); pg.locator('[data-ctake]').first.click(); pg.wait_for_timeout(900)
     ok(any(i['id'] == 'w_sva_0_0' for i in S(pg)['inv']) and len(clan(pg).get('store', [])) == 0, 'hämta föremålet från förrådet')
-    pg.evaluate("(()=>{window.__h.S.tid=50})()"); pg.evaluate('saveNow()'); pg.wait_for_timeout(300)
+    pg.evaluate("(()=>{const T=window.__mock.load();const g=T.gladiators.find(x=>x.user_id==='u1');g.data.tid=50;g.data.laddT=Date.now();g.ver++;window.__mock.store(T)})()")
+    pg.goto(GAME); pg.reload(); pg.wait_for_timeout(900)
     tab(pg, 'byggnader'); bb = pg.locator('[data-cb]').first
     if bb.count(): bb.click(); pg.wait_for_timeout(400)
     ok(pg.locator('#cbr').count() == 1, 'byggnadsformuläret visas')

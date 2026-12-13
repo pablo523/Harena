@@ -7,7 +7,20 @@ Object.assign(NET,{
  async signUp(username,email,pw){const taken=await nq(NET.sb.from('profiles').select('id').ilike('username',username).limit(1));if(taken.length)throw new Error('Profilnamnet är upptaget.');const {data,error}=await NET.sb.auth.signUp({email,password:pw,options:{data:{username}}});if(error)throw new Error(error.message);await NET.session();return data},
  async signIn(email,pw){const {error}=await NET.sb.auth.signInWithPassword({email,password:pw});if(error)throw new Error(error.message==='Invalid login credentials'?'Fel e-post eller lösenord.':error.message);return NET.session()},
  async signOut(){await NET.sb.auth.signOut();NET.user=null;NET.profile=null},
- async loadGlad(){const r=await nq(NET.sb.from('gladiators').select('data,ver').eq('user_id',NET.user.id).maybeSingle());NET.ver=r?r.ver:0;return r?r.data:null},
+ async loadGlad(){await NET.loadProt();const r=await nq(NET.sb.from('gladiators').select('data,ver').eq('user_id',NET.user.id).maybeSingle());NET.ver=r?r.ver:0;if(r)NET.keepSrv(r.data);return r?r.data:null},
+ // Låsta fält (protected_fields, migrering 014 och 015) ändras bara av servern. Webbläsaren räknar
+ // ändå fram t.ex. KP och tid lokalt för att visa dem. Vid sparning skickas därför serverns senaste
+ // värden för de fälten, så att sparningen inte ändrar dem (och inte behöver laddas om).
+ prot:null,srv:null,
+ async loadProt(){if(NET.prot)return;try{const r=await nq(NET.sb.from('protected_fields').select('key'));NET.prot=(r||[]).map(x=>x.key)}catch(e){NET.prot=[]}},
+ keepSrv(d){if(!d||!NET.prot||!NET.prot.length){NET.srv=null;return}const o={};NET.prot.forEach(k=>{if(k in d)o[k]=JSON.parse(JSON.stringify(d[k]))});NET.srv={dead:d.dead,o}},
+ payload(S){const sv=NET.srv;if(!sv||(sv.dead&&!S.dead))return S; // en ny gladiator skickas som den är (servern sätter startvärden)
+  const p={...S};NET.prot.forEach(k=>{if(k in sv.o)p[k]=sv.o[k];else delete p[k]});
+  // Bara i testerna (window.__LAS): ett låst fält som webbläsaren har ändrat på annat sätt än genom
+  // den lokala återhämtningen (KP, tid, form, mixturer) skulle gå förlorat. Det blir ett fel i testet.
+  if(window.__LAS&&!window.__lasOk){const lok=['hp','tid','form','laddT','formT','mix','sick'],bad=NET.prot.filter(k=>!lok.includes(k)&&JSON.stringify(S[k])!==JSON.stringify(sv.o[k]));
+   if(bad.length)setTimeout(()=>{throw new Error('LAS: webbläsaren ändrade '+bad.join(', '))})}
+  return p},
  // Sparning med versionskontroll. Svarar {ok, ver, ignored, data} eller {ok:false, conflict:true, ver, data}.
  // Strid på servern (Edge Function "fight"). Samma request_id används vid nytt försök,
  // så att en strid aldrig räknas två gånger om svaret går förlorat på vägen.
@@ -28,11 +41,11 @@ Object.assign(NET,{
  async tourLeave(id){const {data,error}=await NET.sb.rpc('tour_leave',{p_tid:id});if(error)throw new Error(error.message);return data},
  async tourTactic(id,tac){const {data,error}=await NET.sb.rpc('tour_tactic',{p_tid:id,p_tac:tac});if(error)throw new Error(error.message);return data},
  async tourCancel(id){const {data,error}=await NET.sb.rpc('tour_cancel',{p_tid:id});if(error)throw new Error(error.message);return data},
- async saveGlad(S){const {data,error}=await NET.sb.rpc('save_gladiator',{expected_ver:NET.ver,payload:S});if(error)throw new Error(error.message);return data},
+ async saveGlad(S){const pl=NET.payload(S);NET.sent=JSON.parse(JSON.stringify(pl));const {data,error}=await NET.sb.rpc('save_gladiator',{expected_ver:NET.ver,payload:pl});if(error)throw new Error(error.message);return data},
  // Sista sparningen när sidan stängs. keepalive gör att webbläsaren inte avbryter den (gäller bara mindre än 64 kB).
- saveGladOnClose(S){const c=window.HARENA_CONFIG||{};if(!NET.token||!c.url)return false;const body=JSON.stringify({expected_ver:NET.ver,payload:S});
+ saveGladOnClose(S){const c=window.HARENA_CONFIG||{};if(!NET.token||!c.url)return false;const body=JSON.stringify({expected_ver:NET.ver,payload:NET.payload(S)});
   try{fetch(c.url+'/rest/v1/rpc/save_gladiator',{method:'POST',keepalive:body.length<63000,headers:{apikey:c.key,Authorization:'Bearer '+NET.token,'Content-Type':'application/json'},body});return true}catch(e){return false}},
- async deleteGlad(){const r=await nq(NET.sb.from('gladiators').delete().eq('user_id',NET.user.id));NET.ver=0;return r},
+ async deleteGlad(){NET.srv=null;const r=await nq(NET.sb.from('gladiators').delete().eq('user_id',NET.user.id));NET.ver=0;return r},
  async others(lo,hi){return nq(NET.sb.from('gladiators').select('user_id,name,race,lvl,wins,losses,clan,updated_at,data').neq('user_id',NET.user.id).eq('dead',false).gte('lvl',lo).lte('lvl',hi).order('updated_at',{ascending:false}).limit(25))},
  // Sök gladiator: filter på namn, grad, ras, utan klan och online. 25 per sida.
  async search2(f){let q=NET.sb.from('gladiators').select('user_id,name,race,lvl,wins,losses,clan,updated_at').eq('dead',false).gte('lvl',f.lo||1).lte('lvl',f.hi||100);

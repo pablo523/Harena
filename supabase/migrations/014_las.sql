@@ -54,7 +54,11 @@ begin
     if coalesce(expected_ver, 0) <> 0 then
       return jsonb_build_object('ok', false, 'conflict', true, 'ver', 0, 'data', null);
     end if;
-    payload := public.harena_start(payload);
+    merged := public.harena_start(payload);
+    for k in select key from public.protected_fields loop
+      if (payload -> k) is distinct from (merged -> k) then ign := ign || k; end if;
+    end loop;
+    payload := merged;
     insert into public.gladiators (user_id, name, race, lvl, wins, losses, pop, dead, data, ver, updated_at)
     values (uid, nm, rc,
             greatest(1, coalesce((payload ->> 'lvl')::int, 1)),
@@ -63,7 +67,8 @@ begin
             coalesce((payload ->> 'pop')::int, 0),
             public.harena_dead(payload),
             payload, 1, now());
-    return jsonb_build_object('ok', true, 'ver', 1, 'ignored', '[]'::jsonb, 'data', null);
+    return jsonb_build_object('ok', true, 'ver', 1, 'ignored', to_jsonb(ign),
+                              'data', case when cardinality(ign) > 0 then payload else null end);
   end if;
 
   if g.ver <> expected_ver then
@@ -74,7 +79,7 @@ begin
   if public.harena_dead(g.data) and not public.harena_dead(payload) then
     merged := public.harena_start(payload);
     for k in select key from public.protected_fields loop
-      if payload ? k and (payload -> k) is distinct from (merged -> k) then ign := ign || k; end if;
+      if (payload -> k) is distinct from (merged -> k) then ign := ign || k; end if;
     end loop;
   else
   merged := payload;

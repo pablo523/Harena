@@ -5,7 +5,7 @@
 (function(){
   const KEY='__mockdb';
   const blank=()=>({seq:1,users:[],profiles:[],gladiators:[],notices:[],letters:[],threads:[],posts:[],news:[],votes:[],
-    world:[{id:1,data:{}}],clans:[],auctions:[],team_games:[],challenges:[],protected:window.__LAS?['gold','bank','inv','eq','mats','job','proj','adv','evDone','tgClaimed','chal','ctrainT']:[],log:[],tournaments:[],tournament_signups:[]});
+    world:[{id:1,data:{}}],clans:[],auctions:[],team_games:[],challenges:[],protected:window.__LAS?['gold','bank','inv','eq','mats','job','proj','adv','evDone','tgClaimed','chal','ctrainT','xp','lvl','pts','base','static','stats','school','pop','race','hp','tid','form','sick','laddT','formT','pets','petOn','mix','cd','travel','nu']:[],log:[],tournaments:[],tournament_signups:[]});
   const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))||blank()}catch(e){return blank()}};
   const store=T=>localStorage.setItem(KEY,JSON.stringify(T));
   const sessKey='__mocksess';
@@ -34,7 +34,7 @@
   const DENY={gladiators:['insert','upsert','update'],clans:['insert','upsert','update','delete'],team_games:['update','upsert'],write_log:['insert','update','delete']};
   P.then=function(res,rej){const T=load();let out,err=null;
     if((DENY[this.t]||[]).includes(this.op)){err={message:'permission denied for table '+this.t}}
-    else{let rows=T[this.t]||(T[this.t]=[]);
+    else{let rows=this.t==='protected_fields'?(T.protected||[]).map(key=>({key})):(T[this.t]||(T[this.t]=[]));
     if(this.op==='insert'){
       if(this.t==='notices'&&this.rows.some(r=>r.kind!=='info'||r.gold||r.from_user!==uid()))err={message:'new row violates row-level security policy for table "notices"'};
       else{const defs=this.t==='team_games'?{status:'open',chat:[],report:null,result:null}:{};const added=this.rows.map(r=>({id:pk[this.t]?undefined:T.seq++,created_at:nowIso(),ver:0,...defs,...r}));rows.push(...added);out=added}}
@@ -51,18 +51,21 @@
     save_gladiator(T,{expected_ver,payload}){if(!uid())throw 'Inte inloggad';if(!payload.name||!payload.race)throw 'Namn eller ras saknas';
       const g=T.gladiators.find(x=>x.user_id===uid());
       if(!g){if((expected_ver||0)!==0)return {ok:false,conflict:true,ver:0,data:null};
+        let ins=[];if(T.protected.length){const nowms=Date.now(),ST={gold:120,bank:0,inv:[],eq:{},mats:{},job:null,proj:null,adv:null,evDone:[],tgClaimed:[],chal:{},ctrainT:0,xp:0,lvl:1,pts:0,static:{},stats:{},school:1,pop:0,sick:0,form:100,laddT:nowms,formT:nowms,pets:[],petOn:null,mix:[],cd:{},travel:{},nu:1};
+          payload=clone(payload);T.protected.forEach(k=>{if(k in ST){if(JSON.stringify(payload[k])!==JSON.stringify(ST[k]))ins.push(k);payload[k]=clone(ST[k])}})}
         T.gladiators.push({user_id:uid(),name:payload.name,race:payload.race,lvl:payload.lvl||1,wins:(payload.stats||{}).wins||0,losses:(payload.stats||{}).loss||0,dead:!!payload.dead,data:payload,ver:1,updated_at:nowIso(),clan:null});
-        T.log.push({user:uid(),source:'client',changed:Object.keys(payload)});return {ok:true,ver:1,ignored:[],data:null}}
+        T.log.push({user:uid(),source:'client',changed:Object.keys(payload)});return {ok:true,ver:1,ignored:ins,data:ins.length?clone(payload):null}}
       if(g.ver!==expected_ver)return {ok:false,conflict:true,ver:g.ver,data:g.data};
-      let merged=clone(payload);const ign=[];
+      let merged=clone(payload);const ign=[],wasNew=!!(g.data.dead&&!payload.dead);
       // Som migrering 014: en ny gladiator (den gamla är död) får startvärden i skyddade fält.
-      const START={gold:120,bank:0,inv:[],eq:{},mats:{},job:null,proj:null,adv:null,evDone:[],tgClaimed:[],chal:{},ctrainT:0};
-      if(g.data.dead&&!payload.dead)T.protected.forEach(k=>{if(k in START){if(payload[k]!==undefined&&JSON.stringify(payload[k])!==JSON.stringify(START[k]))ign.push(k);merged[k]=clone(START[k])}});
+      const nowms=Date.now(),START={gold:120,bank:0,inv:[],eq:{},mats:{},job:null,proj:null,adv:null,evDone:[],tgClaimed:[],chal:{},ctrainT:0,xp:0,lvl:1,pts:0,static:{},stats:{},school:1,pop:0,sick:0,form:100,laddT:nowms,formT:nowms,pets:[],petOn:null,mix:[],cd:{},travel:{},nu:1};
+      // (laddT, formT och born får serverns klocka; skillnader där räknas inte som fusk i testet)
+      if(g.data.dead&&!payload.dead)T.protected.forEach(k=>{if(k in START){if(JSON.stringify(payload[k])!==JSON.stringify(START[k]))ign.push(k);merged[k]=clone(START[k])}});
       else T.protected.forEach(k=>{if(JSON.stringify(payload[k])!==JSON.stringify(g.data[k])){ign.push(k);merged=keep(merged,g.data,k)}});
       Object.assign(g,{name:merged.name,race:merged.race,lvl:merged.lvl||1,wins:(merged.stats||{}).wins||0,losses:(merged.stats||{}).loss||0,dead:!!merged.dead,data:merged,ver:g.ver+1,updated_at:nowIso()});
       T.log.push({user:uid(),source:'client',ignored:ign});
       // LAS=1: varje fält som webbläsaren försöker ändra blir ett JavaScript-fel i testet.
-      if(window.__LAS&&ign.length&&!window.__lasOk)setTimeout(()=>{throw new Error('LAS: webbläsaren försökte ändra '+ign.join(', '))});
+      if(window.__LAS&&ign.length&&!window.__lasOk&&!wasNew)setTimeout(()=>{throw new Error('LAS: webbläsaren försökte ändra '+ign.join(', '))});
       return {ok:true,ver:g.ver,ignored:ign,data:ign.length?merged:null}},
     admin_set(T,{p_data}){const p=T.profiles.find(x=>x.id===uid());if(!p||!p.is_admin)throw 'Bara admin.';const g=T.gladiators.find(x=>x.user_id===uid());g.data=clone(p_data);g.lvl=p_data.lvl||g.lvl;g.ver++;return {ok:true,ver:g.ver,data:clone(g.data)}},
     claim_notice(T,{nid}){const n=T.notices.find(x=>x.id===nid&&x.user_id===uid()&&!x.seen);if(!n)return null;n.seen=true;return n},

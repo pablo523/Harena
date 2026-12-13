@@ -36,7 +36,7 @@ function newGlad(name,o={}){
 }
 // Testerna sätter upp gladiatorer direkt i databasen (skyddade fält, migrering 014, går inte att spara från klienten).
 const put=(uid,S)=>psql(`update public.gladiators set data='${JSON.stringify(S).replace(/'/g,"''")}'::jsonb, lvl=${S.lvl||1}, ver=ver+1 where user_id='${uid}'`);
-const save0=(uid,S)=>{const ver=+(q1(`select coalesce((select ver from public.gladiators where user_id='${uid}'),0)`)||0);as(uid,`select public.save_gladiator(${ver},'${JSON.stringify(S).replace(/'/g,"''")}'::jsonb)`)};
+const save0=(uid,S)=>psql(`insert into public.gladiators(user_id,name,race,lvl,data,ver) values ('${uid}','${S.name}','${S.race}',${S.lvl||1},'${JSON.stringify(S).replace(/'/g,"''")}'::jsonb,1)`);
 const g=uid=>JSON.parse(q1(`select data from public.gladiators where user_id='${uid}'`));
 const refill=uid=>{const S=g(uid);S.sick=0;const k=K.calc(S);S.hp=k.kp;S.tid=k.tidMax;save(uid,S)};
 save0(A,newGlad('Anna'));save0(B,newGlad('Bertil'));save0(C,newGlad('Cesar',{lvl:3}));

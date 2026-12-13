@@ -31,10 +31,12 @@ const onlineGame=()=>NET.on&&NET.user&&S&&mode==='game';let dirtyN=0;
 let saveP=Promise.resolve(),saveQueued=false;
 function saveNow(){clearTimeout(saveT);saveT=null;if(!onlineGame())return Promise.resolve();if(saveQueued)return saveP;saveQueued=true;
  saveP=saveP.then(async()=>{saveQueued=false;if(!onlineGame())return;try{applySave(await NET.saveGlad(S))}catch(e){console.warn('sparning',e)}});return saveP}
-function takeServer(d){S=fix(d);if(DB.cur&&DB.acc[DB.cur])DB.acc[DB.cur].g=S;try{localStorage.setItem(DBKEY,JSON.stringify(DB))}catch(e){}}
+function takeServer(d){if(NET.on)NET.keepSrv(d);S=fix(d);if(DB.cur&&DB.acc[DB.cur])DB.acc[DB.cur].g=S;try{localStorage.setItem(DBKEY,JSON.stringify(DB))}catch(e){}}
 function redraw(){if(mode==='game'&&!busy){try{chrome();(VIEWS[view]||VIEWS.info)()}catch(e){go('info')}}}
 function applySave(r){if(!r)return;
- if(r.ok){NET.ver=r.ver;if(BC)BC.postMessage({uid:NET.user.id,ver:r.ver});if(r.data&&r.ignored&&r.ignored.length){takeServer(r.data);console.warn('Servern ignorerade',r.ignored);redraw()}return}
+ if(r.ok){NET.ver=r.ver;if(BC)BC.postMessage({uid:NET.user.id,ver:r.ver});if(r.data&&r.ignored&&r.ignored.length){takeServer(r.data);console.warn('Servern ignorerade',r.ignored);redraw()}
+  else if(!NET.srv||NET.srv.dead)NET.keepSrv(NET.sent||S); // ny gladiator: det som sparades är serverns läge
+  return}
  if(r.conflict){if(!r.data){NET.ver=0;saveNow();return}NET.ver=r.ver;takeServer(r.data);toast('Spelet är öppet i en annan flik eller enhet. Senaste läget har laddats.');redraw()}}
 const BC='BroadcastChannel' in window?new BroadcastChannel('harena'):null;
 // En annan flik har sparat: läs in serverns läge. Har den här fliken hunnit ändra något under tiden
@@ -422,7 +424,7 @@ VIEWS.poang=function(){if(!S.pts){alloc={};return go('egenskaper')}const k=K(),r
  $$('[data-q]').forEach(b=>b.onclick=()=>toast(`${nm[b.dataset.q]}: ${desc[b.dataset.q]}`));
  liveNum('[data-al]',i=>{const x=i.dataset.al;alloc[x]=clamp(parseInt(i.value.replace(/\D/g,''))||0,0,left+(alloc[x]||0));go('poang');return `[data-al="${x}"]`});
  $('#fundo').onclick=()=>{alloc={};go('poang')};
- $('#fsave').onclick=()=>{const k0=K().kp;let n=0;for(const x in alloc){S.base[x]=(S.base[x]||0)+alloc[x];n+=alloc[x]}S.pts-=n;S.hp+=Math.max(0,K().kp-k0);alloc={};save();toast(`${n} poäng placerade.`);go(S.pts?'poang':'egenskaper')}};
+ $('#fsave').onclick=()=>{const al={...alloc};doAct('alloc',{alloc:al},null,()=>{alloc={};go(S.pts?'poang':'egenskaper')})}};
 VIEWS.egenskaper=function(){const k=K(),r=race(S.race),ag=ageMods(S);
  for(const x in alloc)if(!alloc[x])delete alloc[x];if(Object.values(alloc).reduce((a,b)=>a+b,0)>S.pts)alloc={};
  const used=Object.values(alloc).reduce((a,b)=>a+b,0),left=S.pts-used;
@@ -453,7 +455,7 @@ VIEWS.egenskaper=function(){const k=K(),r=race(S.race),ag=ageMods(S);
  $$('[data-dn]').forEach(b=>b.onclick=()=>{const x=b.dataset.dn;alloc[x]=Math.max(0,(alloc[x]||0)-1);go('egenskaper')});
  liveNum('[data-al]',i=>{const x=i.dataset.al;alloc[x]=clamp(parseInt(i.value.replace(/\D/g,''))||0,0,left+(alloc[x]||0));go('egenskaper');return `[data-al="${x}"]`});
  const fu=$('#fundo');if(fu)fu.onclick=()=>{alloc={};go('egenskaper')};
- const fs=$('#fsave');if(fs)fs.onclick=()=>{const k0=K().kp;let n=0;for(const x in alloc){S.base[x]=(S.base[x]||0)+alloc[x];n+=alloc[x]}S.pts-=n;S.hp+=Math.max(0,K().kp-k0);alloc={};save();toast(`${n} poäng fördelade.`);go('egenskaper')}};
+ const fs=$('#fsave');if(fs)fs.onclick=()=>{const al={...alloc};doAct('alloc',{alloc:al},null,()=>{alloc={};go('egenskaper')})}};
 const SLOTN={main:'Vapenhand',off:'Sköldhand',huv:'Huvud',axl:'Axlar',bro:'Bröst',han:'Händer',ben:'Ben',fot:'Fötter',man:'Mantel',hal:'Halsband',rin:'Ring',arm:'Armband',amu:'Amulett',orn:'Ornament'};
 function fitsSlot(t,slot){if(slot==='main')return t.cat==='weapon';if(slot==='off'){const m=tpl(invOf(S.eq.main));if(m&&m.two)return false;return t.cat==='shield'||(t.cat==='weapon'&&t.offOk)}if(t.cat==='armor')return t.slot===slot;if(t.cat==='acc')return t.slot===slot;return false}
 VIEWS.utrustning=function(){const k=K();
@@ -516,7 +518,7 @@ VIEWS.slump=function(){if(!exam())return render(P(lockExam(),'Slumpduell'));
  render(P(`<div class="pimg wide band keep sd">${HB_AUTO('bilder/slumpduell-start.png','pimgi',duelArt())}</div><p>Utmana ödet och möt en slumpvald motståndare. Gör dina taktiska inställningar inför strid.</p>${tacForm('Sök motståndare',`<label for="mx">Maxgrad:</label><select id="mx" style="width:auto">${opt(Array.from({length:6},(_,i)=>[S.lvl+i,S.lvl+i]),sel.max||S.lvl+1)}</select>`)}`,'Slumpduell'));bindTac();$('#mx').onchange=e=>sel.max=+e.target.value;$('#tgo').onclick=()=>{if(!canFight())return;sel.found=1;go('slump')}};
 VIEWS.utmaning=function(){if(!exam())return render(P(lockExam(),'Utmaningar'));if(!sel.foes||sel.foesLv!==S.lvl){sel.foesLv=S.lvl;sel.foes=[-2,-1,0,0,1,2,3].map(d=>genGlad(clamp(S.lvl+d,1,60)))}
  const inc=S.inc||[];render(P(`${pImg('bilder/utmaningar.png','wide band')}${inc.length?`<h4 style="margin-top:0">Du har blivit utmanad!</h4><table class="t"><tbody>${inc.map((x,i)=>`<tr><td><b class="e">${esc(x.f.name)}</b> utmanar dig</td><td>${race(x.f.race).n}</td><td class="n">grad ${x.f.lvl}</td><td class="small">${clock(x.at)}</td><td class="n"><button class="btn" data-ia="${i}">Anta</button> <button class="btn" data-id="${i}">Avböj</button></td></tr>`).join('')}</tbody></table><br>`:''}<p>Gladiatorer som söker strid. Välj själv vem du utmanar.</p><table class="t"><thead><tr><th>Namn</th><th>Ras</th><th class="n">Grad</th><th>Vapen</th><th></th></tr></thead><tbody>${sel.foes.map((f,i)=>`<tr><td class="e">${esc(f.name)}</td><td>${race(f.race).n}</td><td class="n">${f.lvl}</td><td>${ITEMS[f.eq.main.id].n}${f.eq.off?' + '+ITEMS[f.eq.off.id].n.toLowerCase():''}</td><td class="n"><button class="btn" data-f="${i}">Utmana</button></td></tr>`).join('')}</tbody></table>${tacForm('Nya utmanare')}`,'Utmaningar'));bindTac();
- $$('[data-ia]').forEach(b=>b.onclick=()=>{const i=+b.dataset.ia,local=()=>{const x=S.inc.splice(i,1)[0];save();hdrIcons();duel(x.f,'pvp','utmaning',{title:'Utmaning från '+x.f.name})};if(serverFlow('gen')){if(canFight())serverFight('gen','utmaning',{src:'inc',i},local)}else local()});$$('[data-id]').forEach(b=>b.onclick=()=>{S.inc.splice(+b.dataset.id,1);S.pop=Math.max(0,(S.pop||0)-1);save();hdrIcons();toast('Du avböjde utmaningen. Publiken muttrar.');go('utmaning')});
+ $$('[data-ia]').forEach(b=>b.onclick=()=>{const i=+b.dataset.ia,local=()=>{const x=S.inc.splice(i,1)[0];save();hdrIcons();duel(x.f,'pvp','utmaning',{title:'Utmaning från '+x.f.name})};if(serverFlow('gen')){if(canFight())serverFight('gen','utmaning',{src:'inc',i},local)}else local()});$$('[data-id]').forEach(b=>b.onclick=()=>doAct('decline',{i:+b.dataset.id},null,()=>{hdrIcons();go('utmaning')}));
  $('#tgo').onclick=()=>{sel.foes=null;go('utmaning')};$$('[data-f]').forEach(b=>b.onclick=()=>{const f=sel.foes[+b.dataset.f];const local=()=>{sel.foes.splice(+b.dataset.f,1);duel(f,'pvp','utmaning',{title:'Utmaning mot '+f.name})};
   if(serverFlow('gen')){if(canFight())serverFight('gen','utmaning',{lvl:f.lvl,race:f.race,name:f.name},local).then(r=>{if(r&&r.ok&&sel.foes)sel.foes=sel.foes.filter(x=>x!==f)})}else local()})};
 VIEWS.lagspel=function(){if(!exam())return render(P(lockExam(),'Lagspel'));

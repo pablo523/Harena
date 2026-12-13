@@ -79,6 +79,13 @@ const HANDL={
       const lv=ctx.clan.tra||1;S.ctrainT=ctx.now;const up=ctx.g.gainXp(60*lv);return {toast:`Du tränade och fick ${60*lv} erfarenhet${up?' och steg i grad!':'.'}`}},
     // Avbryt eller avsluta ett äventyr (läget sparas på servern).
     advquit(S){S.adv=null;return {}},
+    // Fördela egenskapspoäng. a.alloc = {egenskap: poäng}.
+    alloc(S,a,ctx){const al=a.alloc;if(!al||typeof al!=='object')return {error:'Inga poäng.'};let n=0;
+      for(const k in al){const v=al[k];if(!ALLK.includes(k)||!Number.isInteger(v)||v<0)return {error:'Ogiltiga poäng.'};n+=v}
+      if(n<1)return {error:'Inga poäng.'};if(n>S.pts)return {error:'Du har inte så många poäng.'};
+      const k0=calc(S).kp;for(const k in al)S.base[k]=(S.base[k]||0)+al[k];S.pts-=n;S.hp+=Math.max(0,calc(S).kp-k0);return {toast:`${n} poäng placerade.`,info:{n}}},
+    // Avböj en utmaning: publiken muttrar.
+    decline(S,a){S.inc=S.inc||[];if(!Number.isInteger(a.i)||!S.inc[a.i])return {error:'Utmaningen finns inte längre.'};S.inc.splice(a.i,1);S.pop=Math.max(0,(S.pop||0)-1);return {toast:'Du avböjde utmaningen. Publiken muttrar.'}},
     usemix(S,a,ctx){const i=S.inv.find(x=>x.u===a.u),t=i&&ITEMS[i.id];if(!t||t.cat!=='mix')return {error:'Mixturen finns inte.'};
       if(t.req.lv>S.lvl)return {error:'För låg grad.'};S.mix=S.mix.filter(m=>m.id!==t.id);if(S.mix.length>=3)return {error:'Du kan ha högst tre mixturer aktiva samtidigt.'};
       S.mix.push({id:t.id,until:ctx.now+t.dur*60000});S.inv=S.inv.filter(x=>x!==i);return {toast:`Du dricker ${t.n.toLowerCase()}.`}},
