@@ -23,7 +23,7 @@ const glad=(n,o={})=>({name:n,race:'man',lvl:10,gold:1000,inv:[{u:1,id:'w_sva_0_
 save(A,glad('Anna'));save(B,glad('Bertil'));save(C,glad('Cesar'));
 // En notis med silver från före 010
 psql(`insert into public.notices (user_id,kind,text,gold) values ('${B}','sale','Gammal försäljning',77)`);
-psql(null,join(ROOT,'supabase/migrations/010_klan.sql'));psql(null,join(ROOT,'supabase/migrations/010_klan.sql'));
+psql(null,join(ROOT,'supabase/migrations/010_klan.sql'));psql(null,join(ROOT,'supabase/migrations/010_klan.sql'));psql(null,join(ROOT,'supabase/migrations/011_klanbygg.sql'));psql(null,join(ROOT,'supabase/migrations/011_klanbygg.sql'));
 ok(true,'migrering 010 kördes, och kan köras två gånger');
 const g=uid=>JSON.parse(q1(`select data from public.gladiators where user_id='${uid}'`));
 const clan=()=>JSON.parse(q1(`select data from public.clans where id='lejon'`));
@@ -58,6 +58,19 @@ r=J(B,`select public.clan_store_put('lejon',1)`);ok(r.ok&&!g(B).inv.some(i=>i.u=
  as(A,`select public.clan_update('lejon',${c.ver},'${JSON.stringify(d).replace(/'/g,"''")}'::jsonb)`);ok(clan().store.length===1&&clan().taxPaid[B],'clan_update kan inte längre ändra förrådet eller skatten')}
 r=J(A,`select public.clan_store_take('lejon',0)`);ok(r.ok&&g(A).inv.some(i=>i.id==='w_sva_0_0'&&i.u>=3)&&clan().store.length===0,'hämta från förrådet: föremålet flyttas till gladiatorn');
 r=J(A,`select public.clan_store_take('lejon',0)`);ok(!r.ok,'samma föremål kan inte hämtas två gånger');
+// Klanbyggnader och gruva (011)
+{const S=g(B);S.tid=100;S.gold=5000;save(B,S);
+ r=J(B,`select public.clan_work('lejon','for',60,0)`);ok(r.ok&&g(B).tid===40&&clan().build.for.r===60,'arbete: rundorna dras och byggnaden växer');
+ r=J(B,`select public.clan_work('lejon','sov',0,700)`);ok(r.ok&&g(B).gold===4300&&clan().build.sov.sm===700,'silver till en byggnad dras från gladiatorn');
+ r=J(B,`select public.clan_work('lejon','sov',0,5000)`);ok(r.ok&&clan().build.sov.sm===800&&g(B).gold===4200,'man betalar aldrig mer än vad som saknas');
+ psql(`update public.gladiators set data=jsonb_set(data,'{tid}','2000') where user_id='${B}'`);
+ r=J(B,`select public.clan_work('lejon','sov',2000,0)`);ok(r.ok&&r.lv===2&&clan().build.sov.lv===2&&clan().build.sov.r===0,'när kraven är uppfyllda byggs den ut en nivå');
+ r=J(B,`select public.clan_work('lejon','fusk',10,0)`);ok(!r.ok,'okänd byggnad nekas');
+ r=J(C,`select public.clan_work('lejon','for',10,0)`);ok(!r.ok,'bara medlemmar kan arbeta');
+ const b0=clan().bank;const m=+as(B,`select public.clan_mine('lejon')`);ok(m===60&&clan().bank===b0+60,'gruvan ger 60 sm per nivå till kassan');
+ ok(+as(A,`select public.clan_mine('lejon')`)===0&&clan().bank===b0+60,'gruvan ger bara silver en gång per dag');
+ const c=JSON.parse(q1(`select json_build_object('ver',ver,'data',data) from public.clans where id='lejon'`));const d=c.data;d.build.sov.lv=8;d.mineDay='x';
+ as(A,`select public.clan_update('lejon',${c.ver},'${JSON.stringify(d).replace(/'/g,"''")}'::jsonb)`);ok(clan().build.sov.lv===2&&clan().mineDay!=='x','clan_update kan inte längre ändra byggnaderna eller gruvan')}
 ok([A,B,C].every(sumOk),'summan i loggen stämmer med silvret för alla');
 console.log(fails?`\n${fails} TEST MISSLYCKADES`:'\nALLA KLANTESTER KLARA');
 process.exit(fails?1:0);

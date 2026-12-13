@@ -75,6 +75,9 @@
       c.data.taxPaid[uid()]=day;const n=Math.min(500,Math.floor(g.data.gold*(c.data.tax||0)/100));g.data.gold-=n;g.ver++;c.data.bank=(c.data.bank||0)+n;c.ver++;return {ok:true,ver:g.ver,data:clone(g.data),paid:n}},
     clan_store_put(T,{cid,p_u}){const c=T.clans.find(x=>x.id===cid),g=T.gladiators.find(x=>x.user_id===uid());const it=g.data.inv.find(i=>i.u===p_u);if(!it)return {ok:false,error:'Föremålet finns inte.'};if(Object.values(g.data.eq).includes(p_u))return {ok:false,error:'Du bär föremålet.'};
       g.data.inv=g.data.inv.filter(i=>i!==it);g.ver++;c.data.store=[...(c.data.store||[]),{id:it.id,ench:it.ench||[],by:g.data.name}];c.ver++;return {ok:true,ver:g.ver,data:clone(g.data)}},
+    clan_work(T,{cid,b,p_r,p_sm}){const c=T.clans.find(x=>x.id===cid),g=T.gladiators.find(x=>x.user_id===uid());c.data.build??={};const p=c.data.build[b]||(c.data.build[b]={lv:1,r:0,sm:0});
+      const rr=Math.min(p_r,g.data.tid),ss=Math.min(p_sm,g.data.gold);g.data.tid-=rr;g.data.gold-=ss;g.ver++;p.r+=rr;p.sm+=ss;c.ver++;return {ok:true,ver:g.ver,data:clone(g.data),lv:p.lv}},
+    clan_mine(T,{cid}){return 0},
     clan_store_take(T,{cid,idx}){const c=T.clans.find(x=>x.id===cid),g=T.gladiators.find(x=>x.user_id===uid());const it=(c.data.store||[])[idx];if(!it)return {ok:false,error:'Föremålet finns inte längre.'};
       c.data.store.splice(idx,1);c.ver++;g.data.inv.push({u:g.data.nu++,id:it.id,ench:it.ench||[]});g.ver++;return {ok:true,ver:g.ver,data:clone(g.data)}},
     clan_create(T,{cid,cname,cmotto}){if(T.gladiators.find(g=>g.user_id===uid()).clan)throw 'Du är redan med i en klan';T.clans.push({id:cid,name:cname,motto:cmotto,leader:uid(),created_at:nowIso(),data:{allowApps:true,bank:0,tax:0},ver:0});const gg=T.gladiators.find(g=>g.user_id===uid());gg.clan=cid;if(gg.data.gold<200)throw 'Det kostar 200 silvermynt att grunda en klan';gg.data.gold-=200;gg.ver++;return null},

@@ -27,7 +27,8 @@ Alla filer körs i Supabase: **SQL Editor → New query**, klistra in hela filen
 9. `migrations/008_auktioner.sql` – auktioner mellan spelare i databasen (bud, utköp, tillbakadragning, avslut efter sluttid). Ingen funktion behöver läggas in.
 10. `migrations/009_byggnader.sql` – stadsbyggnader och träning på servern; stänger `contribute` för spelare. Kräver att funktionen `fight` läggs in på nytt.
 11. `migrations/010_klan.sql` – klanens silver och förråd i databasen (skänk, skatt, utbetalning, förråd, grunda klan). Notiser kan inte längre ge silver. Ingen funktion behöver läggas in.
-12. Servern används först när flödet slås på i `config.js` (`serverstrid`).
+12. `migrations/011_klanbygg.sql` – klanbyggnader och gruvan i databasen. Ingen funktion behöver läggas in.
+13. Servern används först när flödet slås på i `config.js` (`serverstrid`).
 
 Backa: sätt `serverstrid:{}` i `config.js`, kör `migrations/001_strider_down.sql` och ta bort funktionen.
 

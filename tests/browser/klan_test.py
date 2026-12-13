@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 src = open(os.path.join(ROOT, 'index.html'), encoding='utf-8').read()
 page = re.sub(r'<script src="vendor/supabase/supabase\.js[^"]*"></script>', '<script src="tests/browser/mock-supabase.js"></script>', src)
-page = re.sub(r'(<script src="config\.js[^"]*"></script>)', r'\1\n<script>HARENA_CONFIG.serverhandling={};HARENA_CONFIG.serverklan=true</script>', page)
+page = re.sub(r'(<script src="config\.js[^"]*"></script>)', r'\1\n<script>HARENA_CONFIG.serverhandling={};HARENA_CONFIG.serverklan=true;HARENA_CONFIG.serverklanbygg=true</script>', page)
 open(os.path.join(ROOT, '_mockB.html'), 'w', encoding='utf-8').write(page)
 URL = 'file://' + os.path.join(ROOT, '_mockB.html'); GAME = URL + '#spel'
 fails = []
@@ -40,6 +40,13 @@ with sync_playwright() as p:
     ok(not any(i['u'] == 700 for i in S(pg)['inv']) and len(clan(pg).get('store', [])) == 1, 'lämna ett föremål i förrådet')
     tab(pg, 'forrad'); pg.locator('[data-ctake]').first.click(); pg.wait_for_timeout(900)
     ok(any(i['id'] == 'w_sva_0_0' for i in S(pg)['inv']) and len(clan(pg).get('store', [])) == 0, 'hämta föremålet från förrådet')
+    pg.evaluate("(()=>{window.__h.S.tid=50})()"); pg.evaluate('saveNow()'); pg.wait_for_timeout(300)
+    tab(pg, 'byggnader'); bb = pg.locator('[data-cb]').first
+    if bb.count(): bb.click(); pg.wait_for_timeout(400)
+    ok(pg.locator('#cbr').count() == 1, 'byggnadsformuläret visas')
+    if pg.locator('#cbr').count():
+        pg.fill('#cbr', '30'); pg.click('#cbw'); pg.wait_for_timeout(900)
+        ok(S(pg)['tid'] == 20 and any(v.get('r', 0) == 30 for v in (clan(pg).get('build') or {}).values()), 'arbete på en klanbyggnad: rundorna dras')
     ok(json.dumps(S(pg), sort_keys=True) == json.dumps(me(pg)['data'], sort_keys=True), 'webbläsaren och databasen stämmer')
     ok(not errs, 'inga JavaScript-fel' + ('' if not errs else ': ' + '; '.join(errs[:3])))
     b.close()
