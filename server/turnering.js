@@ -69,7 +69,7 @@ const TURN={
         }
         R.rounds.push(round);left=next;
       }
-      const win=left[0];R.winner=tag(win);R.teams=units.map(info);
+      const win=left[0];R.winner=tag(win);R.winUids=win.filter(m=>m.p).map(m=>m.p.uid);R.teams=units.map(info);
       // Prispotten: avgifterna plus arrangörens pott. 70 % till segraren, 30 % till tvåan.
       const pot=alive.reduce((a,p)=>a+p.fee,0)+(t.pot_extra||0);R.pot=pot;
       const share=(u,amount)=>{const real=u.filter(m=>m.p&&!m.p.S.dead);if(!real.length)return 0;const each=Math.floor(amount/real.length);real.forEach(m=>{m.p.S.gold=(m.p.S.gold||0)+each});return each};

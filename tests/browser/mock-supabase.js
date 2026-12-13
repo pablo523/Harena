@@ -133,7 +133,14 @@
     tour_leave(T,{p_tid}){const t=T.tournaments.find(x=>x.id===p_tid),g=T.gladiators.find(x=>x.user_id===uid());if(t.death)return {ok:false,error:'En dödsmatch går inte att lämna.'};
       const i=T.tournament_signups.findIndex(x=>x.tournament_id===p_tid&&x.user_id===uid());if(i<0)return {ok:false,error:'Du är inte anmäld.'};const s=T.tournament_signups.splice(i,1)[0];g.data.gold+=s.fee;g.ver++;return {ok:true,ver:g.ver,data:clone(g.data)}},
     tour_tactic(T,{p_tid,p_tac}){const s=T.tournament_signups.find(x=>x.tournament_id===p_tid&&x.user_id===uid());if(!s)return {ok:false,error:'Du är inte anmäld.'};s.tac={p:p_tac.p,s:p_tac.s,give:p_tac.give};return {ok:true}},
-    tour_cancel(T,{p_tid}){const t=T.tournaments.find(x=>x.id===p_tid);T.tournament_signups.filter(x=>x.tournament_id===p_tid).forEach(s=>{const g=T.gladiators.find(x=>x.user_id===s.user_id);g.data.gold+=s.fee;g.ver++});t.status='cancelled';t.result={cancelled:'Inställd av arrangören'};return true},
+    bet_place(T,{p_tid,p_pick,p_amount}){const t=T.tournaments.find(x=>x.id===p_tid);if(!t||t.status!=='open')return {ok:false,error:'Turneringen är inte öppen.'};
+      if(Date.now()>Date.parse(t.starts_at)-11*60000)return {ok:false,error:'Vadslagningen har stängt.'};
+      if(!T.tournament_signups.some(x=>x.tournament_id===p_tid&&x.user_id===p_pick))return {ok:false,error:'Gladiatorn är inte anmäld till turneringen.'};
+      const g=T.gladiators.find(x=>x.user_id===uid());if(!(p_amount>=1))return {ok:false,error:'Ange en insats.'};if((g.data.gold||0)<p_amount)return {ok:false,error:'Du har inte så mycket silver.'};
+      g.data.gold-=p_amount;g.ver++;(T.bets??=[]).push({id:T.seq++,tournament_id:p_tid,user_id:uid(),pick:p_pick,amount:p_amount,payout:null});return {ok:true,ver:g.ver,data:clone(g.data)}},
+    bet_pool(T,{p_tid}){const b=(T.bets||[]).filter(x=>x.tournament_id===p_tid),per={};b.forEach(x=>per[x.pick]=(per[x.pick]||0)+x.amount);
+      return {total:b.reduce((a,x)=>a+x.amount,0),per,mine:b.filter(x=>x.user_id===uid()).map(x=>({pick:x.pick,amount:x.amount,payout:x.payout}))}},
+    tour_cancel(T,{p_tid}){const t=T.tournaments.find(x=>x.id===p_tid);T.tournament_signups.filter(x=>x.tournament_id===p_tid).forEach(s=>{const g=T.gladiators.find(x=>x.user_id===s.user_id);g.data.gold+=s.fee;g.ver++});t.status='cancelled';t.result={cancelled:'Inställd av arrangören'};betSettle(T,t);return true},
     tg_finish(T,{gid,rep,res}){const g=T.team_games.find(x=>x.id===gid);if(g.host!==uid())throw 'Bara värden kan starta lagspelet';if(g.status!=='open')return clone(g);Object.assign(g,{status:'done',report:rep,result:res,done_at:nowIso()});g.ver++;return clone(g)}
   };
   const clanOf=(T,u)=>{const g=T.gladiators.find(x=>x.user_id===u);const c=g&&g.clan&&T.clans.find(x=>x.id===g.clan);return c?{id:c.id,lar:((c.data.build||{}).lar||{}).lv||1,tra:((c.data.build||{}).tra||{}).lv||1}:null};
@@ -147,6 +154,15 @@
       if(m.used>=m.tries)return {ok:false,error:'Inga försök kvar.'};if(now-((m.by||{})[u]||0)<864e5)return {ok:false,error:'Du har redan attackerat i dag.'};
       m.hp=Math.max(0,m.hp-Math.max(0,ops.monHit.dealt));m.used++;m.by={...(m.by||{}),[u]:now};if(m.hp<=0){killed=true;d.bank=(d.bank||0)+m.rw;log(`${m.n} är besegrat! Kassan fick ${m.rw} silvermynt`)}}
     (ops.log||[]).forEach(log);c.ver++;store(T);window.__clanOps=[...(window.__clanOps||[]),ops];return {ok:true,killed}};
+  // Vadslagning (migrering 017): samma regler som harena_bets_settle.
+  const betSettle=(T,t)=>{const bets=(T.bets||[]).filter(b=>b.tournament_id===t.id&&b.payout==null);if(!bets.length)return;
+    const add=(u,n)=>{const g=T.gladiators.find(x=>x.user_id===u);if(g){g.data.gold=(g.data.gold||0)+n;g.ver++}};
+    const note=(u,text)=>T.notices.push({id:T.seq++,user_id:u,kind:'info',text,gold:0,seen:false,created_at:nowIso()});
+    const R=t.result||{},win=R.winUids||[],players=(R.players||[]).map(x=>x.uid);
+    bets.forEach(b=>{if(t.status==='cancelled'||!players.includes(b.pick)){b.payout=b.amount;add(b.user_id,b.amount);note(b.user_id,`Ditt vad på ${t.name} betalades tillbaka (${b.amount} sm).`)}});
+    const left=bets.filter(b=>b.payout==null),pot=left.reduce((a,b)=>a+b.amount,0);if(!pot)return;const wins=left.filter(b=>win.includes(b.pick)).reduce((a,b)=>a+b.amount,0);
+    if(!wins){left.forEach(b=>{b.payout=b.amount;add(b.user_id,b.amount);note(b.user_id,'Ingen satsade på segraren.')});return}
+    const fee=Math.floor(pot*.05);left.forEach(b=>{if(win.includes(b.pick)){b.payout=Math.floor(b.amount*(pot-fee)/wins);add(b.user_id,b.payout);note(b.user_id,`Du vann ${b.payout} sm på vadslagningen i ${t.name}!`)}else{b.payout=0;note(b.user_id,'Du förlorade ditt vad.')}})};
   window.__mock={load,store,blank,reset(){localStorage.removeItem(KEY)}};
   window.supabase={createClient:()=>({
     from:t=>new Q(t),
@@ -168,7 +184,7 @@
           tourContext:async id=>{const T=load();const t=T.tournaments.find(x=>x.id===id);return {t:clone(t),signups:(T.tournament_signups||[]).filter(x=>x.tournament_id===id).map(s=>{const g=T.gladiators.find(x=>x.user_id===s.user_id);return {user_id:s.user_id,fee:s.fee,tac:s.tac||null,data:clone(g.data),ver:g.ver}}),world:clone((T.world[0]||{}).data||{})}},
           applyTour:async a=>{const T=load();const t=T.tournaments.find(x=>x.id===a.id);if(t.status!=='open')return {ok:true,status:t.status};
             for(const u of a.updates){const g=T.gladiators.find(x=>x.user_id===u.user_id);if(g.ver!==u.ver)return {ok:false,conflict:true}}
-            for(const u of a.updates){const g=T.gladiators.find(x=>x.user_id===u.user_id);g.data=clone(u.data);g.ver++}t.status=a.status;t.result=a.result;store(T);return {ok:true,status:a.status}}};
+            for(const u of a.updates){const g=T.gladiators.find(x=>x.user_id===u.user_id);g.data=clone(u.data);g.ver++}t.status=a.status;t.result=a.result;betSettle(T,t);store(T);return {ok:true,status:a.status}}};
         window.__tourRuns=(window.__tourRuns||0)+1;
         return {data:await TURN.run({body:clone(body),db,nowMs:Date.now(),seed:(Math.random()*4294967296)>>>0}),error:null}}
       if(!uid())return {data:null,error:{context:{status:401,json:async()=>({ok:false,error:'Inte inloggad.'})}}};

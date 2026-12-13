@@ -585,7 +585,7 @@ VIEWS.turnering=function(){
 function tourView(t){const sg=tSigned(t),now=Date.now(),open=t.status==='open'&&now<tClose(t),mine=tMine(t),R=t.result||{};
  const pot=sg.reduce((a,x)=>a+(x.fee||0),0)+(t.pot_extra||0),item=t.prize_item&&ITEMS[t.prize_item];
  const dt=ms=>`${dayStr(ms)} ${clock(ms)}`;
- const tabs=[['info','Turneringsinfo'],...(t.status==='done'?[['schema','Schema']]:[]),['del','Deltagare'],...(mine||(t.status==='open'&&now<tClose(t))?[['mitt','Mitt deltagande']]:[])];
+ const tabs=[['info','Turneringsinfo'],...(t.status==='done'?[['schema','Schema']]:[]),['del','Deltagare'],...(mine||(t.status==='open'&&now<tClose(t))?[['mitt','Mitt deltagande']]:[]),...(NET.on&&t.status!=='cancelled'?[['vad','Vadslagning']]:[])];
  const tab=tabs.some(x=>x[0]===sel.ttab2)?sel.ttab2:(t.status==='done'?'schema':'info');
  const p1=R.prize?R.prize.first:Math.round(pot*.7),p2=R.prize?R.prize.second:pot-Math.round(pot*.7);
  let body='';
@@ -603,6 +603,7 @@ function tourView(t){const sg=tSigned(t),now=Date.now(),open=t.status==='open'&&
  if(tab==='mitt'){const me=sg.find(x=>NET.user&&x.user_id===NET.user.id),tc=me&&me.tac||presetTac(false);
   body=`<h4 style="margin-top:0">Anmälan</h4>${mine?`<p>Du är anmäld till ${esc(t.name)}.${open&&!t.death?` Om du vill dra tillbaka anmälan måste det ske innan <b>${dt(tClose(t))}</b>.`:''}</p>${open&&!t.death?`<p><button class="btn" id="tleave">Avanmäl från ${esc(t.name)}</button></p>`:''}${t.death?'<p>Du har skrivit under dödsmatchen med ditt liv.</p>':''}`:open?`<p>Avgiften är ${t.fee} silvermynt. Du har ${S.gold} sm.</p><p><button class="btn" id="tsign">Anmäl till ${esc(t.name)}</button></p>`:'<p>Anmälan har stängt.</p>'}
   ${mine&&t.status==='open'&&now<tStart(t)?`<h4>Inställningar</h4><div class="form tpre"><label for="ttp">Taktik</label><select id="ttp">${opt(PRIM,tc.p)}</select><label for="tts">Attacker</label><select id="tts">${opt(SEC,tc.s||'nor')}</select><label for="ttg">Ge upp vid</label><select id="ttg">${opt(GIVES.map(v=>[v,kpTxt(v,K().kp)]),t.death?0:tc.give)}</select></div><p class="small">${me&&me.tac?'Sparad turneringstaktik.':'Utan sparad taktik används din standardtaktik.'} ${S.tacReset===false?'Taktiken blir din nya standardtaktik efter turneringen.':'Efter turneringen återgår du till standardtaktiken.'}</p>`:''}`}
+ if(tab==='vad')body=`<p class="small">Satsa silver på en anmäld gladiator, gärna på dig själv. Alla insatser läggs i en pott. Huset tar 5 %, och resten delas mellan dem som satsade på segraren${t.team_size>1?' (någon i segrarlaget)':''}, i förhållande till insatsen. Satsade ingen på segraren, eller ställs turneringen in, får alla tillbaka sina insatser. Vadslagningen stänger när anmälan stänger (${dt(tClose(t))}).</p><div id="betbox"><p class="small">Hämtar potten…</p></div>`;
  render(P(`<h4 style="margin-top:0">${esc(t.name)}${t.legend?' (legendturnering)':''}</h4><div class="tablinks">${tabs.map(([k,n])=>`<button data-tt2="${k}" aria-current="${k===tab}">${n}</button>`).join('')}</div><div class="tbody2">${body}</div>
   ${isAdmin()&&t.status==='open'?'<p><button class="lnk" id="tcancel">Ställ in turneringen</button></p>':''}<button class="back" id="bk" aria-label="Tillbaka">◀</button>`,'Turneringar'));
  $('#bk').onclick=()=>{sel.tour=null;sel.ttab2=null;go('turnering')};
@@ -613,7 +614,18 @@ function tourView(t){const sg=tSigned(t),now=Date.now(),open=t.status==='open'&&
  const tsave=()=>act(id=>NET.tourTactic(id,{p:$('#ttp').value,s:$('#tts').value,give:+$('#ttg').value}),'Taktiken är sparad.');['#ttp','#tts','#ttg'].forEach(q=>{const e=$(q);if(e)e.onchange=tsave});
  if($('#tcancel'))$('#tcancel').onclick=()=>act(NET.tourCancel,'Turneringen är inställd. Avgifterna har betalats tillbaka.');
  $$('[data-trep]').forEach(b=>b.onclick=()=>{const [i,j]=b.dataset.trep.split('_').map(Number);const m=R.rounds[i][j];showReport(m.rep,'turnering')});
+ if(tab==='vad')betBox(t,sg,open);
  tourRefresh()}
+// Vadslagningen i en turnering (migrering 017). Potten och vaden finns i databasen.
+async function betBox(t,sg,open){const box=$('#betbox');if(!box)return;let p;try{p=await NET.rpc('bet_pool',{p_tid:t.id})}catch(e){box.innerHTML='<p class="small e">Vadslagningen finns inte än (migrering 017 saknas).</p>';return}
+ if(!$('#betbox'))return;const tot=p.total||0,per=p.per||{},nm=u=>{const x=sg.find(y=>y.user_id===u);return x?x.name:'(lämnade turneringen)'};
+ const odds=u=>per[u]?((tot*.95)/per[u]).toFixed(2):'–';
+ const res=(t.result&&t.result.winUids)||[];
+ box.innerHTML=`<p>Potten: <b class="gold">${tot} sm</b></p><table class="t"><thead><tr><th>Gladiator</th><th class="n">Insatser</th><th class="n">Utdelning per sm</th></tr></thead><tbody>${sg.map(x=>`<tr><td>${esc(x.name)}${NET.user&&x.user_id===NET.user.id?' <span class="small">(du)</span>':''}${res.includes(x.user_id)?' <b class="up">segrare</b>':''}</td><td class="n">${per[x.user_id]||0}</td><td class="n">${odds(x.user_id)}</td></tr>`).join('')||'<tr><td colspan="3" class="small">Ingen har anmält sig ännu.</td></tr>'}</tbody></table>
+ ${open&&sg.length?`<div class="form tpre"><label for="bpick">Satsa på</label><select id="bpick">${sg.map(x=>`<option value="${x.user_id}">${esc(x.name)}</option>`).join('')}</select><label for="bamt">Insats</label><input type="text" inputmode="numeric" id="bamt" placeholder="sm" style="width:90px"></div><p><button class="btn" id="bgo">Lägg vadet</button> <span class="small">Du har ${S.gold} sm.</span></p>`:''}
+ ${(p.mine||[]).length?`<h4>Mina vad</h4><table class="t"><tbody>${p.mine.map(b=>`<tr><td>${esc(nm(b.pick))}</td><td class="n">${b.amount} sm</td><td class="n">${b.payout==null?'<span class="small">väntar</span>':b.payout>0?`<b class="up">${b.payout} sm tillbaka</b>`:'<span class="e">förlorat</span>'}</td></tr>`).join('')}</tbody></table>`:''}`;
+ const go2=$('#bgo');if(go2)go2.onclick=async()=>{const n=parseInt(($('#bamt').value||'').replace(/\D/g,''))||0;if(n<1)return toast('Ange en insats.');if(n>S.gold)return toast('Du har inte så mycket silver.');
+  go2.disabled=true;try{await saveNow();const r=await NET.rpc('bet_place',{p_tid:t.id,p_pick:$('#bpick').value,p_amount:n});if(r&&r.ok===false)return toast(r.error);if(r&&r.data){NET.ver=r.ver;takeServer(r.data);if(BC)BC.postMessage({uid:NET.user.id,ver:r.ver})}toast(`Vadet är lagt: ${n} sm.`);go('turnering')}catch(e){toast(e.message)}finally{go2.disabled=false}}}
 const TURN_RN=left=>left===2?'Final':left<=4?'Semifinal':left<=8?'Kvartsfinal':'Runda';
 function tourForm(){const d=new Date(Date.now()+60*MIN);d.setSeconds(0,0);const loc=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
  const items=Object.keys(ITEMS).filter(k=>ITEMS[k]&&ITEMS[k].n).sort((a,b)=>ITEMS[a].n.localeCompare(ITEMS[b].n,'sv'));
@@ -841,6 +853,19 @@ async function challengeReal0(row,back){const d=row.data;if(!d||!d.base)return t
  let cid=null;try{cid=await NET.startChallenge(row.user_id)}catch(e){return toast(e.message)}
  const P0=mkF(S,0,tacOpt()),E=mkF(opp,1,{give:(d.give??30)/100,tac:d.tac||{p:'nor',s:'nor'},pet:petOfData(d)});const res=battle([P0],[E]);
  const rep=after(res,P0,'pvp',opp,{title:'Utmaning mot '+row.name,foes:[E],real:true});NET.sendDefense(cid,`${S.name} utmanade ${row.name} och ${res.winA?'vann':'förlorade'}.`,rep,!res.winA).catch(e=>console.warn(e));showReport(rep,back)}
+// Massutmana: utmana flera riktiga spelare i följd. Varje strid räknas på servern som en vanlig
+// utmaning (samma regler, väntetid per motståndare och KP/tid). Det slutar när något hindrar nästa strid.
+const MASS_MAX=10;let massBusy=false;
+async function massChallenge(list){if(massBusy)return;if(!list.length)return toast('Välj minst en gladiator.');if(list.length>MASS_MAX)return toast(`Du kan massutmana högst ${MASS_MAX} åt gången.`);
+ massBusy=true;const out=[],btn=$('#mgo');if(btn)btn.disabled=true;
+ try{for(const row of list){const box=$('#mres');if(box)box.innerHTML=`<p class="small">Utmanar ${esc(row.name)} (${out.length+1} av ${list.length})…</p>`;
+   const r=await serverFight('real',null,{defender:row.user_id},null,true);
+   if(!r||!r.ok){out.push({n:row.name,err:(r&&r.error)||'Kunde inte nå servern.'});if(r&&/nyss/.test(r.error||''))continue;break}
+   out.push({n:row.name,won:r.won,rep:r.rep})}}
+ finally{massBusy=false}
+ sel.massRes=out;const box=$('#mres');if(!box)return;const w=out.filter(x=>x.won).length,l=out.filter(x=>x.rep&&!x.won).length;
+ box.innerHTML=`<h4>Massutmaning: ${w} vinster, ${l} förluster</h4><table class="t"><tbody>${out.map((x,i)=>`<tr><td>${esc(x.n)}</td><td class="n">${x.err?`<span class="small e">${esc(x.err)}</span>`:x.won?'<b class="up">Vinst</b>':'<b class="e">Förlust</b>'}</td><td class="n">${x.rep?`<button class="lnk" data-mrep="${i}">Rapport</button>`:''}</td></tr>`).join('')}</tbody></table>`;
+ $$('[data-mrep]').forEach(b=>b.onclick=()=>showReport(sel.massRes[+b.dataset.mrep].rep,'utmaning'));chrome()}
 const realTable=(list,btn)=>list.length?`<table class="t"><thead><tr><th>Namn</th><th>Ras</th><th class="n">Grad</th><th class="n">V/F</th><th>Senast</th><th></th></tr></thead><tbody>${list.map((r,i)=>`<tr><td class="e"><b>${esc(r.name)}</b></td><td>${race(r.race).n}</td><td class="n">${r.lvl}</td><td class="n">${r.wins}/${r.losses}</td><td class="small">${seen(r.updated_at)}</td><td class="n">${btn(r,i)}</td></tr>`).join('')}</tbody></table>`:'<p class="small">Inga gladiatorer hittades.</p>';
 /* ---------- KLANER ---------- */
 const CBUILD=[
@@ -1073,7 +1098,8 @@ async function tgRoom(id,intro,bindIntro){let g;try{g=await TG.get(id)}catch(e){
 if(NET.on){
  const npcUtm=VIEWS.utmaning;
  VIEWS.utmaning=function(){if(!exam())return render(P(lockExam(),'Utmaningar'));npcUtm();const m=$('#main');m.insertAdjacentHTML('afterbegin','');const h2=m.querySelector('h2');const pi=m.querySelector('.pimg');if(pi)h2.after(pi);(pi||h2).insertAdjacentHTML('afterend',`<h4 style="margin-top:0">Riktiga gladiatorer</h4><div id="pv"><p class="small">Laddar…</p></div><h4>Datorstyrda utmanare</h4>`);
-  NET.others(Math.max(1,S.lvl-3),S.lvl+6).then(list=>{sel.real=list;const pv=$('#pv');if(!pv)return;pv.innerHTML=realTable(list,(r,i)=>`<button class="btn" data-rc="${i}">Utmana</button>`);$$('[data-rc]').forEach(b=>b.onclick=()=>challengeReal(sel.real[+b.dataset.rc],'utmaning'))}).catch(e=>{const pv=$('#pv');if(pv)pv.textContent=e.message})};
+  NET.others(Math.max(1,S.lvl-3),S.lvl+6).then(list=>{sel.real=list;const pv=$('#pv');if(!pv)return;const mass=serverFlow('real');pv.innerHTML=realTable(list,(r,i)=>`${mass?`<label class="small" title="Välj för massutmaning"><input type="checkbox" data-mc2="${i}"></label> `:''}<button class="btn" data-rc="${i}">Utmana</button>`)+(mass&&list.length?`<p class="row" style="justify-content:flex-end;gap:10px"><span class="small">Massutmana: välj upp till ${MASS_MAX} gladiatorer.</span><button class="btn" id="mgo">Utmana valda</button></p><div id="mres"></div>`:'');$$('[data-rc]').forEach(b=>b.onclick=()=>challengeReal(sel.real[+b.dataset.rc],'utmaning'));
+   const mg=$('#mgo');if(mg)mg.onclick=()=>massChallenge([...$$('[data-mc2]:checked')].map(x=>sel.real[+x.dataset.mc2]))}).catch(e=>{const pv=$('#pv');if(pv)pv.textContent=e.message})};
  VIEWS.sok=function(){const f=sel.sokF||(sel.sokF={q:'',lo:1,hi:100,race:'',noClan:false,online:false,page:0});
   render(P(`<div class="sokf"><label>Sök<input type="search" id="sq" placeholder="Sök gladiator" value="${esc(f.q)}"></label><label>Min grad<input type="number" id="slo" min="1" max="100" value="${f.lo}"></label><label>Max grad<input type="number" id="shi" min="1" max="100" value="${f.hi}"></label><label>Ras<select id="srace"><option value="">Alla</option>${PLAYABLE.map(r=>`<option value="${r.id}" ${f.race===r.id?'selected':''}>${r.n}</option>`).join('')}</select></label></div>
    <p class="row" style="justify-content:flex-end;gap:14px"><label class="small"><input type="checkbox" id="snc" ${f.noClan?'checked':''}> Enbart gladiatorer utan klan</label><label class="small"><input type="checkbox" id="son" ${f.online?'checked':''}> Enbart gladiatorer online</label></p><div id="res"><p class="small">Laddar…</p></div><div id="lt"></div>`,'Sök gladiator'));

@@ -38,7 +38,7 @@ function newGlad(name,o={}){
 const put=(uid,S)=>psql(`update public.gladiators set data='${JSON.stringify(S).replace(/'/g,"''")}'::jsonb, lvl=${S.lvl||1}, ver=ver+1 where user_id='${uid}'`);
 const save0=(uid,S)=>psql(`insert into public.gladiators(user_id,name,race,lvl,data,ver) values ('${uid}','${S.name}','${S.race}',${S.lvl||1},'${JSON.stringify(S).replace(/'/g,"''")}'::jsonb,1)`);
 const g=uid=>JSON.parse(q1(`select data from public.gladiators where user_id='${uid}'`));
-const refill=uid=>{const S=g(uid);S.sick=0;const k=K.calc(S);S.hp=k.kp;S.tid=k.tidMax;save(uid,S)};
+const refill=uid=>{const S=g(uid);S.sick=0;delete S.dead;psql(`update public.gladiators set dead=false where user_id='${uid}'`);const k=K.calc(S);S.hp=k.kp;S.tid=k.tidMax;save(uid,S)};
 save0(A,newGlad('Anna'));save0(B,newGlad('Bertil'));save0(C,newGlad('Cesar',{lvl:3}));
 const save=(uid,S)=>{if(+q1(`select count(*) from public.gladiators where user_id='${uid}'`))put(uid,S);else save0(uid,S)};
 put(A,newGlad('Anna'));put(B,newGlad('Bertil'));put(C,newGlad('Cesar',{lvl:3}));
