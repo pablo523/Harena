@@ -6,7 +6,7 @@ import {readFileSync,writeFileSync,existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {dirname,join} from 'node:path';
 const root=join(dirname(fileURLToPath(import.meta.url)),'..');
-const files=['data.js','engine.js','rules.js','spel.js'];
+const files=['data.js','engine.js','rules.js','spel.js','handling.js'];
 const names=new Set();
 let body='';
 for(const f of files){

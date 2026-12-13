@@ -1,5 +1,5 @@
 // @ts-nocheck
-// GENERERAD FIL – ändra inte här. Källor: data.js, engine.js, rules.js, spel.js, server/strid.js, server/turnering.js, server/deno.js.
+// GENERERAD FIL – ändra inte här. Källor: data.js, engine.js, rules.js, spel.js, handling.js, server/strid.js, server/turnering.js, server/deno.js.
 // Bygg om med: node tools/bygg-server.mjs
 // ---- data.js ----
 /* ===================== HARENA – speldata ===================== */
@@ -594,6 +594,65 @@ const SPEL={
   }
 };
 
+// ---- handling.js ----
+/* ===================== HARENA – handlingar i staden (fas 4) =====================
+   Köp, försäljning, bank, kneg, värdshus och läkare. Samma kod körs i webbläsaren
+   och på servern (Edge Function "fight", kind act). En handling ändrar gladiatorn S
+   och svarar {toast} eller {error}. Beror på data.js, engine.js, rules.js och spel.js.
+   ctx: {now, bLv(id), hour (klockslag i Sverige 0–23), g (SPEL.ctx)} */
+const HANDL={
+  ylvaPer:ctx=>(ctx.bLv('vag')>=2?4.5:6)*3600e3,
+  ylvaHere:ctx=>ctx.now%HANDL.ylvaPer(ctx)<3600e3,
+  // Varför köpmannen inte handlar med gladiatorn, eller '' om han gör det.
+  merchOpen(S,m,ctx){
+    if(m.races&&!m.races.includes(S.race))return 'handlar inte med din ras';
+    if(m.rep&&S.rep!==m.rep)return m.rep==='pos'?'kräver positivt rykte':'kräver negativt rykte';
+    if(m.need&&ctx.bLv(m.need)<2)return 'stadsbyggnaden Två nya köpmän är inte byggd';
+    if(m.night&&ctx.hour>=6&&ctx.hour<20)return 'kommer först när mörkret faller (20–06)';
+    if(m.travel&&!HANDL.ylvaHere(ctx))return 'är på resande fot';
+    return '';
+  },
+  // Ylva säljer bara några varor per besök.
+  travelOk(S,m,ctx){if(!m.travel)return true;const lim=ctx.bLv('vag')>=2?3:2,key=Math.floor(ctx.now/HANDL.ylvaPer(ctx));
+    if((S.travel[key]||0)>=lim)return false;S.travel[key]=(S.travel[key]||0)+1;return true},
+  merch(S,id,ctx){const m=MERCHANTS.find(x=>x.id===id);if(!m||m.pets)return {error:'Okänd köpman.'};const why=HANDL.merchOpen(S,m,ctx);return why?{error:'Köpmannen '+why+'.'}:{m}},
+
+  A:{
+    buy(S,a,ctx){const r=HANDL.merch(S,a.merch,ctx);if(r.error)return r;const x=ITEMS[a.item];
+      if(!x||!(x.price>0)||!r.m.stock(x))return {error:'Köpmannen säljer inte det.'};
+      if(S.gold<x.price)return {error:'Du har inte råd.'};
+      if(!HANDL.travelOk(S,r.m,ctx))return {error:'Ylva säljer inte fler varor till dig detta besök.'};
+      S.gold-=x.price;S.inv.push({u:S.nu++,id:x.id,ench:[]});
+      return {toast:`Du köpte ${x.n}. Den ligger nu i din arsenal under Utrustning.`}},
+    buymat(S,a,ctx){const r=HANDL.merch(S,a.merch,ctx);if(r.error)return r;
+      const row=MATS.find(x=>x[0]===a.mat&&(r.m.id==='ylva'?x[2]==='Exotiskt':r.m.id==='torv'&&x[3]>0&&x[2]!=='Exotiskt'));
+      if(!row)return {error:'Köpmannen säljer inte det.'};const x=MAT[row[0]];
+      if(S.gold<x.p)return {error:'Du har inte råd.'};
+      if(!HANDL.travelOk(S,r.m,ctx))return {error:'Ylva säljer inte fler varor till dig detta besök.'};
+      S.gold-=x.p;S.mats[x.id]=(S.mats[x.id]||0)+1;return {toast:`Du köpte ${x.n.toLowerCase()}.`}},
+    sell(S,a){const i=S.inv.find(x=>x.u===a.u);if(!i||!ITEMS[i.id])return {error:'Föremålet finns inte.'};
+      if(Object.values(S.eq).includes(i.u))return {error:'Du bär föremålet. Ta av det först.'};
+      const t=ITEMS[i.id],p=Math.round(t.price*.4);S.gold+=p;S.inv=S.inv.filter(x=>x!==i);return {toast:`Du sålde ${t.n} för ${p} sm.`}},
+    bank(S,a){const n=Math.floor(+a.amount||0);if(!(n>0))return {error:'Ange ett belopp.'};
+      if(a.dir==='in'){const v=Math.min(n,S.gold);S.gold-=v;S.bank+=v;return {toast:`Du satte in ${v} sm.`}}
+      if(a.dir==='out'){const v=Math.min(n,S.bank);S.bank-=v;S.gold+=v;return {toast:`Du tog ut ${v} sm.`}}
+      return {error:'Okänd bankhandling.'}},
+    kneg(S,a,ctx){const n=clamp(Math.floor(+a.rounds||0),0,S.tid);if(!n)return {error:'Du har ingen tid att kneg.'};
+      const rate=.3+S.lvl*.04;S.tid-=n;const g=Math.round(n*rate);S.gold+=g;ctx.g.st('kneg',n);if(S.stats.kneg>5000)ctx.g.ach('kneg5k');if(S.stats.kneg>15000)ctx.g.ach('kneg15k');
+      return {toast:`Du knegade i ${n} rundor och tjänade ${g} silvermynt.`}},
+    haggis(S,a,ctx){if(S.gold<10)return {error:'Du har inte råd.'};if(S.form>=100)return {error:'Din form är redan full.'};
+      S.gold-=10;S.form=Math.min(100,S.form+5);ctx.g.st('haggis');if(S.stats.haggis>75)ctx.g.ach('haggis');return {toast:'Du äter en rykande grythaggis.'}},
+    heal(S,a,ctx){const b=BUILD.find(x=>x.id==='hal'),d=b.lv[ctx.bLv('hal')-1],k=calc(S);
+      if((S.cd.hal||0)>ctx.now)return {error:'Läkaren är upptagen. Försök senare.'};if(S.hp>=k.kp)return {error:'Du är redan frisk.'};
+      S.hp=Math.min(k.kp,S.hp+Math.round(k.kp*d.pct/100));S.cd.hal=ctx.now+d.cd*60000;return {toast:'Du blev behandlad.'}},
+    sickout(S,a,ctx){if(!(S.sick>ctx.now))return {error:'Du ligger inte på sjukstugan.'};const p=S.lvl*15;if(S.gold<p)return {error:'Du har inte råd.'};
+      S.gold-=p;S.sick=0;return {toast:'Du är utskriven från sjukstugan.'}},
+  },
+
+  // Kör en handling. Returnerar {error} eller {toast}.
+  run(S,kind,a,ctx){const f=HANDL.A[kind];if(!f)return {error:'Okänd handling.'};if(S.dead)return {error:'Din gladiator är död.'};return f(S,a||{},ctx)}
+};
+
 // ---- server/strid.js ----
 /* ===================== HARENA – strider på servern =====================
    Körs i Edge Function "fight" (och i testerna). Beror på data.js, engine.js,
@@ -668,6 +727,38 @@ const STRID={
         response});
       if(r&&r.conflict)continue;
       if(!r||!r.ok)return {ok:false,error:(r&&r.error)||'Striden kunde inte sparas.'};
+      if(r.replay)return {ok:true,replay:true,ver:r.ver,data:r.data,...(r.response||{})};
+      return {ok:true,ver:r.ver,data:S,...response};
+    }
+    return {ok:false,error:'Gladiatorn ändrades samtidigt. Försök igen.'};
+  }
+  ,
+  // Klockslaget i Sverige, för köpmän som bara är öppna på natten.
+  hour:t=>+new Date(t).toLocaleString('sv-SE',{hour:'2-digit',hour12:false,timeZone:'Europe/Stockholm'}).slice(0,2),
+
+  // Handlingar i staden (fas 4): body {kind:'act', act, request_id, ...}. Samma regler
+  // som i webbläsaren (handling.js), med serverns läge, klocka och request_id.
+  async act({uid,body,db,nowMs}){
+    const act=body&&body.act;if(!HANDL.A[act])return {ok:false,error:'Okänd handling.'};
+    const rid=String(body.request_id||'');
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rid))return {ok:false,error:'Ogiltigt request_id.'};
+    for(let attempt=0;attempt<3;attempt++){
+      const ctx=await db.context(uid,rid),row=ctx&&ctx.glad,prev=ctx&&ctx.action,world=(ctx&&ctx.world)||{};
+      if(prev){if(prev.user_id!==uid)return {ok:false,error:'Ogiltigt request_id.'};
+        return {ok:true,replay:true,ver:row&&row.ver,data:row&&row.data,...(prev.response||{})}}
+      if(!row)return {ok:false,error:'Du har ingen gladiator.'};
+      const S=SPEL.fix(JSON.parse(JSON.stringify(row.data))),toasts=[];
+      const bLv=id=>((world.build||{})[id]||{}).lv||1;
+      const out=withRng(1,()=>{
+        const k=calc(S);Object.assign(S,RULES.regen(S,k.kp,k.tidMax,nowMs));S.mix=S.mix.filter(m=>m.until>nowMs);
+        const g=SPEL.ctx(S,{toast:t=>toasts.push(t),clock:STRID.clock,bLv,world:()=>null});
+        return HANDL.run(S,act,body.args||{},{now:nowMs,bLv,hour:STRID.hour(nowMs),g});
+      },nowMs);
+      if(out.error)return {ok:false,error:out.error};
+      const response={toast:out.toast,toasts};
+      const r=await db.apply({uid,request_id:rid,kind:'act:'+act,seed:0,expected_ver:row.ver,data:S,fight:null,response});
+      if(r&&r.conflict)continue;
+      if(!r||!r.ok)return {ok:false,error:(r&&r.error)||'Handlingen kunde inte sparas.'};
       if(r.replay)return {ok:true,replay:true,ver:r.ver,data:r.data,...(r.response||{})};
       return {ok:true,ver:r.ver,data:S,...response};
     }
@@ -813,6 +904,7 @@ Deno.serve(async req=>{
   let body;try{body=await req.json()}catch(e){return reply({ok:false,error:'Ogiltig begäran.'},400)}
   const seed=crypto.getRandomValues(new Uint32Array(1))[0];
   try{
+    if(body&&body.kind==='act')return reply(await STRID.act({uid,body,db:DB,nowMs:Date.now()}));
     if(body&&body.kind==='tour_run')return reply(await TURN.run({body,db:DB,nowMs:Date.now(),seed}));
     return reply(await STRID.run({uid,body,db:DB,nowMs:Date.now(),seed}))}
   catch(e){console.error(e);return reply({ok:false,error:'Serverfel. Försök igen.'},500)}

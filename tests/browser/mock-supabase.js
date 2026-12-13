@@ -99,6 +99,14 @@
     // window.__dropReply=n: servern gör klart striden men svaret "försvinner" n gånger.
     functions:{invoke:async(name,{body})=>{
       if(name!=='fight')return {data:null,error:{message:'okänd funktion'}};
+      if(body&&body.kind==='act'){const me2=uid();const db2={
+          context:async(u,rid)=>{const T=load();const g=T.gladiators.find(x=>x.user_id===u),a=(T.actions||{})[rid];return {glad:g?{data:clone(g.data),ver:g.ver}:null,action:a?clone(a):null,world:clone((T.world[0]||{}).data||{})}},
+          apply:async a=>{const T=load();T.actions??={};const g=T.gladiators.find(x=>x.user_id===a.uid);
+            if(T.actions[a.request_id]){const p=T.actions[a.request_id];return {ok:true,replay:true,ver:g.ver,data:clone(g.data),response:p.response}}
+            if(g.ver!==a.expected_ver)return {ok:false,conflict:true,ver:g.ver};
+            g.data=clone(a.data);g.ver++;T.actions[a.request_id]={user_id:a.uid,response:a.response};T.log.push({user_id:a.uid,source:'server',actor:'apply_fight'});store(T);return {ok:true,ver:g.ver,response:a.response}}};
+        window.__actCalls=(window.__actCalls||0)+1;
+        return {data:await STRID.act({uid:me2,body:clone(body),db:db2,nowMs:Date.now()}),error:null}}
       if(body&&body.kind==='tour_run'){const db={
           tourContext:async id=>{const T=load();const t=T.tournaments.find(x=>x.id===id);return {t:clone(t),signups:(T.tournament_signups||[]).filter(x=>x.tournament_id===id).map(s=>{const g=T.gladiators.find(x=>x.user_id===s.user_id);return {user_id:s.user_id,fee:s.fee,tac:s.tac||null,data:clone(g.data),ver:g.ver}}),world:clone((T.world[0]||{}).data||{})}},
           applyTour:async a=>{const T=load();const t=T.tournaments.find(x=>x.id===a.id);if(t.status!=='open')return {ok:true,status:t.status};

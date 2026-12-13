@@ -1,4 +1,4 @@
-// GENERERAD FIL – ändra inte här. Källor: data.js, engine.js, rules.js, spel.js. Bygg om med: node tools/bygg-karna.mjs
+// GENERERAD FIL – ändra inte här. Källor: data.js, engine.js, rules.js, spel.js, handling.js. Bygg om med: node tools/bygg-karna.mjs
 // ---- data.js ----
 /* ===================== HARENA – speldata ===================== */
 const CITY='Aurelia';
@@ -592,5 +592,64 @@ const SPEL={
   }
 };
 
+// ---- handling.js ----
+/* ===================== HARENA – handlingar i staden (fas 4) =====================
+   Köp, försäljning, bank, kneg, värdshus och läkare. Samma kod körs i webbläsaren
+   och på servern (Edge Function "fight", kind act). En handling ändrar gladiatorn S
+   och svarar {toast} eller {error}. Beror på data.js, engine.js, rules.js och spel.js.
+   ctx: {now, bLv(id), hour (klockslag i Sverige 0–23), g (SPEL.ctx)} */
+const HANDL={
+  ylvaPer:ctx=>(ctx.bLv('vag')>=2?4.5:6)*3600e3,
+  ylvaHere:ctx=>ctx.now%HANDL.ylvaPer(ctx)<3600e3,
+  // Varför köpmannen inte handlar med gladiatorn, eller '' om han gör det.
+  merchOpen(S,m,ctx){
+    if(m.races&&!m.races.includes(S.race))return 'handlar inte med din ras';
+    if(m.rep&&S.rep!==m.rep)return m.rep==='pos'?'kräver positivt rykte':'kräver negativt rykte';
+    if(m.need&&ctx.bLv(m.need)<2)return 'stadsbyggnaden Två nya köpmän är inte byggd';
+    if(m.night&&ctx.hour>=6&&ctx.hour<20)return 'kommer först när mörkret faller (20–06)';
+    if(m.travel&&!HANDL.ylvaHere(ctx))return 'är på resande fot';
+    return '';
+  },
+  // Ylva säljer bara några varor per besök.
+  travelOk(S,m,ctx){if(!m.travel)return true;const lim=ctx.bLv('vag')>=2?3:2,key=Math.floor(ctx.now/HANDL.ylvaPer(ctx));
+    if((S.travel[key]||0)>=lim)return false;S.travel[key]=(S.travel[key]||0)+1;return true},
+  merch(S,id,ctx){const m=MERCHANTS.find(x=>x.id===id);if(!m||m.pets)return {error:'Okänd köpman.'};const why=HANDL.merchOpen(S,m,ctx);return why?{error:'Köpmannen '+why+'.'}:{m}},
 
-export {ABLK,ACCS,ACH,ADVENTURES,AGES,ALLK,AMAT,ANC,APR,ASTR,AW,AWT,BEASTR,BEASTS,BOTS,BRKN,BUILD,CITY,CLANS,CLOCK,ENCH,ENCH_T,EQS,GEMS,ITEMS,JOBS,JOBXP,LOCW,LOOKW,MAT,MATS,MERCHANTS,MID,NAMES,NPCE,NPCN,OLD,PARTS,PER_LVL,PETS,PLAYABLE,PRIM,RACES,RECIPES,RNG,ROLES,RULES,RX,SCHOOL,SEC,SEVW,SHN,SKILLS,SLOTS,SPEL,START_PTS,STATS,TAC,TAC2,TIERS,TITLES,WBRK,WD,WDESC,WKIND,WLV,WN,WPOOL,WPR,WRED,WSK,WSPEC,WSTR,WTIER,WTYPES,WWT,XPNEXT,addItem,ageMods,ageStage,battle,battleCore,beastFighter,bestOf,bonuses,brkOf,calc,clamp,esc,genBeast,genGlad,getEq,hitLoc,mkF,mulberry32,now,petStats,pick,race,rand,rec,rnd,totBonus,tpl,wRed,withRng};
+  A:{
+    buy(S,a,ctx){const r=HANDL.merch(S,a.merch,ctx);if(r.error)return r;const x=ITEMS[a.item];
+      if(!x||!(x.price>0)||!r.m.stock(x))return {error:'Köpmannen säljer inte det.'};
+      if(S.gold<x.price)return {error:'Du har inte råd.'};
+      if(!HANDL.travelOk(S,r.m,ctx))return {error:'Ylva säljer inte fler varor till dig detta besök.'};
+      S.gold-=x.price;S.inv.push({u:S.nu++,id:x.id,ench:[]});
+      return {toast:`Du köpte ${x.n}. Den ligger nu i din arsenal under Utrustning.`}},
+    buymat(S,a,ctx){const r=HANDL.merch(S,a.merch,ctx);if(r.error)return r;
+      const row=MATS.find(x=>x[0]===a.mat&&(r.m.id==='ylva'?x[2]==='Exotiskt':r.m.id==='torv'&&x[3]>0&&x[2]!=='Exotiskt'));
+      if(!row)return {error:'Köpmannen säljer inte det.'};const x=MAT[row[0]];
+      if(S.gold<x.p)return {error:'Du har inte råd.'};
+      if(!HANDL.travelOk(S,r.m,ctx))return {error:'Ylva säljer inte fler varor till dig detta besök.'};
+      S.gold-=x.p;S.mats[x.id]=(S.mats[x.id]||0)+1;return {toast:`Du köpte ${x.n.toLowerCase()}.`}},
+    sell(S,a){const i=S.inv.find(x=>x.u===a.u);if(!i||!ITEMS[i.id])return {error:'Föremålet finns inte.'};
+      if(Object.values(S.eq).includes(i.u))return {error:'Du bär föremålet. Ta av det först.'};
+      const t=ITEMS[i.id],p=Math.round(t.price*.4);S.gold+=p;S.inv=S.inv.filter(x=>x!==i);return {toast:`Du sålde ${t.n} för ${p} sm.`}},
+    bank(S,a){const n=Math.floor(+a.amount||0);if(!(n>0))return {error:'Ange ett belopp.'};
+      if(a.dir==='in'){const v=Math.min(n,S.gold);S.gold-=v;S.bank+=v;return {toast:`Du satte in ${v} sm.`}}
+      if(a.dir==='out'){const v=Math.min(n,S.bank);S.bank-=v;S.gold+=v;return {toast:`Du tog ut ${v} sm.`}}
+      return {error:'Okänd bankhandling.'}},
+    kneg(S,a,ctx){const n=clamp(Math.floor(+a.rounds||0),0,S.tid);if(!n)return {error:'Du har ingen tid att kneg.'};
+      const rate=.3+S.lvl*.04;S.tid-=n;const g=Math.round(n*rate);S.gold+=g;ctx.g.st('kneg',n);if(S.stats.kneg>5000)ctx.g.ach('kneg5k');if(S.stats.kneg>15000)ctx.g.ach('kneg15k');
+      return {toast:`Du knegade i ${n} rundor och tjänade ${g} silvermynt.`}},
+    haggis(S,a,ctx){if(S.gold<10)return {error:'Du har inte råd.'};if(S.form>=100)return {error:'Din form är redan full.'};
+      S.gold-=10;S.form=Math.min(100,S.form+5);ctx.g.st('haggis');if(S.stats.haggis>75)ctx.g.ach('haggis');return {toast:'Du äter en rykande grythaggis.'}},
+    heal(S,a,ctx){const b=BUILD.find(x=>x.id==='hal'),d=b.lv[ctx.bLv('hal')-1],k=calc(S);
+      if((S.cd.hal||0)>ctx.now)return {error:'Läkaren är upptagen. Försök senare.'};if(S.hp>=k.kp)return {error:'Du är redan frisk.'};
+      S.hp=Math.min(k.kp,S.hp+Math.round(k.kp*d.pct/100));S.cd.hal=ctx.now+d.cd*60000;return {toast:'Du blev behandlad.'}},
+    sickout(S,a,ctx){if(!(S.sick>ctx.now))return {error:'Du ligger inte på sjukstugan.'};const p=S.lvl*15;if(S.gold<p)return {error:'Du har inte råd.'};
+      S.gold-=p;S.sick=0;return {toast:'Du är utskriven från sjukstugan.'}},
+  },
+
+  // Kör en handling. Returnerar {error} eller {toast}.
+  run(S,kind,a,ctx){const f=HANDL.A[kind];if(!f)return {error:'Okänd handling.'};if(S.dead)return {error:'Din gladiator är död.'};return f(S,a||{},ctx)}
+};
+
+
+export {ABLK,ACCS,ACH,ADVENTURES,AGES,ALLK,AMAT,ANC,APR,ASTR,AW,AWT,BEASTR,BEASTS,BOTS,BRKN,BUILD,CITY,CLANS,CLOCK,ENCH,ENCH_T,EQS,GEMS,HANDL,ITEMS,JOBS,JOBXP,LOCW,LOOKW,MAT,MATS,MERCHANTS,MID,NAMES,NPCE,NPCN,OLD,PARTS,PER_LVL,PETS,PLAYABLE,PRIM,RACES,RECIPES,RNG,ROLES,RULES,RX,SCHOOL,SEC,SEVW,SHN,SKILLS,SLOTS,SPEL,START_PTS,STATS,TAC,TAC2,TIERS,TITLES,WBRK,WD,WDESC,WKIND,WLV,WN,WPOOL,WPR,WRED,WSK,WSPEC,WSTR,WTIER,WTYPES,WWT,XPNEXT,addItem,ageMods,ageStage,battle,battleCore,beastFighter,bestOf,bonuses,brkOf,calc,clamp,esc,genBeast,genGlad,getEq,hitLoc,mkF,mulberry32,now,petStats,pick,race,rand,rec,rnd,totBonus,tpl,wRed,withRng};

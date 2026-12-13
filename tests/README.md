@@ -55,6 +55,15 @@ PG_MODULE=<mapp med pg> DENO=<deno> node tests/server/tour_test.mjs
 
 Testar att bara admin kan skapa och ställa in, anmälan med avgift (grad, ras, platser, silver, sista anmälan), avanmälan, att turneringen spelas på servern när starttiden har passerat (även med 8 samtidiga starter), prispotten, priset, meriten Legend, bottar, lag, dödsmatch, inställning med återbetalning och att samma seed ger samma turnering.
 
+## Handlingar i staden (fas 4)
+
+```
+python3 tests/browser/fas4_test.py
+PG_MODULE=<mapp med pg> DENO=<deno> node tests/server/act_test.mjs
+```
+
+Köp, material, försäljning, bank, kneg, värdshus, läkare och sjukstuga, i webbläsaren och på servern. Servertestet kontrollerar också köpmännens regler, dubbla anrop, att loggen (`ledger`) stämmer med silvret och att spelare varken kan läsa eller skriva loggen.
+
 ## Balans
 
 ```
