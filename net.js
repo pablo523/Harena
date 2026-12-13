@@ -59,6 +59,7 @@ Object.assign(NET,{
  async search(q){return nq(NET.sb.from('gladiators').select('user_id,name,race,lvl,wins,losses,clan,updated_at').ilike('name',`%${q.replace(/[%_]/g,'')}%`).eq('dead',false).order('lvl',{ascending:false}).limit(40))},
  async gladOf(uid){const r=await nq(NET.sb.from('gladiators').select('*').eq('user_id',uid).maybeSingle());return r},
  async top(){return nq(NET.sb.from('gladiators').select('user_id,name,race,lvl,wins,losses,pop,clan,dead,updated_at').order('lvl',{ascending:false}).order('wins',{ascending:false}).limit(100))},
+ async meritsTop(){return nq(NET.sb.from('profiles').select('id,username,merits').limit(1000))},
  async online(){const {count}=await NET.sb.from('gladiators').select('user_id',{count:'exact',head:true}).gte('updated_at',new Date(Date.now()-5*60000).toISOString());return count||0},
  async world(){const r=await nq(NET.sb.from('world').select('data').eq('id',1).maybeSingle());return r?r.data:{}},
  async contribute(b,share){const {data,error}=await NET.sb.rpc('contribute',{building:b,share:Math.min(.25,share)});if(error)throw new Error(error.message);return data},
@@ -75,6 +76,14 @@ Object.assign(NET,{
  async delLetter(id){return nq(NET.sb.from('letters').delete().eq('id',id))},
  async profiles(ids){if(!ids.length)return[];return nq(NET.sb.from('profiles').select('id,username').in('id',[...new Set(ids)]))},
  async userByName(n){const r=await nq(NET.sb.from('profiles').select('id,username').ilike('username',n).limit(1));return r[0]||null},
+ // Admin (migrering 020). Databasen släpper bara igenom admin: skrivloggen och kassaboken är bara läsbara för admin.
+ async adminPlayers(){const [g,p]=await Promise.all([nq(NET.sb.from('gladiators').select('user_id,name,race,lvl,dead,updated_at,data').order('updated_at',{ascending:false}).limit(300)),nq(NET.sb.from('profiles').select('id,username,banned,banned_reason,is_admin,merits').limit(1000))]);
+  const pm=Object.fromEntries(p.map(x=>[x.id,x]));return g.map(x=>({uid:x.user_id,name:x.name,race:x.race,lvl:x.lvl,dead:x.dead,at:x.updated_at,gold:(x.data||{}).gold||0,bank:(x.data||{}).bank||0,acc:(pm[x.user_id]||{}).username||'',banned:!!(pm[x.user_id]||{}).banned,reason:(pm[x.user_id]||{}).banned_reason||'',admin:!!(pm[x.user_id]||{}).is_admin}))},
+ async adminLedger(uid){return nq(NET.sb.from('ledger').select('*').eq('user_id',uid).order('id',{ascending:false}).limit(40))},
+ async adminLog(uid){let q=NET.sb.from('write_log').select('*').order('id',{ascending:false}).limit(60);if(uid)q=q.eq('user_id',uid);return nq(q)},
+ async adminIgnored(){return nq(NET.sb.from('write_log').select('*').neq('ignored','{}').order('id',{ascending:false}).limit(60))},
+ async adminBan(uid,on,reason){const {data,error}=await NET.sb.rpc('admin_ban',{p_uid:uid,p_on:on,p_reason:reason||''});if(error)throw new Error(error.message);return data},
+ async postNews(title,body){return nq(NET.sb.from('news').insert({title,body,author:NET.profile.username}).select().single())},
  async threads(){return nq(NET.sb.from('threads').select('*').order('last_at',{ascending:false}).limit(40))},
  async posts(t){return nq(NET.sb.from('posts').select('*').eq('thread_id',t).order('created_at').limit(200))},
  async newThread(title,body){const t=await nq(NET.sb.from('threads').insert({user_id:NET.user.id,title,last_by:NET.profile.username}).select().single());await nq(NET.sb.from('posts').insert({thread_id:t.id,user_id:NET.user.id,body}));return t},

@@ -133,6 +133,7 @@
     tour_leave(T,{p_tid}){const t=T.tournaments.find(x=>x.id===p_tid),g=T.gladiators.find(x=>x.user_id===uid());if(t.death)return {ok:false,error:'En dödsmatch går inte att lämna.'};
       const i=T.tournament_signups.findIndex(x=>x.tournament_id===p_tid&&x.user_id===uid());if(i<0)return {ok:false,error:'Du är inte anmäld.'};const s=T.tournament_signups.splice(i,1)[0];g.data.gold+=s.fee;g.ver++;return {ok:true,ver:g.ver,data:clone(g.data)}},
     tour_tactic(T,{p_tid,p_tac}){const s=T.tournament_signups.find(x=>x.tournament_id===p_tid&&x.user_id===uid());if(!s)return {ok:false,error:'Du är inte anmäld.'};s.tac={p:p_tac.p,s:p_tac.s,give:p_tac.give};return {ok:true}},
+    admin_ban(T,{p_uid,p_on,p_reason}){const me=T.profiles.find(x=>x.id===uid());if(!me||!me.is_admin)throw 'Bara admin.';if(p_uid===uid())throw 'Du kan inte stänga av dig själv.';const p=T.profiles.find(x=>x.id===p_uid);if(!p)throw 'Spelaren finns inte.';p.banned=!!p_on;p.banned_reason=p_on?p_reason:null;return {ok:true}},
     bet_place(T,{p_tid,p_pick,p_amount}){const t=T.tournaments.find(x=>x.id===p_tid);if(!t||t.status!=='open')return {ok:false,error:'Turneringen är inte öppen.'};
       if(Date.now()>Date.parse(t.starts_at)-11*60000)return {ok:false,error:'Vadslagningen har stängt.'};
       if(!T.tournament_signups.some(x=>x.tournament_id===p_tid&&x.user_id===p_pick))return {ok:false,error:'Gladiatorn är inte anmäld till turneringen.'};

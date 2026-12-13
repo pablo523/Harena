@@ -73,6 +73,28 @@ with sync_playwright() as p:
     ok(len([x for x in db(pg)['notices'] if x.get('kind') == 'defense']) >= 2, 'försvararna får varsin notis')
     pg.locator('[data-mrep]').first.click(); pg.wait_for_timeout(500); ok(pg.locator('.report').count() == 1, 'rapporten går att läsa')
 
+    # ---- Topplistor i portalen ----
+    mutate(pg, "T.profiles.find(x=>x.id==='00000000-0000-0000-0000-000000000008').merits={legend:[{t:Date.now(),n:'Legendspelen'}],cwin:12}")
+    pg.goto(URL); pg.reload(); pg.wait_for_timeout(800); pg.click('#pnav [data-p=topp]'); pg.wait_for_timeout(700)
+    ok(pg.locator('#ptl tbody tr').count() == 3, 'topplistan Högst grad visar gladiatorerna')
+    pg.click('[data-ptop=leg]'); pg.wait_for_timeout(600); ok('Legendspelen' in pg.inner_text('#ptl'), 'topplistan Legender')
+    pg.click('[data-ptop=klan]'); pg.wait_for_timeout(600); ok('Klankrigare' in pg.inner_text('#ptl'), 'topplistan Klankrigare')
+
+    # ---- Adminsidan ----
+    mutate(pg, "T.profiles.find(x=>x.id==='u1').is_admin=true"); pg.goto(GAME); pg.reload(); pg.wait_for_timeout(900)
+    ok(pg.locator('#nav [data-v=admin]').count() == 1, 'admin ser Spelare och loggar i menyn')
+    go(pg, 'admin'); pg.wait_for_timeout(600); ok(pg.locator('[data-apl]').count() == 3, 'adminsidan listar alla gladiatorer')
+    pg.fill('#aq', 'bert'); pg.dispatch_event('#aq', 'change'); pg.wait_for_timeout(600); ok(pg.locator('[data-apl]').count() == 1, 'sökningen filtrerar')
+    pg.click('[data-apl]'); pg.wait_for_timeout(700); ok('Kassaboken' in pg.inner_text('#main') and 'Skrivloggen' in pg.inner_text('#main'), 'spelarens sida visar kassabok och skrivlogg')
+    pg.fill('#arsn', 'testfusk'); pg.click('#aban'); pg.wait_for_timeout(1500)
+    pb = next(x for x in db(pg)['profiles'] if x['id'] == '00000000-0000-0000-0000-000000000008')
+    ok(pb.get('banned') and pb.get('banned_reason') == 'testfusk' and 'Avstängd testfusk' in pg.inner_text('#main'), 'admin stänger av en spelare')
+    pg.evaluate("(()=>{window.__h.sel().atab='nyh'})()"); go(pg, 'admin'); pg.wait_for_timeout(400)
+    pg.fill('#nwt', 'Välkommen till Harena'); pg.fill('#nwb', 'Arenan är öppen!'); pg.click('#nwgo'); pg.wait_for_timeout(600)
+    ok(any(x.get('title') == 'Välkommen till Harena' for x in db(pg).get('news', [])), 'admin publicerar en nyhet')
+    mutate(pg, "const p=T.profiles.find(x=>x.id==='u1');p.banned=true;p.banned_reason='prov'"); pg.goto(GAME); pg.reload(); pg.wait_for_timeout(900)
+    ok('Ditt konto är avstängt' in pg.inner_text('#main'), 'en avstängd spelare ser att kontot är avstängt')
+
     ok(not errs, 'inga JavaScript-fel' + (': ' + '; '.join(errs[:3]) if errs else ''))
     b.close()
 os.remove(os.path.join(ROOT, '_mock_vad.html'))

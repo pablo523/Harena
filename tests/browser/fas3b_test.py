@@ -92,10 +92,10 @@ with sync_playwright() as p:
     ok(len([k for k in kinds(pg) if k == 'team']) == c, 'en hämtad belöning hämtas inte igen')
 
     # --- Gammal server (utan de nya striderna): spelet faller tillbaka till webbläsaren ---
-    boost(pg); pg.evaluate("(()=>{window.__lasOk=1;window.__oldFlow=STRID.FLOWS.slump;delete STRID.FLOWS.slump})()")  # lokalt fungerar bara utan lås
+    boost(pg); f1 = mine(pg)['data']['stats'].get('fights', 0); pg.evaluate("(()=>{window.__oldFlow=STRID.FLOWS.slump;delete STRID.FLOWS.slump})()")
     go(pg, 'slump'); pg.click('#tgo'); pg.wait_for_timeout(400)
     if pg.locator('#srch').count(): pg.click('#srch'); pg.wait_for_timeout(900)
-    if not os.environ.get('LAS'): ok(pg.locator('.report').count() == 1, 'om servern saknar striden körs den lokalt som förut')
+    ok(pg.locator('.report').count() == 0 and mine(pg)['data']['stats'].get('fights', 0) == f1 and pg.evaluate('window.__h.S.stats.fights||0') == f1, 'om servern saknar striden räknas den inte i webbläsaren (online)')
     pg.evaluate("(()=>{STRID.FLOWS.slump=window.__oldFlow})()")
 
     ok(not errs, 'inga JavaScript-fel' + (': ' + '; '.join(errs[:3]) if errs else ''))

@@ -126,6 +126,7 @@ const STRID={
     if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rid))return {ok:false,error:'Ogiltigt request_id.'};
     for(let attempt=0;attempt<3;attempt++){
       const ctx=await db.context(uid,rid),row=ctx&&ctx.glad,prev=ctx&&ctx.action,world=(ctx&&ctx.world)||{};
+      if(ctx&&ctx.banned)return {ok:false,error:'Kontot är avstängt.'};
       if(prev){if(prev.user_id!==uid)return {ok:false,error:'Ogiltigt request_id.'};
         return {ok:true,replay:true,ver:row&&row.ver,data:row&&row.data,...(prev.response||{})}}
       if(!row)return {ok:false,error:'Du har ingen gladiator.'};
@@ -167,6 +168,7 @@ const STRID={
     if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rid))return {ok:false,error:'Ogiltigt request_id.'};
     for(let attempt=0;attempt<3;attempt++){
       const ctx=await db.context(uid,rid),row=ctx&&ctx.glad,prev=ctx&&ctx.action,world=(ctx&&ctx.world)||{};
+      if(ctx&&ctx.banned)return {ok:false,error:'Kontot är avstängt.'};
       if(prev){if(prev.user_id!==uid)return {ok:false,error:'Ogiltigt request_id.'};
         return {ok:true,replay:true,ver:row&&row.ver,data:row&&row.data,...(prev.response||{})}}
       if(!row)return {ok:false,error:'Du har ingen gladiator.'};
