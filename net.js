@@ -34,6 +34,15 @@ Object.assign(NET,{
   try{fetch(c.url+'/rest/v1/rpc/save_gladiator',{method:'POST',keepalive:body.length<63000,headers:{apikey:c.key,Authorization:'Bearer '+NET.token,'Content-Type':'application/json'},body});return true}catch(e){return false}},
  async deleteGlad(){const r=await nq(NET.sb.from('gladiators').delete().eq('user_id',NET.user.id));NET.ver=0;return r},
  async others(lo,hi){return nq(NET.sb.from('gladiators').select('user_id,name,race,lvl,wins,losses,clan,updated_at,data').neq('user_id',NET.user.id).eq('dead',false).gte('lvl',lo).lte('lvl',hi).order('updated_at',{ascending:false}).limit(25))},
+ // Sök gladiator: filter på namn, grad, ras, utan klan och online. 25 per sida.
+ async search2(f){let q=NET.sb.from('gladiators').select('user_id,name,race,lvl,wins,losses,clan,updated_at').eq('dead',false).gte('lvl',f.lo||1).lte('lvl',f.hi||100);
+  if(f.q)q=q.ilike('name',`%${f.q.replace(/[%_]/g,'')}%`);if(f.race)q=q.eq('race',f.race);if(f.noClan)q=q.is('clan',null);
+  if(f.online)q=q.gte('updated_at',new Date(Date.now()-5*60000).toISOString());
+  const page=f.page||0,list=await nq(q.order('lvl',{ascending:false}).order('name').range(page*25,page*25+25));
+  const ids=list.map(r=>r.user_id),cids=[...new Set(list.map(r=>r.clan).filter(Boolean))];
+  const [pr,cl]=await Promise.all([ids.length?nq(NET.sb.from('profiles').select('id,merits').in('id',ids)):[],cids.length?nq(NET.sb.from('clans').select('id,name').in('id',cids)):[]]);
+  list.forEach(r=>{const p=pr.find(x=>x.id===r.user_id);r.legend=!!(p&&p.merits&&p.merits.legend&&p.merits.legend.length);const c=cl.find(x=>x.id===r.clan);r.clanName=c?c.name:''});
+  return {list:list.slice(0,25),more:list.length>25}},
  async search(q){return nq(NET.sb.from('gladiators').select('user_id,name,race,lvl,wins,losses,clan,updated_at').ilike('name',`%${q.replace(/[%_]/g,'')}%`).eq('dead',false).order('lvl',{ascending:false}).limit(40))},
  async gladOf(uid){const r=await nq(NET.sb.from('gladiators').select('*').eq('user_id',uid).maybeSingle());return r},
  async top(){return nq(NET.sb.from('gladiators').select('user_id,name,race,lvl,wins,losses,pop,clan,dead,updated_at').order('lvl',{ascending:false}).order('wins',{ascending:false}).limit(100))},

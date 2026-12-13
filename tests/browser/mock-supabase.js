@@ -21,7 +21,7 @@
   const P=Q.prototype;
   P.select=function(c,o){this.ret=true;if(o&&o.head)this.head=true;if(o&&o.count)this.cnt=true;return this};
   ['eq','neq','gte','lte','ilike','in','or','contains'].forEach(m=>P[m]=function(a,b){this.f.push([m,a,b]);return this});
-  P.order=function(){return this};P.limit=function(n){this.lim=n;return this};
+  P.order=function(){return this};P.limit=function(n){this.lim=n;return this};P.range=function(a,b){this.lim=b+1;return this};P.is=function(a,b){this.f.push(['is',a,b]);return this};
   P.maybeSingle=function(){this.one='maybe';return this};P.single=function(){this.one='single';return this};
   P.insert=function(r){this.op='insert';this.rows=Array.isArray(r)?r:[r];return this};
   P.upsert=function(r){this.op='upsert';this.rows=[r];return this};
@@ -29,7 +29,7 @@
   const match=(r,[m,a,b])=>m==='eq'?r[a]==b:m==='neq'?r[a]!=b:m==='gte'?r[a]>=b:m==='lte'?r[a]<=b
     :m==='ilike'?new RegExp('^'+String(b).replace(/%/g,'.*')+'$','i').test(r[a]||''):m==='in'?b.includes(r[a])
     :m==='or'?a.split(',').some(x=>{const [k,,v]=x.split('.');return r[k]==v})
-    :m==='contains'?JSON.parse(b).every(o=>(r[a]||[]).some(s=>Object.keys(o).every(k=>s[k]==o[k]))):true;
+    :m==='is'?(r[a]??null)===b:m==='contains'?JSON.parse(b).every(o=>(r[a]||[]).some(s=>Object.keys(o).every(k=>s[k]==o[k]))):true;
   // Skrivrätter som i migreringen: inga direkta insert/update på gladiators och clans, ingen update på team_games.
   const DENY={gladiators:['insert','upsert','update'],clans:['insert','upsert','update','delete'],team_games:['update','upsert'],write_log:['insert','update','delete']};
   P.then=function(res,rej){const T=load();let out,err=null;
