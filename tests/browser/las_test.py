@@ -30,7 +30,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(); ctx = b.new_context(viewport={'width': 1100, 'height': 900}); pg = ctx.new_page()
     errs = []; pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('dialog', lambda d: d.accept())
     pg.goto(URL); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(400)
-    ok(len(db(pg)['protected']) == 34, 'attrappen har de låsta fälten från migrering 014, 015 och 016')
+    ok(len(db(pg)['protected']) == 36, 'attrappen har de låsta fälten från migrering 014, 015, 016 och 019')
     pg.click('.bubble [data-p=medlem]'); pg.wait_for_timeout(200)
     pg.fill('#ju', 'Anna'); pg.fill('#je', 'a@t.se'); pg.fill('#jp', 'hemligt1'); pg.fill('#jp2', 'hemligt1'); pg.click('#join .btn'); pg.wait_for_timeout(600)
     create(pg, 'Anna')
@@ -67,6 +67,9 @@ with sync_playwright() as p:
     pg.click('[data-lk="L_w_sva_1"]'); pg.wait_for_timeout(900)
     d = mine(pg)['data']; ok(d['legTok']['w'] == 0 and any(i['id'] == 'L_w_sva_1' for i in d['inv']), 'ett tvåhandsvapen tas ut via servern')
     ok(pg.locator('[data-lk="L_w_sva_0"]').is_disabled() and not pg.locator('[data-lk="L_a_huv"]').is_disabled(), 'vapnen är slut, rustningen finns kvar att ta ut')
+    # Biografin sparas via servern (bedriften Författare)
+    go(pg, 'biografi'); pg.fill('#bio', 'x' * 420); pg.click('#bs'); pg.wait_for_timeout(800)
+    d = mine(pg)['data']; ok(len(d.get('bio', '')) == 420 and 'bio' in d['ach'], 'biografin sparas och bedriften ges av servern')
     # Döden och en ny gladiator
     mutate(pg, "const g=T.gladiators.find(x=>x.user_id==='u1');g.data.dead=Date.now();g.data.gold=4321;g.dead=true;g.ver++"); pg.goto(GAME); pg.reload(); pg.wait_for_timeout(1200)
     if pg.locator('#nm').count() == 0: go(pg, 'skapa')

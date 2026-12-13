@@ -61,6 +61,11 @@ begin
   if p_ops ? 'battle' then
     d := jsonb_set(d, '{battles}', public.harena_first(jsonb_build_array(p_ops -> 'battle') || coalesce(d -> 'battles', '[]'::jsonb), 15));
     d := jsonb_set(d, '{bank}', to_jsonb(coalesce((d ->> 'bank')::numeric, 0) + greatest(0, coalesce((p_ops -> 'battle' ->> 'gain')::numeric, 0))));
+    -- Klanmeriten: varje vunnen klanstrid räknas för alla i laget (migrering 018).
+    if coalesce((p_ops -> 'battle' ->> 'won')::boolean, false) then
+      update public.profiles set merits = jsonb_set(coalesce(merits, '{}'::jsonb), '{cwin}', to_jsonb(coalesce((merits ->> 'cwin')::int, 0) + 1))
+      where id in (select (x)::uuid from jsonb_array_elements_text(coalesce(p_ops -> 'battle' -> 'uids', '[]'::jsonb)) x);
+    end if;
   end if;
   if p_ops ? 'monAdd' then
     select coalesce(jsonb_agg(x), '[]'::jsonb) into act from jsonb_array_elements(coalesce(d -> 'mon', '[]'::jsonb)) x

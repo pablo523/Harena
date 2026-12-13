@@ -77,6 +77,7 @@ try{
   ok(r.ok&&/Utmaning mot Bertil/.test(r.rep),'utmaning mot en riktig spelare körs på servern');
   const n=JSON.parse(q1(`select row_to_json(x) from (select kind,from_user,text from public.notices where user_id='${B}' order by id desc limit 1) x`)||'null');
   ok(n&&n.kind==='defense'&&n.from_user===A&&/Anna utmanade Bertil/.test(n.text),'försvararen får en notis från servern');
+  {const d=g(B);ok(d.hist&&/^Försvar: Anna utmanade Bertil/.test(d.hist[0].n)&&((d.stats.wins||0)+(d.stats.loss||0))===1&&q1(`select bool_and(applied) from public.notices where user_id='${B}' and kind='defense'`)==='t','försvaret sparas direkt i försvararens gladiator (vinst/förlust och historik)')}
   r=await call('tok-anna',{kind:'real',defender:B});ok(!r.ok&&/nyss/.test(r.error),'samma spelare kan inte utmanas igen direkt');
   r=await call('tok-anna',{kind:'real',defender:A});ok(!r.ok,'man kan inte utmana sig själv');
 

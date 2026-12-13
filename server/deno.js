@@ -11,7 +11,10 @@ async function rest(path,opt={}){
 const DB={
   async context(uid,rid){return rest('/rest/v1/rpc/fight_context',{method:'POST',body:JSON.stringify({p_uid:uid,p_request_id:rid})})},
   async glad(uid){const r=await rest(`/rest/v1/gladiators?user_id=eq.${uid}&select=user_id,name,data`);return r&&r[0]||null},
-  async notice(n){return rest('/rest/v1/notices',{method:'POST',body:JSON.stringify({user_id:n.user_id,from_user:n.from_user||null,kind:'defense',text:String(n.text).slice(0,500),report:String(n.report||'').slice(0,200000),won:!!n.won})})},
+  // Försvararens notis. Med migrering 019 sparar databasen försvaret i gladiatorn direkt.
+  async notice(n){try{return await rest('/rest/v1/rpc/defense_notice',{method:'POST',body:JSON.stringify({p_uid:n.user_id,p_from:n.from_user||null,p_text:String(n.text).slice(0,500),p_report:String(n.report||'').slice(0,200000),p_won:!!n.won})})}
+    catch(e){return DB.notice0(n)}},
+  async notice0(n){return rest('/rest/v1/notices',{method:'POST',body:JSON.stringify({user_id:n.user_id,from_user:n.from_user||null,kind:'defense',text:String(n.text).slice(0,500),report:String(n.report||'').slice(0,200000),won:!!n.won})})},
   async tgGet(id){const r=await rest(`/rest/v1/team_games?id=eq.${id}&select=id,host,name,settings,slots,status,result,report`);return r&&r[0]||null},
   async applyTeam(id,rep,res){return rest('/rest/v1/rpc/apply_team',{method:'POST',body:JSON.stringify({p_gid:id,p_report:rep,p_result:res})})},
   async clanContext(cid){return rest('/rest/v1/rpc/clan_context',{method:'POST',body:JSON.stringify({p_cid:cid})})},

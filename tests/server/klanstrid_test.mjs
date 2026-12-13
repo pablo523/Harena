@@ -60,9 +60,13 @@ try{
   // ---- Klanstrid ----
   let r=await call('tok-bertil',{kind:'cfight',cid:'lejon',n:2});ok(!r.ok&&/ledaren/.test(r.error),'bara ledaren kan starta en klanstrid');
   r=await call('tok-anna',{kind:'cfight',cid:'lejon',n:9});ok(!r.ok&&/lagstorlek/.test(r.error),'för stor lagstorlek nekas');
+  for(const u of [A,B]){const S=g(u);S.base.hal+=400;S.base.str+=400;S.base.sva+=300;S.give=60;put(u,S);refill(u)} // starka nog att vinna
   const bank0=clan().bank||0;r=await call('tok-anna',{kind:'cfight',cid:'lejon',n:2});const c1=clan();
   ok(r.ok&&/Lejonen mot/.test(r.rep)&&c1.battles.length===1&&/Bertil/.test(c1.battles[0].team),'klanstriden körs på servern med klanens medlemmar');
   ok((c1.bank||0)-bank0===(r.won?300:0),`kassan får silver bara vid vinst (${r.won?'vinst':'förlust'}, +${(c1.bank||0)-bank0})`);
+  {const pm=u=>JSON.parse(q1(`select merits from public.profiles where id='${u}'`));const ok2=r.won?pm(A).cwin===1&&pm(B).cwin===1:!pm(A).cwin&&!pm(B).cwin;
+   ok(ok2,`klanmeriten räknar vunna klanstrider för alla i laget (${r.won?'vinst':'förlust'})`)}
+  if(!r.won){psql(`update public.profiles set merits=merits||'{"cwin":9}' where id='${A}'`);}
   refill(A);r=await call('tok-anna',{kind:'cfight',cid:'lejon',n:1});ok(!r.ok&&/än/.test(r.error),'nästa klanstrid tidigast om sex timmar');
   // ---- Vidunder ----
   r=await call('tok-bertil',{kind:'cmon_start',cid:'lejon',m:0});ok(!r.ok&&/ledaren/.test(r.error),'bara ledaren påbörjar en strid mot ett vidunder');

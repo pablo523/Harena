@@ -731,6 +731,8 @@ const HANDL={
     kejsar(S,a,ctx){const t=ITEMS[a.id];if(!t||!t.legend)return {error:'Föremålet finns inte i förrådet.'};
       const tok=S.legTok||{},c=legendCost(t);for(const k in c)if((tok[k]||0)<c[k])return {error:'Du har inte tillräckligt med poletter.'};
       S.legTok={a:tok.a||0,x:tok.x||0,w:tok.w||0};for(const k in c)S.legTok[k]-=c[k];ctx.g.give(t.id);return {toast:`Du tar ut ${t.n} ur Kejsarens förråd.`}},
+    // Biografin. Minst 400 tecken ger bedriften Författare.
+    bio(S,a,ctx){const t=String(a.bio??'').slice(0,4000);S.bio=t;if(t.length>=400)ctx.g.ach('bio');return {toast:'Biografin är sparad.'}},
     usemix(S,a,ctx){const i=S.inv.find(x=>x.u===a.u),t=i&&ITEMS[i.id];if(!t||t.cat!=='mix')return {error:'Mixturen finns inte.'};
       if(t.req.lv>S.lvl)return {error:'För låg grad.'};S.mix=S.mix.filter(m=>m.id!==t.id);if(S.mix.length>=3)return {error:'Du kan ha högst tre mixturer aktiva samtidigt.'};
       S.mix.push({id:t.id,until:ctx.now+t.dur*60000});S.inv=S.inv.filter(x=>x!==i);return {toast:`Du dricker ${t.n.toLowerCase()}.`}},
@@ -768,7 +770,9 @@ const HANDL={
   canWear(S,t,slot){const e=calc(S).e;if(t.req.lv>S.lvl)return 'grad '+t.req.lv;const need=slot==='off'&&t.cat==='weapon'?t.req.str*2:t.req.str;if(t.req.str&&e.str<need)return 'styrka '+need;return ''},
 
   // Kör en handling. Returnerar {error} eller {toast}.
-  run(S,kind,a,ctx){const f=HANDL.A[kind];if(!f)return {error:'Okänd handling.'};if(S.dead)return {error:'Din gladiator är död.'};return f(S,a||{},ctx)}
+  run(S,kind,a,ctx){const f=HANDL.A[kind];if(!f)return {error:'Okänd handling.'};if(S.dead)return {error:'Din gladiator är död.'};const r=f(S,a||{},ctx);if(!r.error)HANDL.clan20(S,ctx);return r},
+  // Bedriften för 20 dagar i en klan (klanen kommer från databasen när servern kör).
+  clan20(S,ctx){if(ctx&&ctx.clan&&ctx.g&&S.clanSince&&(ctx.now-S.clanSince)/864e5>=20)ctx.g.ach('clan20')}
 };
 
 

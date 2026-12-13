@@ -29,14 +29,15 @@ STRID.FLOWS.cfight=Object.assign(function(S,g,body,cx){
   const last=(d.battles||[])[0];if(last&&now-last.at<6*3600e3)return {error:'Nästa klanstrid kan inte startas än.'};
   const mem=cx.members;const n=Math.floor(+body.n||0);if(n<1||n>Math.min(5,mem.length))return {error:'Ogiltig lagstorlek.'};
   const e=g.fightBlock(10);if(e)return {error:e};
-  const team=mem.slice(0,n).map(m=>m.user_id===uid?S:SPEL.fix(JSON.parse(JSON.stringify(m.data))));if(!team.includes(S))team[team.length-1]=S;
+  const picked=mem.slice(0,n);if(!picked.some(m=>m.user_id===uid))picked[picked.length-1]=mem.find(m=>m.user_id===uid)||{user_id:uid};
+  const team=picked.map(m=>m.user_id===uid?S:SPEL.fix(JSON.parse(JSON.stringify(m.data)))),uids=picked.map(m=>m.user_id);
   const others=CLANS.filter(x=>x.id!==c.id),opp=pick(others).n+' (gästlag)';
   const A=team.map(x=>{const f=mkF(x,0,x===S?{...g.tacOpt(),hp:undefined}:{});if(x===S)f.isP=true;f.hp=f.max;return f}),B=team.map(x=>mkF(genGlad(clamp(x.lvl+rnd(-1,1),1,60)),1));
   const res=battle(A,B,{});const P0=A.find(f=>f.isP);
   const rep=g.after(res,P0,'team',{lvl:Math.round(team.reduce((s,x)=>s+x.lvl,0)/team.length)},{type:'klanstrid',title:`${c.name} mot ${opp}`,team:true});
   const won=res.winA,gain=won?150*n:0;
   return {won,rep,rounds:res.rounds,events:res.events,opponent:{n:opp,clan:c.id},
-    clanOps:{cid:c.id,ops:{battle:{at:now,opp,team:team.map(x=>x.name).join(', '),won,rep:rep.length<60000?rep:'',gain},log:[`Klanstrid mot ${opp}: ${won?'vinst, kassan fick '+gain+' sm':'förlust'}`]}}};
+    clanOps:{cid:c.id,ops:{battle:{at:now,opp,team:team.map(x=>x.name).join(', '),won,rep:rep.length<60000?rep:'',gain,uids},log:[`Klanstrid mot ${opp}: ${won?'vinst, kassan fick '+gain+' sm':'förlust'}`]}}};
 },{pre:clanPre});
 
 // Attack mot klanens vidunder: en gång per dygn och medlem.

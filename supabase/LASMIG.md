@@ -34,7 +34,9 @@ Alla filer körs i Supabase: **SQL Editor → New query**, klistra in hela filen
 16. `migrations/015_las2.sql` – låser gladiatorns utveckling: grad, erfarenhet, poäng, egenskaper, ras, statistik, KP, tid, form, följeslagare, mixturer och väntetider. En ny gladiator kontrolleras (grad 1, högst 150 poäng, spelbar ras). Kör efter 014. Backa med `015_las2_down.sql`.
 17. `migrations/016_kejsar.sql` – Kejsarens förråd: legendens poletter (`legTok`) ändras bara av servern, och legendföremål kan inte auktioneras eller lämnas i klanens förråd. Kräver att funktionen `fight` läggs in på nytt.
 18. `migrations/017_vadslagning.sql` – vadslagning på turneringar (totalisator, 5 % till huset). Vaden avräknas i databasen när turneringen avgörs eller ställs in. Kräver att funktionen `fight` läggs in på nytt (segrarens id i resultatet).
-19. Servern används först när flödet slås på i `config.js` (`serverstrid`). Saknar funktionen en strid svarar den "Okänd strid." och spelet kör då striden i webbläsaren som förut.
+19. `migrations/018_klanmeriter.sql` – klanmeriter: vunna klanstrider räknas på profilen för alla i laget (Klankrigare 10, Klanhjälte 50, Klanlegend 200). Kräver att funktionen `fight` läggs in på nytt.
+20. `migrations/019_las3.sql` – låser bedrifter och historik. Försvaret vid en utmaning sparas direkt i försvararens gladiator (`defense_notice`). Kräver att funktionen `fight` läggs in på nytt. Backa med `019_las3_down.sql`.
+21. Servern används först när flödet slås på i `config.js` (`serverstrid`). Saknar funktionen en strid svarar den "Okänd strid." och spelet kör då striden i webbläsaren som förut.
 
 Backa: sätt `serverstrid:{}` i `config.js`, kör `migrations/001_strider_down.sql` och ta bort funktionen.
 

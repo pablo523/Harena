@@ -733,6 +733,8 @@ const HANDL={
     kejsar(S,a,ctx){const t=ITEMS[a.id];if(!t||!t.legend)return {error:'Föremålet finns inte i förrådet.'};
       const tok=S.legTok||{},c=legendCost(t);for(const k in c)if((tok[k]||0)<c[k])return {error:'Du har inte tillräckligt med poletter.'};
       S.legTok={a:tok.a||0,x:tok.x||0,w:tok.w||0};for(const k in c)S.legTok[k]-=c[k];ctx.g.give(t.id);return {toast:`Du tar ut ${t.n} ur Kejsarens förråd.`}},
+    // Biografin. Minst 400 tecken ger bedriften Författare.
+    bio(S,a,ctx){const t=String(a.bio??'').slice(0,4000);S.bio=t;if(t.length>=400)ctx.g.ach('bio');return {toast:'Biografin är sparad.'}},
     usemix(S,a,ctx){const i=S.inv.find(x=>x.u===a.u),t=i&&ITEMS[i.id];if(!t||t.cat!=='mix')return {error:'Mixturen finns inte.'};
       if(t.req.lv>S.lvl)return {error:'För låg grad.'};S.mix=S.mix.filter(m=>m.id!==t.id);if(S.mix.length>=3)return {error:'Du kan ha högst tre mixturer aktiva samtidigt.'};
       S.mix.push({id:t.id,until:ctx.now+t.dur*60000});S.inv=S.inv.filter(x=>x!==i);return {toast:`Du dricker ${t.n.toLowerCase()}.`}},
@@ -770,7 +772,9 @@ const HANDL={
   canWear(S,t,slot){const e=calc(S).e;if(t.req.lv>S.lvl)return 'grad '+t.req.lv;const need=slot==='off'&&t.cat==='weapon'?t.req.str*2:t.req.str;if(t.req.str&&e.str<need)return 'styrka '+need;return ''},
 
   // Kör en handling. Returnerar {error} eller {toast}.
-  run(S,kind,a,ctx){const f=HANDL.A[kind];if(!f)return {error:'Okänd handling.'};if(S.dead)return {error:'Din gladiator är död.'};return f(S,a||{},ctx)}
+  run(S,kind,a,ctx){const f=HANDL.A[kind];if(!f)return {error:'Okänd handling.'};if(S.dead)return {error:'Din gladiator är död.'};const r=f(S,a||{},ctx);if(!r.error)HANDL.clan20(S,ctx);return r},
+  // Bedriften för 20 dagar i en klan (klanen kommer från databasen när servern kör).
+  clan20(S,ctx){if(ctx&&ctx.clan&&ctx.g&&S.clanSince&&(ctx.now-S.clanSince)/864e5>=20)ctx.g.ach('clan20')}
 };
 
 // ---- server/strid.js ----
@@ -1144,14 +1148,15 @@ STRID.FLOWS.cfight=Object.assign(function(S,g,body,cx){
   const last=(d.battles||[])[0];if(last&&now-last.at<6*3600e3)return {error:'Nästa klanstrid kan inte startas än.'};
   const mem=cx.members;const n=Math.floor(+body.n||0);if(n<1||n>Math.min(5,mem.length))return {error:'Ogiltig lagstorlek.'};
   const e=g.fightBlock(10);if(e)return {error:e};
-  const team=mem.slice(0,n).map(m=>m.user_id===uid?S:SPEL.fix(JSON.parse(JSON.stringify(m.data))));if(!team.includes(S))team[team.length-1]=S;
+  const picked=mem.slice(0,n);if(!picked.some(m=>m.user_id===uid))picked[picked.length-1]=mem.find(m=>m.user_id===uid)||{user_id:uid};
+  const team=picked.map(m=>m.user_id===uid?S:SPEL.fix(JSON.parse(JSON.stringify(m.data)))),uids=picked.map(m=>m.user_id);
   const others=CLANS.filter(x=>x.id!==c.id),opp=pick(others).n+' (gästlag)';
   const A=team.map(x=>{const f=mkF(x,0,x===S?{...g.tacOpt(),hp:undefined}:{});if(x===S)f.isP=true;f.hp=f.max;return f}),B=team.map(x=>mkF(genGlad(clamp(x.lvl+rnd(-1,1),1,60)),1));
   const res=battle(A,B,{});const P0=A.find(f=>f.isP);
   const rep=g.after(res,P0,'team',{lvl:Math.round(team.reduce((s,x)=>s+x.lvl,0)/team.length)},{type:'klanstrid',title:`${c.name} mot ${opp}`,team:true});
   const won=res.winA,gain=won?150*n:0;
   return {won,rep,rounds:res.rounds,events:res.events,opponent:{n:opp,clan:c.id},
-    clanOps:{cid:c.id,ops:{battle:{at:now,opp,team:team.map(x=>x.name).join(', '),won,rep:rep.length<60000?rep:'',gain},log:[`Klanstrid mot ${opp}: ${won?'vinst, kassan fick '+gain+' sm':'förlust'}`]}}};
+    clanOps:{cid:c.id,ops:{battle:{at:now,opp,team:team.map(x=>x.name).join(', '),won,rep:rep.length<60000?rep:'',gain,uids},log:[`Klanstrid mot ${opp}: ${won?'vinst, kassan fick '+gain+' sm':'förlust'}`]}}};
 },{pre:clanPre});
 
 // Attack mot klanens vidunder: en gång per dygn och medlem.
@@ -1185,7 +1190,10 @@ async function rest(path,opt={}){
 const DB={
   async context(uid,rid){return rest('/rest/v1/rpc/fight_context',{method:'POST',body:JSON.stringify({p_uid:uid,p_request_id:rid})})},
   async glad(uid){const r=await rest(`/rest/v1/gladiators?user_id=eq.${uid}&select=user_id,name,data`);return r&&r[0]||null},
-  async notice(n){return rest('/rest/v1/notices',{method:'POST',body:JSON.stringify({user_id:n.user_id,from_user:n.from_user||null,kind:'defense',text:String(n.text).slice(0,500),report:String(n.report||'').slice(0,200000),won:!!n.won})})},
+  // Försvararens notis. Med migrering 019 sparar databasen försvaret i gladiatorn direkt.
+  async notice(n){try{return await rest('/rest/v1/rpc/defense_notice',{method:'POST',body:JSON.stringify({p_uid:n.user_id,p_from:n.from_user||null,p_text:String(n.text).slice(0,500),p_report:String(n.report||'').slice(0,200000),p_won:!!n.won})})}
+    catch(e){return DB.notice0(n)}},
+  async notice0(n){return rest('/rest/v1/notices',{method:'POST',body:JSON.stringify({user_id:n.user_id,from_user:n.from_user||null,kind:'defense',text:String(n.text).slice(0,500),report:String(n.report||'').slice(0,200000),won:!!n.won})})},
   async tgGet(id){const r=await rest(`/rest/v1/team_games?id=eq.${id}&select=id,host,name,settings,slots,status,result,report`);return r&&r[0]||null},
   async applyTeam(id,rep,res){return rest('/rest/v1/rpc/apply_team',{method:'POST',body:JSON.stringify({p_gid:id,p_report:rep,p_result:res})})},
   async clanContext(cid){return rest('/rest/v1/rpc/clan_context',{method:'POST',body:JSON.stringify({p_cid:cid})})},

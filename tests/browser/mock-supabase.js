@@ -5,7 +5,7 @@
 (function(){
   const KEY='__mockdb';
   const blank=()=>({seq:1,users:[],profiles:[],gladiators:[],notices:[],letters:[],threads:[],posts:[],news:[],votes:[],
-    world:[{id:1,data:{}}],clans:[],auctions:[],team_games:[],challenges:[],protected:window.__LAS?['gold','bank','inv','eq','mats','job','proj','adv','evDone','tgClaimed','chal','ctrainT','xp','lvl','pts','base','static','stats','school','pop','race','hp','tid','form','sick','laddT','formT','pets','petOn','mix','cd','travel','nu','legTok']:[],log:[],tournaments:[],tournament_signups:[]});
+    world:[{id:1,data:{}}],clans:[],auctions:[],team_games:[],challenges:[],protected:window.__LAS?['gold','bank','inv','eq','mats','job','proj','adv','evDone','tgClaimed','chal','ctrainT','xp','lvl','pts','base','static','stats','school','pop','race','hp','tid','form','sick','laddT','formT','pets','petOn','mix','cd','travel','nu','legTok','ach','hist']:[],log:[],tournaments:[],tournament_signups:[]});
   const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))||blank()}catch(e){return blank()}};
   const store=T=>localStorage.setItem(KEY,JSON.stringify(T));
   const sessKey='__mocksess';
@@ -51,14 +51,14 @@
     save_gladiator(T,{expected_ver,payload}){if(!uid())throw 'Inte inloggad';if(!payload.name||!payload.race)throw 'Namn eller ras saknas';
       const g=T.gladiators.find(x=>x.user_id===uid());
       if(!g){if((expected_ver||0)!==0)return {ok:false,conflict:true,ver:0,data:null};
-        let ins=[];if(T.protected.length){const nowms=Date.now(),ST={gold:120,bank:0,inv:[],eq:{},mats:{},job:null,proj:null,adv:null,evDone:[],tgClaimed:[],chal:{},ctrainT:0,xp:0,lvl:1,pts:0,static:{},stats:{},school:1,pop:0,sick:0,form:100,laddT:nowms,formT:nowms,pets:[],petOn:null,mix:[],cd:{},travel:{},nu:1,legTok:{}};
+        let ins=[];if(T.protected.length){const nowms=Date.now(),ST={gold:120,bank:0,inv:[],eq:{},mats:{},job:null,proj:null,adv:null,evDone:[],tgClaimed:[],chal:{},ctrainT:0,xp:0,lvl:1,pts:0,static:{},stats:{},school:1,pop:0,sick:0,form:100,laddT:nowms,formT:nowms,pets:[],petOn:null,mix:[],cd:{},travel:{},nu:1,legTok:{},ach:[],hist:[]};
           payload=clone(payload);T.protected.forEach(k=>{if(k in ST){if(JSON.stringify(payload[k])!==JSON.stringify(ST[k]))ins.push(k);payload[k]=clone(ST[k])}})}
         T.gladiators.push({user_id:uid(),name:payload.name,race:payload.race,lvl:payload.lvl||1,wins:(payload.stats||{}).wins||0,losses:(payload.stats||{}).loss||0,dead:!!payload.dead,data:payload,ver:1,updated_at:nowIso(),clan:null});
         T.log.push({user:uid(),source:'client',changed:Object.keys(payload)});return {ok:true,ver:1,ignored:ins,data:ins.length?clone(payload):null}}
       if(g.ver!==expected_ver)return {ok:false,conflict:true,ver:g.ver,data:g.data};
       let merged=clone(payload);const ign=[],wasNew=!!(g.data.dead&&!payload.dead);
       // Som migrering 014: en ny gladiator (den gamla är död) får startvärden i skyddade fält.
-      const nowms=Date.now(),START={gold:120,bank:0,inv:[],eq:{},mats:{},job:null,proj:null,adv:null,evDone:[],tgClaimed:[],chal:{},ctrainT:0,xp:0,lvl:1,pts:0,static:{},stats:{},school:1,pop:0,sick:0,form:100,laddT:nowms,formT:nowms,pets:[],petOn:null,mix:[],cd:{},travel:{},nu:1,legTok:{}};
+      const nowms=Date.now(),START={gold:120,bank:0,inv:[],eq:{},mats:{},job:null,proj:null,adv:null,evDone:[],tgClaimed:[],chal:{},ctrainT:0,xp:0,lvl:1,pts:0,static:{},stats:{},school:1,pop:0,sick:0,form:100,laddT:nowms,formT:nowms,pets:[],petOn:null,mix:[],cd:{},travel:{},nu:1,legTok:{},ach:[],hist:[]};
       // (laddT, formT och born får serverns klocka; skillnader där räknas inte som fusk i testet)
       if(g.data.dead&&!payload.dead)T.protected.forEach(k=>{if(k in START){if(JSON.stringify(payload[k])!==JSON.stringify(START[k]))ign.push(k);merged[k]=clone(START[k])}});
       else T.protected.forEach(k=>{if(JSON.stringify(payload[k])!==JSON.stringify(g.data[k])){ign.push(k);merged=keep(merged,g.data,k)}});
@@ -148,7 +148,7 @@
     return {clan:{id:c.id,name:c.name,leader:c.leader,data:clone(c.data||{})},members:T.gladiators.filter(g=>g.clan===cid&&!g.dead).sort((a,b)=>b.lvl-a.lvl).map(g=>({user_id:g.user_id,name:g.name,race:g.race,lvl:g.lvl,data:clone(g.data)}))}};
   const clanApply=async(cid,u,ops)=>{const T=load();const c=T.clans.find(x=>x.id===cid);const d=c.data=c.data||{};const now=Date.now();let killed=false;
     const log=t=>{d.log=[{at:now,t},...(d.log||[])].slice(0,200)};
-    if(ops.battle){d.battles=[ops.battle,...(d.battles||[])].slice(0,15);d.bank=(d.bank||0)+Math.max(0,ops.battle.gain||0)}
+    if(ops.battle){d.battles=[ops.battle,...(d.battles||[])].slice(0,15);d.bank=(d.bank||0)+Math.max(0,ops.battle.gain||0);if(ops.battle.won)(ops.battle.uids||[]).forEach(u=>{const p=T.profiles.find(x=>x.id===u);if(p){p.merits=p.merits||{};p.merits.cwin=(p.merits.cwin||0)+1}})}
     if(ops.monAdd){const act=(d.mon||[]).filter(x=>x.hp>0&&now-x.at<3*864e5);if(act.length>=2)return {ok:false,error:'Klanen har redan två aktiva vidunder.'};d.mon=[ops.monAdd,...act]}
     if(ops.monHit){const m=(d.mon||[]).find(x=>x.id===ops.monHit.id);if(!m)return {ok:false,error:'Vidundret finns inte längre.'};if(m.hp<=0)return {ok:false,error:'Vidundret är redan besegrat.'};
       if(m.used>=m.tries)return {ok:false,error:'Inga försök kvar.'};if(now-((m.by||{})[u]||0)<864e5)return {ok:false,error:'Du har redan attackerat i dag.'};
@@ -200,7 +200,8 @@
           T.log.push({user_id:a.uid,source:'server',actor:'apply_fight'});store(T);return {ok:true,ver:g.ver,response:a.response}}};
       Object.assign(db,{
         glad:async u=>{const T=load();const g=T.gladiators.find(x=>x.user_id===u);return g?{user_id:u,name:g.name,data:clone(g.data)}:null},
-        notice:async n=>{const T=load();T.notices.push({id:T.seq++,user_id:n.user_id,from_user:n.from_user,kind:'defense',text:n.text,report:n.report,won:n.won,gold:0,seen:false,created_at:nowIso()});store(T)},
+        notice:async n=>{const T=load();T.notices.push({id:T.seq++,user_id:n.user_id,from_user:n.from_user,kind:'defense',text:n.text,report:n.report,won:n.won,gold:0,seen:false,applied:true,created_at:nowIso()});
+          const g=T.gladiators.find(x=>x.user_id===n.user_id);if(g&&!g.data.dead){const d=g.data,k=n.won?'wins':'loss';d.stats=d.stats||{};d.stats[k]=(d.stats[k]||0)+1;d.hist=[{t:Date.now(),n:'Försvar: '+n.text,w:!!n.won,rep:n.report,c:'utm'},...(d.hist||[])].slice(0,50);g.ver++}store(T)},
         tgGet:async id=>{const T=load();const g=T.team_games.find(x=>x.id===id);return g?clone(g):null},
         clanContext:clanCtx,clanApply,
         applyTeam:async(id,rep,res)=>{const T=load();const g=T.team_games.find(x=>x.id===id);if(g.status==='open'){g.status='done';g.report=rep;g.result=res;g.done_at=nowIso();g.ver++;store(T)}return clone(g)}});
