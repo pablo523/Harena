@@ -78,6 +78,29 @@
     tg_slot(T,{gid,patch}){const g=T.team_games.find(x=>x.id===gid);const i=g.slots.findIndex(s=>s.uid===uid());if(i<0)throw 'Du är inte med i lagspelet';const p=clone(patch);delete p.uid;delete p.team;g.slots[i]={...g.slots[i],...p};g.ver++;return clone(g)},
     tg_chat(T,{gid,txt}){const g=T.team_games.find(x=>x.id===gid);const me=T.gladiators.find(x=>x.user_id===uid());g.chat=[...(g.chat||[]),{at:Date.now(),name:me?me.name:'?',t:String(txt).slice(0,200)}].slice(-60);g.ver++;return clone(g)},
     // Turneringar som i migrering 004 (förenklat).
+    // Auktioner som i migrering 008 (förenklat).
+    auction_create(T,{p_u,p_mat,p_qty,p_start,p_buyout,p_hours,p_name}){const g=T.gladiators.find(x=>x.user_id===uid()),d=g.data;
+      if(!(p_start>=1))return {ok:false,error:'Ogiltigt startpris.'};if(p_buyout!=null&&p_buyout<p_start)return {ok:false,error:'Utköpspriset måste vara minst startpriset.'};
+      let item,kind='item',qty=1;
+      if(p_mat){if(!((d.mats[p_mat]||0)>=p_qty&&p_qty>=1))return {ok:false,error:'Du har inte så mycket av materialet.'};d.mats[p_mat]-=p_qty;item={id:p_mat,n:p_name};kind='mat';qty=p_qty}
+      else{const it=d.inv.find(i=>i.u===p_u);if(!it)return {ok:false,error:'Föremålet finns inte.'};if(Object.values(d.eq).includes(p_u))return {ok:false,error:'Du bär föremålet. Ta av det först.'};if((it.ench||[]).length)return {ok:false,error:'Besvärjda föremål är bundna och kan inte auktioneras.'};d.inv=d.inv.filter(i=>i!==it);item={id:it.id,n:p_name}}
+      T.auctions.push({id:T.seq++,seller:uid(),seller_name:d.name,item,price:p_start,kind,qty,start_price:p_start,buyout:p_buyout,bid:null,bidder:null,bidder_name:null,bids:0,last_bid_at:null,ends_at:new Date(Date.now()+p_hours*36e5).toISOString(),status:'open',created_at:new Date().toISOString()});
+      g.ver++;return {ok:true,ver:g.ver,data:clone(d)}},
+    auction_bid(T,{p_aid,p_amount}){const a=T.auctions.find(x=>x.id===p_aid),g=T.gladiators.find(x=>x.user_id===uid());if(!a||a.status!=='open')return {ok:false,error:'Auktionen är avslutad.'};
+      if(a.seller===uid())return {ok:false,error:'Du kan inte bjuda på din egen vara.'};const minb=a.bid==null?a.start_price:a.bid+Math.max(1,Math.ceil(a.bid*.05));if(p_amount<minb)return {ok:false,error:'Budet måste vara minst '+minb+' sm.'};
+      if(a.buyout!=null&&p_amount>=a.buyout)return rpc.auction_buyout(T,{p_aid});if(g.data.gold<p_amount)return {ok:false,error:'Du har inte råd.'};
+      g.data.gold-=p_amount;g.ver++;if(a.bidder){const pb=T.gladiators.find(x=>x.user_id===a.bidder);if(pb){pb.data.gold+=a.bid;pb.ver++}}
+      Object.assign(a,{bid:p_amount,bidder:uid(),bidder_name:g.data.name,bids:a.bids+1,last_bid_at:new Date().toISOString()});return {ok:true,ver:g.ver,data:clone(g.data)}},
+    auction_buyout(T,{p_aid}){const a=T.auctions.find(x=>x.id===p_aid),g=T.gladiators.find(x=>x.user_id===uid());if(!a||a.status!=='open')return {ok:false,error:'Varan är redan såld.'};
+      if(a.seller===uid())return {ok:false,error:'Du kan inte köpa din egen vara.'};if(g.data.gold<a.buyout)return {ok:false,error:'Du har inte råd.'};
+      if(a.bidder){const pb=T.gladiators.find(x=>x.user_id===a.bidder);if(pb){pb.data.gold+=a.bid;pb.ver++}}
+      g.data.gold-=a.buyout;if(a.kind==='mat')g.data.mats[a.item.id]=(g.data.mats[a.item.id]||0)+a.qty;else g.data.inv.push({u:g.data.nu++,id:a.item.id,ench:[]});g.ver++;
+      const sg=T.gladiators.find(x=>x.user_id===a.seller);if(sg){sg.data.gold+=a.buyout;sg.ver++}Object.assign(a,{status:'sold',winner:uid(),winner_name:g.data.name,bid:a.buyout,done_at:new Date().toISOString()});return {ok:true,ver:g.ver,data:clone(g.data)}},
+    auction_withdraw(T,{p_aid}){const a=T.auctions.find(x=>x.id===p_aid),g=T.gladiators.find(x=>x.user_id===uid());if(!a||a.seller!==uid()||a.status!=='open')return {ok:false,error:'Auktionen kan inte dras tillbaka.'};if(a.bidder)return {ok:false,error:'Det finns redan bud.'};
+      if(a.kind==='mat')g.data.mats[a.item.id]=(g.data.mats[a.item.id]||0)+a.qty;else g.data.inv.push({u:g.data.nu++,id:a.item.id,ench:[]});g.ver++;a.status='withdrawn';a.done_at=new Date().toISOString();return {ok:true,ver:g.ver,data:clone(g.data)}},
+    auction_settle(T){let n=0;for(const a of T.auctions){if(a.status!=='open'||Date.parse(a.ends_at)>Date.now())continue;n++;const to=a.bidder||a.seller,g=T.gladiators.find(x=>x.user_id===to);
+      if(g){if(a.kind==='mat')g.data.mats[a.item.id]=(g.data.mats[a.item.id]||0)+a.qty;else g.data.inv.push({u:g.data.nu++,id:a.item.id,ench:[]});g.ver++}
+      if(a.bidder){const sg=T.gladiators.find(x=>x.user_id===a.seller);if(sg){sg.data.gold+=a.bid;sg.ver++}a.status='sold';a.winner_name=a.bidder_name}else a.status='unsold';a.done_at=new Date().toISOString()}return n},
     tour_create(T,{p}){const me=T.profiles.find(x=>x.id===uid());if(!me||!me.is_admin)throw 'Bara admin kan skapa turneringar';
       if(Date.parse(p.starts_at)<Date.now()+12*60000)throw 'Starttiden måste vara minst 12 minuter fram';
       T.tournaments=T.tournaments||[];const t={id:T.seq++,name:p.name,lo:p.lo,hi:p.hi,races:p.races&&p.races.length?p.races:null,team_size:p.team_size||1,max_slots:p.max_slots,fee:p.fee||0,pot_extra:p.pot_extra||0,prize_item:p.prize_item||null,death:!!p.death,bots:!!p.bots,legend:!!p.legend,starts_at:new Date(p.starts_at).toISOString(),status:'open',result:null};T.tournaments.push(t);return t.id},

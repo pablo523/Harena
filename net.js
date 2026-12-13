@@ -75,6 +75,15 @@ Object.assign(NET,{
  async myClan(){const r=await nq(NET.sb.from('gladiators').select('clan').eq('user_id',NET.user.id).maybeSingle());return r?r.clan:null},
  async userIdByGlad(name){const r=await nq(NET.sb.from('gladiators').select('user_id,name,clan').ilike('name',name).limit(1));return r&&r[0]||null},
  async auctions(){return nq(NET.sb.from('auctions').select('*').order('created_at',{ascending:false}).limit(100))},
+ // Auktioner på servern (migrering 008). Svaren har gladiatorns nya läge {ok, ver, data} eller {ok:false, error}.
+ async aucOpen(){return nq(NET.sb.from('auctions').select('*').eq('status','open').order('ends_at',{ascending:true}).limit(500))},
+ async aucDone(){return nq(NET.sb.from('auctions').select('*').in('status',['sold','unsold']).order('done_at',{ascending:false}).limit(100))},
+ async aucRpc(fn,args){const {data,error}=await NET.sb.rpc(fn,args);if(error)throw new Error(error.message);return data},
+ aucCreate(o){return NET.aucRpc('auction_create',{p_u:o.u??null,p_mat:o.mat??null,p_qty:o.qty??null,p_start:o.start,p_buyout:o.buyout??null,p_hours:o.hours,p_name:o.name})},
+ aucBid(id,amount){return NET.aucRpc('auction_bid',{p_aid:id,p_amount:amount})},
+ aucBuyout(id){return NET.aucRpc('auction_buyout',{p_aid:id})},
+ aucWithdraw(id){return NET.aucRpc('auction_withdraw',{p_aid:id})},
+ aucSettle(){return NET.aucRpc('auction_settle',{}).catch(()=>0)},
  async sell(item,price){return nq(NET.sb.from('auctions').insert({seller:NET.user.id,seller_name:NET.profile.username,item,price}))},
  async withdraw(id){return nq(NET.sb.from('auctions').delete().eq('id',id).eq('seller',NET.user.id).select())},
  async buy(id){const {data,error}=await NET.sb.rpc('buy_auction',{aid:id});if(error)throw new Error(error.message);return data}

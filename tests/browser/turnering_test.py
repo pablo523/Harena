@@ -54,11 +54,13 @@ with sync_playwright() as p:
 
     # Anmälan och avanmälan
     pg.click(f'[data-tour="{t["id"]}"]'); pg.wait_for_timeout(500)
+    ok('Turneringsinfo' in pg.inner_text('#main') and 'Plats 1' in pg.inner_text('#main') and 'Sista anmälan' in pg.inner_text('#main'), 'turneringen visar flikar, priser och tider')
+    pg.click('[data-tt2="mitt"]'); pg.wait_for_timeout(300)
     g0 = mine(pg, 'u1')['data']['gold']
     pg.click('#tsign'); pg.wait_for_timeout(900)
     ok(mine(pg, 'u1')['data']['gold'] == g0 - 15 and pg.evaluate('window.__h.S.gold') == g0 - 15, 'anmälan drar avgiften och webbläsaren visar det nya saldot')
     ok(len(db(pg)['tournament_signups']) == 1, 'anmälan sparas')
-    ok(pg.locator('#tleave').count() == 1 and 'Anmäld' in pg.inner_text('body'), 'efter anmälan visas Anmäld och knappen Avanmäl')
+    ok(pg.locator('#tleave').count() == 1 and 'anmäld' in pg.inner_text('body'), 'efter anmälan visas Anmäld och knappen Avanmäl')
     pg.click('#tleave'); pg.wait_for_timeout(900)
     ok(mine(pg, 'u1')['data']['gold'] == g0 and len(db(pg)['tournament_signups']) == 0, 'avanmälan betalar tillbaka')
     pg.click('#tsign'); pg.wait_for_timeout(900)
@@ -76,7 +78,10 @@ with sync_playwright() as p:
     body = pg.inner_text('#main') if pg.locator('#main').count() else pg.inner_text('body')
     ok('Vinterspelen' in body and 'Avgjord' in body, 'turneringen syns under Tidigare turneringar' + ('' if 'Avgjord' in body else ' :: ' + body[:600].replace(chr(10), ' | ')))
     pg.click(f'[data-tour="{t["id"]}"]'); pg.wait_for_timeout(500)
-    ok('Resultat' in pg.inner_text('body') and 'Segrare' in pg.inner_text('body'), 'resultatet visas')
+    ok(pg.locator('.bracket .bm').count() >= 2 and 'segrare' in pg.inner_text('#main').lower(), 'schemat visar matcherna och segraren')
+    ok(pg.locator('.bracket .lost').count() >= 1, 'förlorarna är överstrukna i schemat')
+    pg.click('[data-tt2="del"]'); pg.wait_for_timeout(300); ok('Anna' in pg.inner_text('#main') and '(bot)' in pg.inner_text('#main'), 'deltagarna visas, med bottar')
+    pg.click('[data-tt2="schema"]'); pg.wait_for_timeout(300)
     if pg.locator('[data-trep]').count():
         pg.locator('[data-trep]').first.click(); pg.wait_for_timeout(500)
         ok(pg.locator('.report').count() == 1, 'stridsrapporten från turneringen kan visas')

@@ -834,13 +834,15 @@ const TURN={
       if(units.length<2)return cancel(t.bots?'inga deltagare':'för få anmälda');
       const nameOf=m=>m.p?m.p.S.name:m.bot.name,lvlOf=m=>m.p?m.p.S.lvl:m.bot.lvl;
       const tag=u=>u.map(nameOf);
+      // Visas i schemat: namn, grad, ras och om det är en bot.
+      const info=u=>u.map(m=>({n:nameOf(m),lv:lvlOf(m),r:m.p?m.p.S.race:m.bot.race,bot:!m.p}));
       P.forEach(p=>{if(!p.S.dead){p.g.st('tour');p.g.ach('tour')}});
       // Utslagsträd. Udda antal: den sista går vidare utan match.
       let left=units;
       while(left.length>1){
         const next=[],round=[],rn=TURN.roundName(left.length);
         for(let i=0;i<left.length;i+=2){
-          const A=left[i],B=left[i+1];if(!B){next.push(A);round.push({a:tag(A),bye:true});continue}
+          const A=left[i],B=left[i+1];if(!B){next.push(A);round.push({a:tag(A),ad:info(A),bye:true});continue}
           const fa=[],fb=[];
           const mk=(m,side)=>{if(m.p){if(m.p.S.dead)return null;const k=calc(m.p.S),o=m.p.g.tacOpt();return mkF(m.p.S,side,{...o,hp:k.kp,give:t.death?0:o.give})}
             return mkF(m.bot,side,{give:t.death?0:.15,tac:m.bot.tac})};
@@ -858,13 +860,13 @@ const TURN={
             realB.forEach(f=>{const r=f._m.p.g.after(mirror,f,'pvp',opp(fa),{...ex,foes:fa});if(!rep)rep=r});
             if(!rep)rep=res.out.join('');
           }
-          round.push({a:tag(A),b:tag(B),w:winA?0:1,rep});next.push(winA?A:B);
+          round.push({a:tag(A),b:tag(B),ad:info(A),bd:info(B),w:winA?0:1,rep});next.push(winA?A:B);
           const loser=winA?B:A;loser.forEach(m=>{if(m.p&&!m.p.S.dead)m.p.g.msg(`Du åkte ut ur ${t.name} (${rn}).`)});
           if(left.length===2){R.second=tag(loser);R._second=loser}
         }
         R.rounds.push(round);left=next;
       }
-      const win=left[0];R.winner=tag(win);
+      const win=left[0];R.winner=tag(win);R.teams=units.map(info);
       // Prispotten: avgifterna plus arrangörens pott. 70 % till segraren, 30 % till tvåan.
       const pot=alive.reduce((a,p)=>a+p.fee,0)+(t.pot_extra||0);R.pot=pot;
       const share=(u,amount)=>{const real=u.filter(m=>m.p&&!m.p.S.dead);if(!real.length)return 0;const each=Math.floor(amount/real.length);real.forEach(m=>{m.p.S.gold=(m.p.S.gold||0)+each});return each};
