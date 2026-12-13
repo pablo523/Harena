@@ -68,7 +68,16 @@
       const id=T.seq++;T.challenges.push({id,attacker:uid(),defender,used:false,at:Date.now()});return id},
     send_defense(T,{cid,txt,rep,defender_won}){const c=T.challenges.find(x=>x.id===cid);if(!c||c.attacker!==uid()||c.used)throw 'Ingen giltig utmaning';c.used=true;
       T.notices.push({id:T.seq++,user_id:c.defender,from_user:uid(),kind:'defense',text:txt,report:rep,won:defender_won,gold:0,seen:false,created_at:nowIso()});return null},
-    clan_create(T,{cid,cname,cmotto}){if(T.gladiators.find(g=>g.user_id===uid()).clan)throw 'Du är redan med i en klan';T.clans.push({id:cid,name:cname,motto:cmotto,leader:uid(),created_at:nowIso(),data:{allowApps:true,bank:0,tax:0},ver:0});T.gladiators.find(g=>g.user_id===uid()).clan=cid;return null},
+    // Klanens silver och förråd som i migrering 010 (förenklat).
+    clan_donate(T,{cid,amount}){const c=T.clans.find(x=>x.id===cid),g=T.gladiators.find(x=>x.user_id===uid());if(!c||g.clan!==cid)return {ok:false,error:'Du är inte med i klanen.'};if(g.data.gold<amount)return {ok:false,error:'Du har inte så mycket silver.'};
+      g.data.gold-=amount;g.ver++;c.data.bank=(c.data.bank||0)+amount;c.ver++;return {ok:true,ver:g.ver,data:clone(g.data)}},
+    clan_tax(T,{cid}){const c=T.clans.find(x=>x.id===cid),g=T.gladiators.find(x=>x.user_id===uid());const day=new Date().toDateString();c.data.taxPaid??={};if(c.data.taxPaid[uid()]===day)return {ok:true,ver:g.ver,data:clone(g.data),paid:0};
+      c.data.taxPaid[uid()]=day;const n=Math.min(500,Math.floor(g.data.gold*(c.data.tax||0)/100));g.data.gold-=n;g.ver++;c.data.bank=(c.data.bank||0)+n;c.ver++;return {ok:true,ver:g.ver,data:clone(g.data),paid:n}},
+    clan_store_put(T,{cid,p_u}){const c=T.clans.find(x=>x.id===cid),g=T.gladiators.find(x=>x.user_id===uid());const it=g.data.inv.find(i=>i.u===p_u);if(!it)return {ok:false,error:'Föremålet finns inte.'};if(Object.values(g.data.eq).includes(p_u))return {ok:false,error:'Du bär föremålet.'};
+      g.data.inv=g.data.inv.filter(i=>i!==it);g.ver++;c.data.store=[...(c.data.store||[]),{id:it.id,ench:it.ench||[],by:g.data.name}];c.ver++;return {ok:true,ver:g.ver,data:clone(g.data)}},
+    clan_store_take(T,{cid,idx}){const c=T.clans.find(x=>x.id===cid),g=T.gladiators.find(x=>x.user_id===uid());const it=(c.data.store||[])[idx];if(!it)return {ok:false,error:'Föremålet finns inte längre.'};
+      c.data.store.splice(idx,1);c.ver++;g.data.inv.push({u:g.data.nu++,id:it.id,ench:it.ench||[]});g.ver++;return {ok:true,ver:g.ver,data:clone(g.data)}},
+    clan_create(T,{cid,cname,cmotto}){if(T.gladiators.find(g=>g.user_id===uid()).clan)throw 'Du är redan med i en klan';T.clans.push({id:cid,name:cname,motto:cmotto,leader:uid(),created_at:nowIso(),data:{allowApps:true,bank:0,tax:0},ver:0});const gg=T.gladiators.find(g=>g.user_id===uid());gg.clan=cid;if(gg.data.gold<200)throw 'Det kostar 200 silvermynt att grunda en klan';gg.data.gold-=200;gg.ver++;return null},
     clan_update(T,{cid,expected_ver,newdata}){const c=T.clans.find(x=>x.id===cid);if(!c)throw 'Klanen finns inte';if(c.ver!==expected_ver)return null;
       let d=keep(newdata,c.data,'apps');if(c.leader!==uid()){['ranks','mrank','invites','allowApps','tax','news','bio'].forEach(k=>{d=keep(d,c.data,k)})}
       if((d.bank||0)<(c.data.bank||0))d.bank=c.data.bank;c.data=d;c.ver++;return clone(c)},
