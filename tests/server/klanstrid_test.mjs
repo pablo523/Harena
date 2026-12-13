@@ -76,7 +76,10 @@ try{
   // Ett nästan dött vidunder: kassan får belöningen
   psql(`update public.clans set data=jsonb_set(data,'{mon,0,hp}','1') where id='lejon'`);
   const first=clan().mon[0],bank1=clan().bank||0,xp0=g(A).xp,lv0=g(A).lvl;refill(A);
-  r=await call('tok-anna',{kind:'cmon',cid:'lejon',mid:first.id});const after=clan().mon.find(x=>x.id===first.id);
+  {const S=g(A);S.base.hal+=300;S.base.str+=300;S.base.sva+=200;put(A,S)} // stark nog att inte dö mot vidundret
+  let after=null;for(let t=0;t<8;t++){ // skadan kan bli 0 (t.ex. om Anna ger upp direkt); försök igen
+    psql(`update public.clans set data=jsonb_set(jsonb_set(data,'{mon,0,by}','{}'),'{mon,0,used}','0') where id='lejon'`);refill(A);
+    r=await call('tok-anna',{kind:'cmon',cid:'lejon',mid:first.id});after=clan().mon.find(x=>x.id===first.id);if(after.hp===0)break}
   ok(r.ok&&after.hp===0&&(clan().bank||0)-bank1===first.rw,`vidundret dör och kassan får ${first.rw} sm`);
   ok(g(A).xp>xp0||g(A).lvl>lv0,'den som dödar vidundret får erfarenhet');
   // ---- Klientens klan_update kan inte ändra kassan, vidunder eller klanstrider ----
@@ -101,6 +104,18 @@ try{
   const done=rc.out.startsWith('mat:')?JSON.stringify(g(A).mats)!==mats0:g(A).inv.length===inv0+1;
   ok(r.ok&&g(A).proj===null&&done&&g(A).job.xp>=rc.rounds,'arbetet görs på servern och det färdiga föremålet hamnar i arsenalen');
   const ri2=K.RECIPES.findIndex(x=>x.job==='alk');r=await call('tok-anna',{kind:'act',act:'craft',args:{r:ri2}});ok(!r.ok,'en ritning från ett annat yrke nekas');
+  // ---- Kejsarens förråd (migrering 016) ----
+  {const S=g(A);S.legTok={a:6,x:1,w:2};S.lvl=Math.max(S.lvl,20);put(A,S)}
+  r=await call('tok-anna',{kind:'act',act:'kejsar',args:{id:'L_w_sva_1'}});let L=g(A);
+  ok(r.ok&&L.legTok.w===0&&L.inv.some(i=>i.id==='L_w_sva_1'),'ett tvåhandsvapen tas ut för två vapenpoletter');
+  r=await call('tok-anna',{kind:'act',act:'kejsar',args:{id:'L_w_sva_0'}});ok(!r.ok&&/poletter/.test(r.error),'utan poletter kan man inte ta ut mer');
+  r=await call('tok-anna',{kind:'act',act:'kejsar',args:{id:'w_sva_0_0'}});ok(!r.ok,'vanliga föremål finns inte i förrådet');
+  r=await call('tok-anna',{kind:'act',act:'kejsar',args:{id:'L_a_huv'}});ok(r.ok&&g(A).legTok.a===5,'en rustningsdel kostar en rustningspolett');
+  const lu=g(A).inv.find(i=>i.id==='L_w_sva_1').u;
+  r=await call('tok-anna',{kind:'act',act:'sell',args:{u:lu}});ok(!r.ok&&/bundna/.test(r.error),'legendföremål kan inte säljas');
+  ok(/bundna/.test(as(A,`select public.auction_create(${lu},null,1,10,null,24,null)::text`)),'legendföremål kan inte auktioneras');
+  ok(/bundna/.test(as(A,`select public.clan_store_put('lejon',${lu})::text`)),'legendföremål kan inte lämnas i klanens förråd');
+  {let any=false;for(let i=0;i<300;i++){const o=K.genGlad(25+i%30);if(Object.values(o.eq).some(e=>e&&/^L_/.test(e.id)))any=true}ok(!any,'datorstyrda gladiatorer får aldrig legendföremål')}
   ok(+q1(`select coalesce(sum(delta),0) from public.ledger where user_id='${A}'`)===g(A).gold,'kassaboken stämmer med silvret');
 }finally{kids.forEach(k=>k.kill())}
 console.log(fails?`\n${fails} TEST MISSLYCKADES`:'\nALLA SERVERTESTER KLARA');

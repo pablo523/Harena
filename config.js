@@ -14,5 +14,5 @@ window.HARENA_CONFIG={
   serverklan:true,
   // Klanbyggnader och gruvan i databasen (migrering 011).
   serverklanbygg:true,
-  serverhandling:{buy:true,buymat:true,sell:true,bank:true,kneg:true,haggis:true,heal:true,sickout:true,equip:true,unequip:true,usemix:true,enchant:true,dice:true,pet:true,train:true,build:true,job:true,quitjob:true,craft:true,work:true,abort:true,ctrain:true,advquit:true,alloc:true,decline:true}
+  serverhandling:{buy:true,buymat:true,sell:true,bank:true,kneg:true,haggis:true,heal:true,sickout:true,equip:true,unequip:true,usemix:true,enchant:true,dice:true,pet:true,train:true,build:true,job:true,quitjob:true,craft:true,work:true,abort:true,ctrain:true,advquit:true,alloc:true,decline:true,kejsar:true}
 };

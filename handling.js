@@ -35,6 +35,7 @@ const HANDL={
       S.gold-=x.p;S.mats[x.id]=(S.mats[x.id]||0)+1;return {toast:`Du köpte ${x.n.toLowerCase()}.`}},
     sell(S,a){const i=S.inv.find(x=>x.u===a.u);if(!i||!ITEMS[i.id])return {error:'Föremålet finns inte.'};
       if(Object.values(S.eq).includes(i.u))return {error:'Du bär föremålet. Ta av det först.'};
+      if(ITEMS[i.id].legend)return {error:'Legendföremål är bundna och kan inte säljas.'};
       const t=ITEMS[i.id],p=Math.round(t.price*.4);S.gold+=p;S.inv=S.inv.filter(x=>x!==i);return {toast:`Du sålde ${t.n} för ${p} sm.`}},
     bank(S,a){const n=Math.floor(+a.amount||0);if(!(n>0))return {error:'Ange ett belopp.'};
       if(a.dir==='in'){const v=Math.min(n,S.gold);S.gold-=v;S.bank+=v;return {toast:`Du satte in ${v} sm.`}}
@@ -86,6 +87,10 @@ const HANDL={
       const k0=calc(S).kp;for(const k in al)S.base[k]=(S.base[k]||0)+al[k];S.pts-=n;S.hp+=Math.max(0,calc(S).kp-k0);return {toast:`${n} poäng placerade.`,info:{n}}},
     // Avböj en utmaning: publiken muttrar.
     decline(S,a){S.inc=S.inc||[];if(!Number.isInteger(a.i)||!S.inc[a.i])return {error:'Utmaningen finns inte längre.'};S.inc.splice(a.i,1);S.pop=Math.max(0,(S.pop||0)-1);return {toast:'Du avböjde utmaningen. Publiken muttrar.'}},
+    // Kejsarens förråd: ta ut ett legendföremål med poletter.
+    kejsar(S,a,ctx){const t=ITEMS[a.id];if(!t||!t.legend)return {error:'Föremålet finns inte i förrådet.'};
+      const tok=S.legTok||{},c=legendCost(t);for(const k in c)if((tok[k]||0)<c[k])return {error:'Du har inte tillräckligt med poletter.'};
+      S.legTok={a:tok.a||0,x:tok.x||0,w:tok.w||0};for(const k in c)S.legTok[k]-=c[k];ctx.g.give(t.id);return {toast:`Du tar ut ${t.n} ur Kejsarens förråd.`}},
     usemix(S,a,ctx){const i=S.inv.find(x=>x.u===a.u),t=i&&ITEMS[i.id];if(!t||t.cat!=='mix')return {error:'Mixturen finns inte.'};
       if(t.req.lv>S.lvl)return {error:'För låg grad.'};S.mix=S.mix.filter(m=>m.id!==t.id);if(S.mix.length>=3)return {error:'Du kan ha högst tre mixturer aktiva samtidigt.'};
       S.mix.push({id:t.id,until:ctx.now+t.dur*60000});S.inv=S.inv.filter(x=>x!==i);return {toast:`Du dricker ${t.n.toLowerCase()}.`}},

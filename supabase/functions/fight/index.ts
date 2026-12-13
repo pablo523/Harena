@@ -238,6 +238,25 @@ const PETS=[
  {id:'drake',n:'Ung drake',lv:30,price:6500,hp:90,d:[8,16],act:.5,taunt:.25,sp:'Andas eld över fienden var tredje runda.',ab:'fire'}];
 const petStats=p=>{const d=PETS.find(x=>x.id===p.kind),m=1+.1*(p.lvl-1);return{...d,max:Math.round(d.hp*(1+.12*(p.lvl-1))),d:[Math.round(d.d[0]*m),Math.round(d.d[1]*m)],name:p.name||d.n}};
 
+/* ---------- Kejsarens förråd: legendföremål ----------
+   Tas ut med poletter som legendens vinnare får (server/turnering.js). Bundna till
+   gladiatorn: de kan inte säljas, auktioneras eller läggas i klanens förråd.
+   Ungefär som de näst bästa vanliga föremålen i spelet, men redan från grad 20. */
+const LEGEND_TOK={a:6,x:1,w:2}; // per vunnen legendturnering: hel rustning, ett föremål, två enhandsvapen (eller ett tvåhandsvapen)
+const LEGN={sva:['Solklingan','Solbranden'],yxa:['Blodyxan','Blodklyven'],ham:['Åskhammaren','Åsksläggan'],sta:[null,'Vindstaven'],sti:['Ödesspjutet','Ödeslansen'],kat:['Ormgisslet','Ormslagan']};
+const LEGB={sva:{sva:6,und:4,critCh:1},yxa:{yxa:6,str:5,critDmg:6},ham:{ham:6,str:5,hal:4},sta:{sta:6,und:6,ini:4},sti:{sti:6,ini:6,critCh:1},kat:{kat:6,ini:4,tur:4}};
+WTYPES.forEach(t=>[0,1].forEach(two=>{const n=(LEGN[t]||[])[two];if(!n)return;const base=ITEMS[`w_${t}_${two}_8`];if(!base)return;
+ const d=[Math.round(base.d[0]*1.15),Math.round(base.d[1]*1.15)];
+ addItem({...base,id:`L_w_${t}_${two}`,n,d,pot:Math.round(base.pot*1.15),brk:Math.round(base.brk*1.3),req:{lv:20,str:Math.round(WSTR[7]*(two?1.25:1)*(t==='sta'?.6:1)),sk:WSK[7]},
+  bon:{...LEGB[t],...(base.bon&&base.bon.und&&t==='sta'?{und:(LEGB.sta.und)+base.bon.und}:{})},price:0,tier:null,legend:true,
+  desc:`Ett legendvapen ur Kejsarens förråd. ${(WKIND[t]||[])[two]||''} Bundet till den som tog ut det.`}),0}));
+addItem({id:'L_s',cat:'shield',n:'Kejsarinnans sköld',abs:18,brk:170,wt:7,req:{lv:20,str:72,sk:74},bon:{und:4,hal:4},price:0,slots:1,gems:['onyx','rubin','topas'],tier:null,legend:true,desc:'En legendsköld ur Kejsarens förråd. Bunden till den som tog ut den.'});
+SLOTS.forEach(([s,,,bm,wm])=>addItem({id:`L_a_${s}`,cat:'armor',slot:s,n:'Gyllene '+AW.hard[s],blk:Math.max(1,Math.round(15*bm)),wt:Math.round(2*wm),req:{lv:20,str:58},bon:{hal:2},price:0,tier:null,legend:true,desc:'Legendrustning ur Kejsarens förråd. Bunden till den som tog ut den.'}));
+[['man','Kejsarens purpur',{strP:6,halP:6,und:3}],['hal','Segerkransen',{undP:6,iniP:5}],['rin','Legendens ring',{critCh:2,critMax:2,str:6}],['arm','Gladiatorns armring',{iniP:6,undP:4,sk:4}],['amu','Ödets amulett',{allP:5}],['orn','Gyllene lagerkrans',{strP:6,halP:6}]]
+ .forEach(([s,n,bon])=>addItem({id:`L_x_${s}`,cat:'acc',slot:s,n,req:{lv:20},bon,wt:0,price:0,legend:true,desc:'Ett legendföremål ur Kejsarens förråd. Bundet till den som tog ut det.'}));
+// Kostnad i poletter: rustning a, föremål x, vapen och sköld w (tvåhandsvapen kostar två).
+const legendCost=t=>t.cat==='armor'?{a:1}:t.cat==='acc'?{x:1}:t.cat==='weapon'&&t.two?{w:2}:{w:1};
+
 // ---- engine.js ----
 /* ===================== HARENA – regler och stridsmotor ===================== */
 /* ---------- slump och tid ----------
@@ -438,11 +457,11 @@ function genGlad(lv,o={}){
  const pts=Math.round((START_PTS+(lv-1)*PER_LVL)*(o.mult||.95));const w={hal:.24,str:.22,uth:.19,ini:.06,und:.06,[wt]:.2,sko:style==='sh'?.07:0};
  let s=0;for(const k in w)s+=w[k];for(const k in w)b[k]+=Math.round(pts*w[k]/s*(.85+rand()*.3));
  const c={name:o.n||`${pick(NPCN)} ${pick(NPCE)}`,race:r,lvl:lv,base:b,eq:{},tac:{p:pick(['nor','nor','off','def']),s:pick(['nor','nor','tun','lat'])},born:now()-rnd(0,40)*864e5,form:100};
- const k0=calc(c),W=Object.values(ITEMS).filter(x=>x.cat==='weapon');
+ const k0=calc(c),W=Object.values(ITEMS).filter(x=>x.cat==='weapon'&&!x.legend);
  const two=style==='two'||style==='sta';
  const mw=bestOf(W,x=>x.type===wt&&x.two===two&&x.req.lv<=lv&&x.req.str<=k0.e.str+5)||bestOf(W,x=>x.type===wt&&x.tier===0)||W[0];
  c.eq.main={id:mw.id,ench:[]};
- if(style==='sh'){const s2=bestOf(Object.values(ITEMS).filter(x=>x.cat==='shield'),x=>x.req.lv<=lv&&x.req.str<=k0.e.str+5);if(s2)c.eq.off={id:s2.id,ench:[]}}
+ if(style==='sh'){const s2=bestOf(Object.values(ITEMS).filter(x=>x.cat==='shield'&&!x.legend),x=>x.req.lv<=lv&&x.req.str<=k0.e.str+5);if(s2)c.eq.off={id:s2.id,ench:[]}}
  if(style==='dual'&&!mw.two){const ow=bestOf(W,x=>x.type===wt&&!x.two&&x.offOk&&x.req.lv<=lv&&x.req.str*2<=k0.e.str+10);if(ow)c.eq.off={id:ow.id,ench:[]}}
  const at=clamp(Math.floor(lv/5),0,7);SLOTS.forEach(([sl])=>{if(rand()<.95)c.eq[sl]={id:`a_${sl}_${Math.max(0,at-(rand()<.3?1:0))}`,ench:[]}});
  return c}
@@ -658,6 +677,7 @@ const HANDL={
       S.gold-=x.p;S.mats[x.id]=(S.mats[x.id]||0)+1;return {toast:`Du köpte ${x.n.toLowerCase()}.`}},
     sell(S,a){const i=S.inv.find(x=>x.u===a.u);if(!i||!ITEMS[i.id])return {error:'Föremålet finns inte.'};
       if(Object.values(S.eq).includes(i.u))return {error:'Du bär föremålet. Ta av det först.'};
+      if(ITEMS[i.id].legend)return {error:'Legendföremål är bundna och kan inte säljas.'};
       const t=ITEMS[i.id],p=Math.round(t.price*.4);S.gold+=p;S.inv=S.inv.filter(x=>x!==i);return {toast:`Du sålde ${t.n} för ${p} sm.`}},
     bank(S,a){const n=Math.floor(+a.amount||0);if(!(n>0))return {error:'Ange ett belopp.'};
       if(a.dir==='in'){const v=Math.min(n,S.gold);S.gold-=v;S.bank+=v;return {toast:`Du satte in ${v} sm.`}}
@@ -709,6 +729,10 @@ const HANDL={
       const k0=calc(S).kp;for(const k in al)S.base[k]=(S.base[k]||0)+al[k];S.pts-=n;S.hp+=Math.max(0,calc(S).kp-k0);return {toast:`${n} poäng placerade.`,info:{n}}},
     // Avböj en utmaning: publiken muttrar.
     decline(S,a){S.inc=S.inc||[];if(!Number.isInteger(a.i)||!S.inc[a.i])return {error:'Utmaningen finns inte längre.'};S.inc.splice(a.i,1);S.pop=Math.max(0,(S.pop||0)-1);return {toast:'Du avböjde utmaningen. Publiken muttrar.'}},
+    // Kejsarens förråd: ta ut ett legendföremål med poletter.
+    kejsar(S,a,ctx){const t=ITEMS[a.id];if(!t||!t.legend)return {error:'Föremålet finns inte i förrådet.'};
+      const tok=S.legTok||{},c=legendCost(t);for(const k in c)if((tok[k]||0)<c[k])return {error:'Du har inte tillräckligt med poletter.'};
+      S.legTok={a:tok.a||0,x:tok.x||0,w:tok.w||0};for(const k in c)S.legTok[k]-=c[k];ctx.g.give(t.id);return {toast:`Du tar ut ${t.n} ur Kejsarens förråd.`}},
     usemix(S,a,ctx){const i=S.inv.find(x=>x.u===a.u),t=i&&ITEMS[i.id];if(!t||t.cat!=='mix')return {error:'Mixturen finns inte.'};
       if(t.req.lv>S.lvl)return {error:'För låg grad.'};S.mix=S.mix.filter(m=>m.id!==t.id);if(S.mix.length>=3)return {error:'Du kan ha högst tre mixturer aktiva samtidigt.'};
       S.mix.push({id:t.id,until:ctx.now+t.dur*60000});S.inv=S.inv.filter(x=>x!==i);return {toast:`Du dricker ${t.n.toLowerCase()}.`}},
@@ -1023,7 +1047,10 @@ const TURN={
       R.prize={first:p1,second:p2,item:t.prize_item||null};
       win.forEach(m=>{if(!m.p||m.p.S.dead)return;const S=m.p.S,g=m.p.g;g.st('tourwin');g.ach('tourwin');
         if(t.prize_item&&ITEMS[t.prize_item])S.inv.push({u:S.nu++,id:t.prize_item,ench:[]});
-        if(t.legend){S.merits??={};(S.merits.legend??=[]).push({t:nowMs,n:t.name});g.ach('legend');S.static.str=(S.static.str||0)+5;S.static.hal=(S.static.hal||0)+5;g.msg(`Du har vunnit ${t.name} och kröns till legend!`)}
+        if(t.legend){S.merits??={};(S.merits.legend??=[]).push({t:nowMs,n:t.name});g.ach('legend');
+          // Legendens belöning: 60 egenskapspoäng och poletter till Kejsarens förråd.
+          S.pts=(S.pts||0)+60;S.legTok??={a:0,x:0,w:0};for(const k in LEGEND_TOK)S.legTok[k]=(S.legTok[k]||0)+LEGEND_TOK[k];
+          g.msg(`Du har vunnit ${t.name} och kröns till legend! Du får 60 egenskapspoäng och poletter till Kejsarens förråd.`)}
         g.msg(`Du vann ${t.name} och fick ${p1} silvermynt${t.prize_item&&ITEMS[t.prize_item]?' och '+ITEMS[t.prize_item].n.toLowerCase():''}!`)});
       if(second)second.forEach(m=>{if(m.p&&!m.p.S.dead&&p2)m.p.g.msg(`Du kom tvåa i ${t.name} och fick ${p2} silvermynt.`)});
       // Är "Återställ efter turneringsstrid" avbockad blir turneringstaktiken den nya standardtaktiken.

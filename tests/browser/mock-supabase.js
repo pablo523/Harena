@@ -5,7 +5,7 @@
 (function(){
   const KEY='__mockdb';
   const blank=()=>({seq:1,users:[],profiles:[],gladiators:[],notices:[],letters:[],threads:[],posts:[],news:[],votes:[],
-    world:[{id:1,data:{}}],clans:[],auctions:[],team_games:[],challenges:[],protected:window.__LAS?['gold','bank','inv','eq','mats','job','proj','adv','evDone','tgClaimed','chal','ctrainT','xp','lvl','pts','base','static','stats','school','pop','race','hp','tid','form','sick','laddT','formT','pets','petOn','mix','cd','travel','nu']:[],log:[],tournaments:[],tournament_signups:[]});
+    world:[{id:1,data:{}}],clans:[],auctions:[],team_games:[],challenges:[],protected:window.__LAS?['gold','bank','inv','eq','mats','job','proj','adv','evDone','tgClaimed','chal','ctrainT','xp','lvl','pts','base','static','stats','school','pop','race','hp','tid','form','sick','laddT','formT','pets','petOn','mix','cd','travel','nu','legTok']:[],log:[],tournaments:[],tournament_signups:[]});
   const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))||blank()}catch(e){return blank()}};
   const store=T=>localStorage.setItem(KEY,JSON.stringify(T));
   const sessKey='__mocksess';
@@ -51,14 +51,14 @@
     save_gladiator(T,{expected_ver,payload}){if(!uid())throw 'Inte inloggad';if(!payload.name||!payload.race)throw 'Namn eller ras saknas';
       const g=T.gladiators.find(x=>x.user_id===uid());
       if(!g){if((expected_ver||0)!==0)return {ok:false,conflict:true,ver:0,data:null};
-        let ins=[];if(T.protected.length){const nowms=Date.now(),ST={gold:120,bank:0,inv:[],eq:{},mats:{},job:null,proj:null,adv:null,evDone:[],tgClaimed:[],chal:{},ctrainT:0,xp:0,lvl:1,pts:0,static:{},stats:{},school:1,pop:0,sick:0,form:100,laddT:nowms,formT:nowms,pets:[],petOn:null,mix:[],cd:{},travel:{},nu:1};
+        let ins=[];if(T.protected.length){const nowms=Date.now(),ST={gold:120,bank:0,inv:[],eq:{},mats:{},job:null,proj:null,adv:null,evDone:[],tgClaimed:[],chal:{},ctrainT:0,xp:0,lvl:1,pts:0,static:{},stats:{},school:1,pop:0,sick:0,form:100,laddT:nowms,formT:nowms,pets:[],petOn:null,mix:[],cd:{},travel:{},nu:1,legTok:{}};
           payload=clone(payload);T.protected.forEach(k=>{if(k in ST){if(JSON.stringify(payload[k])!==JSON.stringify(ST[k]))ins.push(k);payload[k]=clone(ST[k])}})}
         T.gladiators.push({user_id:uid(),name:payload.name,race:payload.race,lvl:payload.lvl||1,wins:(payload.stats||{}).wins||0,losses:(payload.stats||{}).loss||0,dead:!!payload.dead,data:payload,ver:1,updated_at:nowIso(),clan:null});
         T.log.push({user:uid(),source:'client',changed:Object.keys(payload)});return {ok:true,ver:1,ignored:ins,data:ins.length?clone(payload):null}}
       if(g.ver!==expected_ver)return {ok:false,conflict:true,ver:g.ver,data:g.data};
       let merged=clone(payload);const ign=[],wasNew=!!(g.data.dead&&!payload.dead);
       // Som migrering 014: en ny gladiator (den gamla är död) får startvärden i skyddade fält.
-      const nowms=Date.now(),START={gold:120,bank:0,inv:[],eq:{},mats:{},job:null,proj:null,adv:null,evDone:[],tgClaimed:[],chal:{},ctrainT:0,xp:0,lvl:1,pts:0,static:{},stats:{},school:1,pop:0,sick:0,form:100,laddT:nowms,formT:nowms,pets:[],petOn:null,mix:[],cd:{},travel:{},nu:1};
+      const nowms=Date.now(),START={gold:120,bank:0,inv:[],eq:{},mats:{},job:null,proj:null,adv:null,evDone:[],tgClaimed:[],chal:{},ctrainT:0,xp:0,lvl:1,pts:0,static:{},stats:{},school:1,pop:0,sick:0,form:100,laddT:nowms,formT:nowms,pets:[],petOn:null,mix:[],cd:{},travel:{},nu:1,legTok:{}};
       // (laddT, formT och born får serverns klocka; skillnader där räknas inte som fusk i testet)
       if(g.data.dead&&!payload.dead)T.protected.forEach(k=>{if(k in START){if(JSON.stringify(payload[k])!==JSON.stringify(START[k]))ign.push(k);merged[k]=clone(START[k])}});
       else T.protected.forEach(k=>{if(JSON.stringify(payload[k])!==JSON.stringify(g.data[k])){ign.push(k);merged=keep(merged,g.data,k)}});

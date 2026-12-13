@@ -233,3 +233,22 @@ const PETS=[
  {id:'gryf',n:'Gripunge',lv:22,price:3200,hp:60,d:[6,12],act:.65,taunt:.15,sp:'Störtdyker och kan anfalla två gånger.',ab:'dive'},
  {id:'drake',n:'Ung drake',lv:30,price:6500,hp:90,d:[8,16],act:.5,taunt:.25,sp:'Andas eld över fienden var tredje runda.',ab:'fire'}];
 const petStats=p=>{const d=PETS.find(x=>x.id===p.kind),m=1+.1*(p.lvl-1);return{...d,max:Math.round(d.hp*(1+.12*(p.lvl-1))),d:[Math.round(d.d[0]*m),Math.round(d.d[1]*m)],name:p.name||d.n}};
+
+/* ---------- Kejsarens förråd: legendföremål ----------
+   Tas ut med poletter som legendens vinnare får (server/turnering.js). Bundna till
+   gladiatorn: de kan inte säljas, auktioneras eller läggas i klanens förråd.
+   Ungefär som de näst bästa vanliga föremålen i spelet, men redan från grad 20. */
+const LEGEND_TOK={a:6,x:1,w:2}; // per vunnen legendturnering: hel rustning, ett föremål, två enhandsvapen (eller ett tvåhandsvapen)
+const LEGN={sva:['Solklingan','Solbranden'],yxa:['Blodyxan','Blodklyven'],ham:['Åskhammaren','Åsksläggan'],sta:[null,'Vindstaven'],sti:['Ödesspjutet','Ödeslansen'],kat:['Ormgisslet','Ormslagan']};
+const LEGB={sva:{sva:6,und:4,critCh:1},yxa:{yxa:6,str:5,critDmg:6},ham:{ham:6,str:5,hal:4},sta:{sta:6,und:6,ini:4},sti:{sti:6,ini:6,critCh:1},kat:{kat:6,ini:4,tur:4}};
+WTYPES.forEach(t=>[0,1].forEach(two=>{const n=(LEGN[t]||[])[two];if(!n)return;const base=ITEMS[`w_${t}_${two}_8`];if(!base)return;
+ const d=[Math.round(base.d[0]*1.15),Math.round(base.d[1]*1.15)];
+ addItem({...base,id:`L_w_${t}_${two}`,n,d,pot:Math.round(base.pot*1.15),brk:Math.round(base.brk*1.3),req:{lv:20,str:Math.round(WSTR[7]*(two?1.25:1)*(t==='sta'?.6:1)),sk:WSK[7]},
+  bon:{...LEGB[t],...(base.bon&&base.bon.und&&t==='sta'?{und:(LEGB.sta.und)+base.bon.und}:{})},price:0,tier:null,legend:true,
+  desc:`Ett legendvapen ur Kejsarens förråd. ${(WKIND[t]||[])[two]||''} Bundet till den som tog ut det.`}),0}));
+addItem({id:'L_s',cat:'shield',n:'Kejsarinnans sköld',abs:18,brk:170,wt:7,req:{lv:20,str:72,sk:74},bon:{und:4,hal:4},price:0,slots:1,gems:['onyx','rubin','topas'],tier:null,legend:true,desc:'En legendsköld ur Kejsarens förråd. Bunden till den som tog ut den.'});
+SLOTS.forEach(([s,,,bm,wm])=>addItem({id:`L_a_${s}`,cat:'armor',slot:s,n:'Gyllene '+AW.hard[s],blk:Math.max(1,Math.round(15*bm)),wt:Math.round(2*wm),req:{lv:20,str:58},bon:{hal:2},price:0,tier:null,legend:true,desc:'Legendrustning ur Kejsarens förråd. Bunden till den som tog ut den.'}));
+[['man','Kejsarens purpur',{strP:6,halP:6,und:3}],['hal','Segerkransen',{undP:6,iniP:5}],['rin','Legendens ring',{critCh:2,critMax:2,str:6}],['arm','Gladiatorns armring',{iniP:6,undP:4,sk:4}],['amu','Ödets amulett',{allP:5}],['orn','Gyllene lagerkrans',{strP:6,halP:6}]]
+ .forEach(([s,n,bon])=>addItem({id:`L_x_${s}`,cat:'acc',slot:s,n,req:{lv:20},bon,wt:0,price:0,legend:true,desc:'Ett legendföremål ur Kejsarens förråd. Bundet till den som tog ut det.'}));
+// Kostnad i poletter: rustning a, föremål x, vapen och sköld w (tvåhandsvapen kostar två).
+const legendCost=t=>t.cat==='armor'?{a:1}:t.cat==='acc'?{x:1}:t.cat==='weapon'&&t.two?{w:2}:{w:1};

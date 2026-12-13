@@ -78,7 +78,10 @@ const TURN={
       R.prize={first:p1,second:p2,item:t.prize_item||null};
       win.forEach(m=>{if(!m.p||m.p.S.dead)return;const S=m.p.S,g=m.p.g;g.st('tourwin');g.ach('tourwin');
         if(t.prize_item&&ITEMS[t.prize_item])S.inv.push({u:S.nu++,id:t.prize_item,ench:[]});
-        if(t.legend){S.merits??={};(S.merits.legend??=[]).push({t:nowMs,n:t.name});g.ach('legend');S.static.str=(S.static.str||0)+5;S.static.hal=(S.static.hal||0)+5;g.msg(`Du har vunnit ${t.name} och kröns till legend!`)}
+        if(t.legend){S.merits??={};(S.merits.legend??=[]).push({t:nowMs,n:t.name});g.ach('legend');
+          // Legendens belöning: 60 egenskapspoäng och poletter till Kejsarens förråd.
+          S.pts=(S.pts||0)+60;S.legTok??={a:0,x:0,w:0};for(const k in LEGEND_TOK)S.legTok[k]=(S.legTok[k]||0)+LEGEND_TOK[k];
+          g.msg(`Du har vunnit ${t.name} och kröns till legend! Du får 60 egenskapspoäng och poletter till Kejsarens förråd.`)}
         g.msg(`Du vann ${t.name} och fick ${p1} silvermynt${t.prize_item&&ITEMS[t.prize_item]?' och '+ITEMS[t.prize_item].n.toLowerCase():''}!`)});
       if(second)second.forEach(m=>{if(m.p&&!m.p.S.dead&&p2)m.p.g.msg(`Du kom tvåa i ${t.name} och fick ${p2} silvermynt.`)});
       // Är "Återställ efter turneringsstrid" avbockad blir turneringstaktiken den nya standardtaktiken.

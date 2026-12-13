@@ -32,7 +32,8 @@ Alla filer körs i Supabase: **SQL Editor → New query**, klistra in hela filen
 14. `migrations/013_klanstrid.sql` – klanstrider, vidunder och klanträning på servern; kassan, vidunder, klanstrider och bidrag kan inte längre ändras från webbläsaren; servern räknar lärosalens bonus själv. Kräver att funktionen `fight` läggs in på nytt.
 15. `migrations/014_las.sql` – låser silver, föremål, utrustning, material, verkstad, äventyr och liknande fält: de ändras bara av servern. Nya gladiatorer får startvärden. Stänger `tg_finish` och `send_defense`. Ger admin `admin_set` för fuskpanelen. Kör först när 013 och den nya funktionen fungerar live. Backa med `014_las_down.sql`.
 16. `migrations/015_las2.sql` – låser gladiatorns utveckling: grad, erfarenhet, poäng, egenskaper, ras, statistik, KP, tid, form, följeslagare, mixturer och väntetider. En ny gladiator kontrolleras (grad 1, högst 150 poäng, spelbar ras). Kör efter 014. Backa med `015_las2_down.sql`.
-17. Servern används först när flödet slås på i `config.js` (`serverstrid`). Saknar funktionen en strid svarar den "Okänd strid." och spelet kör då striden i webbläsaren som förut.
+17. `migrations/016_kejsar.sql` – Kejsarens förråd: legendens poletter (`legTok`) ändras bara av servern, och legendföremål kan inte auktioneras eller lämnas i klanens förråd. Kräver att funktionen `fight` läggs in på nytt.
+18. Servern används först när flödet slås på i `config.js` (`serverstrid`). Saknar funktionen en strid svarar den "Okänd strid." och spelet kör då striden i webbläsaren som förut.
 
 Backa: sätt `serverstrid:{}` i `config.js`, kör `migrations/001_strider_down.sql` och ta bort funktionen.
 

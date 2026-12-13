@@ -197,11 +197,11 @@ function genGlad(lv,o={}){
  const pts=Math.round((START_PTS+(lv-1)*PER_LVL)*(o.mult||.95));const w={hal:.24,str:.22,uth:.19,ini:.06,und:.06,[wt]:.2,sko:style==='sh'?.07:0};
  let s=0;for(const k in w)s+=w[k];for(const k in w)b[k]+=Math.round(pts*w[k]/s*(.85+rand()*.3));
  const c={name:o.n||`${pick(NPCN)} ${pick(NPCE)}`,race:r,lvl:lv,base:b,eq:{},tac:{p:pick(['nor','nor','off','def']),s:pick(['nor','nor','tun','lat'])},born:now()-rnd(0,40)*864e5,form:100};
- const k0=calc(c),W=Object.values(ITEMS).filter(x=>x.cat==='weapon');
+ const k0=calc(c),W=Object.values(ITEMS).filter(x=>x.cat==='weapon'&&!x.legend);
  const two=style==='two'||style==='sta';
  const mw=bestOf(W,x=>x.type===wt&&x.two===two&&x.req.lv<=lv&&x.req.str<=k0.e.str+5)||bestOf(W,x=>x.type===wt&&x.tier===0)||W[0];
  c.eq.main={id:mw.id,ench:[]};
- if(style==='sh'){const s2=bestOf(Object.values(ITEMS).filter(x=>x.cat==='shield'),x=>x.req.lv<=lv&&x.req.str<=k0.e.str+5);if(s2)c.eq.off={id:s2.id,ench:[]}}
+ if(style==='sh'){const s2=bestOf(Object.values(ITEMS).filter(x=>x.cat==='shield'&&!x.legend),x=>x.req.lv<=lv&&x.req.str<=k0.e.str+5);if(s2)c.eq.off={id:s2.id,ench:[]}}
  if(style==='dual'&&!mw.two){const ow=bestOf(W,x=>x.type===wt&&!x.two&&x.offOk&&x.req.lv<=lv&&x.req.str*2<=k0.e.str+10);if(ow)c.eq.off={id:ow.id,ench:[]}}
  const at=clamp(Math.floor(lv/5),0,7);SLOTS.forEach(([sl])=>{if(rand()<.95)c.eq[sl]={id:`a_${sl}_${Math.max(0,at-(rand()<.3?1:0))}`,ench:[]}});
  return c}

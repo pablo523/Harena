@@ -78,6 +78,7 @@ try{
   const winner=Object.keys(U).find(k=>post[k].data.name===t.result.winner[0]);
   const W=post[winner].data,Wp=pre[winner].data;
   ok(t.result.prize.first===Math.round(130*.7)&&W.gold-Wp.gold>=t.result.prize.first&&W.inv.length===Wp.inv.length+1&&W.merits&&W.merits.legend.length===1,`segraren får 70 % av potten (${W.gold-Wp.gold}), priset och meriten Legend`);
+  ok(W.pts-(Wp.pts||0)>=60&&W.legTok&&W.legTok.a===6&&W.legTok.x===1&&W.legTok.w===2,'legenden får 60 egenskapspoäng och poletter till Kejsarens förråd');
   const second=Object.keys(U).find(k=>post[k].data.name===(t.result.second||[])[0]);
   ok(second&&t.result.prize.second===130-Math.round(130*.7)&&post[second].data.gold-pre[second].data.gold>=t.result.prize.second,'tvåan får 30 % av potten (publikens gåvor kan komma ovanpå)');
   ok(Object.keys(U).every(k=>post[k].data.hist.length>pre[k].data.hist.length&&post[k].data.stats.tour===1),'alla deltagare får matcherna i sin historik');

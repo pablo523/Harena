@@ -28,9 +28,9 @@ def create(pg, name):
 
 with sync_playwright() as p:
     b = p.chromium.launch(); ctx = b.new_context(viewport={'width': 1100, 'height': 900}); pg = ctx.new_page()
-    errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+    errs = []; pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('dialog', lambda d: d.accept())
     pg.goto(URL); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(400)
-    ok(len(db(pg)['protected']) == 33, 'attrappen har de låsta fälten från migrering 014 och 015')
+    ok(len(db(pg)['protected']) == 34, 'attrappen har de låsta fälten från migrering 014, 015 och 016')
     pg.click('.bubble [data-p=medlem]'); pg.wait_for_timeout(200)
     pg.fill('#ju', 'Anna'); pg.fill('#je', 'a@t.se'); pg.fill('#jp', 'hemligt1'); pg.fill('#jp2', 'hemligt1'); pg.click('#join .btn'); pg.wait_for_timeout(600)
     create(pg, 'Anna')
@@ -59,6 +59,14 @@ with sync_playwright() as p:
     mutate(pg, "const g=T.gladiators.find(x=>x.user_id==='u1');g.data.inc=[{at:Date.now(),f:{name:'X',race:'man',lvl:1}}];g.data.pop=3;g.data.lvl=5;g.lvl=5;g.ver++"); pg.goto(GAME); pg.reload(); pg.wait_for_timeout(900)
     go(pg, 'utmaning'); pg.click('[data-id]'); pg.wait_for_timeout(900)
     d = mine(pg)['data']; ok(d['pop'] == 2 and not d['inc'], 'avböjd utmaning: publiken muttrar (servern drar ett i popularitet)')
+    # Kejsarens förråd
+    ok(pg.locator('#nav [data-v=kejsar]').count() == 0, 'Kejsarens förråd syns inte för den som inte är legend')
+    mutate(pg, "const g=T.gladiators.find(x=>x.user_id==='u1');g.data.legTok={a:6,x:1,w:2};g.data.merits={legend:[{t:Date.now(),n:'Legendspelen'}]};g.ver++"); pg.goto(GAME); pg.reload(); pg.wait_for_timeout(900)
+    ok(pg.locator('#nav [data-v=kejsar]').count() == 1, 'en legend ser Kejsarens förråd i menyn')
+    go(pg, 'kejsar'); ok('Vapenpoletter' in pg.inner_text('#main') and pg.locator('[data-lk]').count() == 24, 'förrådet visar poletter och 24 legendföremål')
+    pg.click('[data-lk="L_w_sva_1"]'); pg.wait_for_timeout(900)
+    d = mine(pg)['data']; ok(d['legTok']['w'] == 0 and any(i['id'] == 'L_w_sva_1' for i in d['inv']), 'ett tvåhandsvapen tas ut via servern')
+    ok(pg.locator('[data-lk="L_w_sva_0"]').is_disabled() and not pg.locator('[data-lk="L_a_huv"]').is_disabled(), 'vapnen är slut, rustningen finns kvar att ta ut')
     # Döden och en ny gladiator
     mutate(pg, "const g=T.gladiators.find(x=>x.user_id==='u1');g.data.dead=Date.now();g.data.gold=4321;g.dead=true;g.ver++"); pg.goto(GAME); pg.reload(); pg.wait_for_timeout(1200)
     if pg.locator('#nm').count() == 0: go(pg, 'skapa')
