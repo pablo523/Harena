@@ -647,7 +647,35 @@ const HANDL={
       S.hp=Math.min(k.kp,S.hp+Math.round(k.kp*d.pct/100));S.cd.hal=ctx.now+d.cd*60000;return {toast:'Du blev behandlad.'}},
     sickout(S,a,ctx){if(!(S.sick>ctx.now))return {error:'Du ligger inte på sjukstugan.'};const p=S.lvl*15;if(S.gold<p)return {error:'Du har inte råd.'};
       S.gold-=p;S.sick=0;return {toast:'Du är utskriven från sjukstugan.'}},
+    // Utrustning
+    equip(S,a,ctx){const i=S.inv.find(x=>x.u===a.u),t=i&&ITEMS[i.id];if(!t)return {error:'Föremålet finns inte.'};
+      const slot=a.slot,okSlot=t.cat==='weapon'?(slot==='main'||(slot==='off'&&!t.two)):t.cat==='shield'?slot==='off':(t.slot&&slot===t.slot);
+      if(!okSlot)return {error:'Föremålet passar inte där.'};
+      const why=HANDL.canWear(S,t,slot);if(why)return {error:'Kräver '+why+'.'};
+      if(slot==='off'){const m=S.eq.main&&S.inv.find(x=>x.u===S.eq.main),mt=m&&ITEMS[m.id];if(mt&&mt.two)return {error:'Du bär ett tvåhandsvapen och har ingen hand ledig.'}}
+      for(const x in S.eq)if(S.eq[x]===i.u)delete S.eq[x];S.eq[slot]=i.u;if(slot==='main'&&t.two)delete S.eq.off;
+      S.hp=Math.min(S.hp,calc(S).kp);return {toast:`${t.n} bärs nu.`}},
+    unequip(S,a){if(!(a.slot in S.eq))return {error:'Där bär du inget.'};delete S.eq[a.slot];S.hp=Math.min(S.hp,calc(S).kp);return {toast:'Du tog av föremålet.'}},
+    // Mixturer och besvärjelser
+    usemix(S,a,ctx){const i=S.inv.find(x=>x.u===a.u),t=i&&ITEMS[i.id];if(!t||t.cat!=='mix')return {error:'Mixturen finns inte.'};
+      if(t.req.lv>S.lvl)return {error:'För låg grad.'};S.mix=S.mix.filter(m=>m.id!==t.id);if(S.mix.length>=3)return {error:'Du kan ha högst tre mixturer aktiva samtidigt.'};
+      S.mix.push({id:t.id,until:ctx.now+t.dur*60000});S.inv=S.inv.filter(x=>x!==i);return {toast:`Du dricker ${t.n.toLowerCase()}.`}},
+    enchant(S,a){const e=S.inv.find(x=>x.u===a.e),t=e&&ITEMS[e.id],tgt=S.inv.find(x=>x.u===a.tgt),tt=tgt&&ITEMS[tgt.id];
+      if(!t||t.cat!=='ench'||!tt)return {error:'Föremålet finns inte.'};if(t.req.lv>S.lvl)return {error:'För låg grad för besvärjelsen.'};
+      tgt.ench??=[];if(!((tt.cat==='weapon'||tt.cat==='shield')&&tt.gems&&tt.gems.includes(t.gem)&&tgt.ench.length<(tt.slots||1)&&!tgt.ench.includes(t.id)))return {error:'Besvärjelsen passar inte på föremålet.'};
+      tgt.ench.push(t.id);S.inv=S.inv.filter(x=>x!==e);return {toast:`${tt.n} är nu besvärjd med ${t.n.toLowerCase()}.`}},
+    // Tärningsspel på värdshuset. Slumpen kommer från servern.
+    dice(S,a,ctx){const b=Math.floor(+a.bet||0);if(b<1||b>S.gold)return {error:'Ogiltig insats.'};
+      const x=rnd(1,6)+rnd(1,6),h=rnd(1,6)+rnd(1,6),win=x>h;S.gold+=win?b:-b;
+      if(win){ctx.g.st('gwin');if(b>=50&&S.stats.gwin>=40)ctx.g.ach('gamble')}else{ctx.g.st('gloss',b);if(S.stats.gloss>2000)ctx.g.ach('gambloss')}
+      return {info:{a:x,h,win,b}}},
+    // Husdjur hos djurhandlaren
+    pet(S,a){const p=PETS.find(x=>x.id===a.pet);if(!p)return {error:'Okänt djur.'};if(S.lvl<p.lv)return {error:'För låg grad.'};if(S.gold<p.price)return {error:'Du har inte råd.'};
+      S.gold-=p.price;const o={u:S.nu++,kind:p.id,lvl:1,xp:0,name:''};S.pets.push(o);if(!S.petOn)S.petOn=o.u;return {toast:`Du köpte en ${p.n.toLowerCase()}! Ge den ett namn under Följeslagare.`}},
   },
+
+  // Krav för att bära ett föremål (som canWear i game.js).
+  canWear(S,t,slot){const e=calc(S).e;if(t.req.lv>S.lvl)return 'grad '+t.req.lv;const need=slot==='off'&&t.cat==='weapon'?t.req.str*2:t.req.str;if(t.req.str&&e.str<need)return 'styrka '+need;return ''},
 
   // Kör en handling. Returnerar {error} eller {toast}.
   run(S,kind,a,ctx){const f=HANDL.A[kind];if(!f)return {error:'Okänd handling.'};if(S.dead)return {error:'Din gladiator är död.'};return f(S,a||{},ctx)}
@@ -738,7 +766,7 @@ const STRID={
 
   // Handlingar i staden (fas 4): body {kind:'act', act, request_id, ...}. Samma regler
   // som i webbläsaren (handling.js), med serverns läge, klocka och request_id.
-  async act({uid,body,db,nowMs}){
+  async act({uid,body,db,nowMs,seed=1}){
     const act=body&&body.act;if(!HANDL.A[act])return {ok:false,error:'Okänd handling.'};
     const rid=String(body.request_id||'');
     if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rid))return {ok:false,error:'Ogiltigt request_id.'};
@@ -749,14 +777,14 @@ const STRID={
       if(!row)return {ok:false,error:'Du har ingen gladiator.'};
       const S=SPEL.fix(JSON.parse(JSON.stringify(row.data))),toasts=[];
       const bLv=id=>((world.build||{})[id]||{}).lv||1;
-      const out=withRng(1,()=>{
+      const out=withRng(seed,()=>{
         const k=calc(S);Object.assign(S,RULES.regen(S,k.kp,k.tidMax,nowMs));S.mix=S.mix.filter(m=>m.until>nowMs);
         const g=SPEL.ctx(S,{toast:t=>toasts.push(t),clock:STRID.clock,bLv,world:()=>null});
         return HANDL.run(S,act,body.args||{},{now:nowMs,bLv,hour:STRID.hour(nowMs),g});
       },nowMs);
       if(out.error)return {ok:false,error:out.error};
-      const response={toast:out.toast,toasts};
-      const r=await db.apply({uid,request_id:rid,kind:'act:'+act,seed:0,expected_ver:row.ver,data:S,fight:null,response});
+      const response={toast:out.toast,toasts,info:out.info};
+      const r=await db.apply({uid,request_id:rid,kind:'act:'+act,seed,expected_ver:row.ver,data:S,fight:null,response});
       if(r&&r.conflict)continue;
       if(!r||!r.ok)return {ok:false,error:(r&&r.error)||'Handlingen kunde inte sparas.'};
       if(r.replay)return {ok:true,replay:true,ver:r.ver,data:r.data,...(r.response||{})};
@@ -904,7 +932,7 @@ Deno.serve(async req=>{
   let body;try{body=await req.json()}catch(e){return reply({ok:false,error:'Ogiltig begäran.'},400)}
   const seed=crypto.getRandomValues(new Uint32Array(1))[0];
   try{
-    if(body&&body.kind==='act')return reply(await STRID.act({uid,body,db:DB,nowMs:Date.now()}));
+    if(body&&body.kind==='act')return reply(await STRID.act({uid,body,db:DB,nowMs:Date.now(),seed}));
     if(body&&body.kind==='tour_run')return reply(await TURN.run({body,db:DB,nowMs:Date.now(),seed}));
     return reply(await STRID.run({uid,body,db:DB,nowMs:Date.now(),seed}))}
   catch(e){console.error(e);return reply({ok:false,error:'Serverfel. Försök igen.'},500)}

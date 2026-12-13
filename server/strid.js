@@ -82,7 +82,7 @@ const STRID={
 
   // Handlingar i staden (fas 4): body {kind:'act', act, request_id, ...}. Samma regler
   // som i webbläsaren (handling.js), med serverns läge, klocka och request_id.
-  async act({uid,body,db,nowMs}){
+  async act({uid,body,db,nowMs,seed=1}){
     const act=body&&body.act;if(!HANDL.A[act])return {ok:false,error:'Okänd handling.'};
     const rid=String(body.request_id||'');
     if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rid))return {ok:false,error:'Ogiltigt request_id.'};
@@ -93,14 +93,14 @@ const STRID={
       if(!row)return {ok:false,error:'Du har ingen gladiator.'};
       const S=SPEL.fix(JSON.parse(JSON.stringify(row.data))),toasts=[];
       const bLv=id=>((world.build||{})[id]||{}).lv||1;
-      const out=withRng(1,()=>{
+      const out=withRng(seed,()=>{
         const k=calc(S);Object.assign(S,RULES.regen(S,k.kp,k.tidMax,nowMs));S.mix=S.mix.filter(m=>m.until>nowMs);
         const g=SPEL.ctx(S,{toast:t=>toasts.push(t),clock:STRID.clock,bLv,world:()=>null});
         return HANDL.run(S,act,body.args||{},{now:nowMs,bLv,hour:STRID.hour(nowMs),g});
       },nowMs);
       if(out.error)return {ok:false,error:out.error};
-      const response={toast:out.toast,toasts};
-      const r=await db.apply({uid,request_id:rid,kind:'act:'+act,seed:0,expected_ver:row.ver,data:S,fight:null,response});
+      const response={toast:out.toast,toasts,info:out.info};
+      const r=await db.apply({uid,request_id:rid,kind:'act:'+act,seed,expected_ver:row.ver,data:S,fight:null,response});
       if(r&&r.conflict)continue;
       if(!r||!r.ok)return {ok:false,error:(r&&r.error)||'Handlingen kunde inte sparas.'};
       if(r.replay)return {ok:true,replay:true,ver:r.ver,data:r.data,...(r.response||{})};

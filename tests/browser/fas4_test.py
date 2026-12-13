@@ -44,6 +44,27 @@ def run(pg, server):
     calls = pg.evaluate('window.__actCalls||0') - c0
     ok((calls == 7) if server else (calls == 0), f'{tag}: {calls} anrop till servern')
 
+def run2(pg, server):
+    v = str(server).lower()
+    pg.evaluate(f"window.HARENA_CONFIG.serverhandling={{equip:{v},unequip:{v},usemix:{v},dice:{v},pet:{v}}}")
+    tag = 'servern' if server else 'webbläsaren'
+    S = lambda: pg.evaluate('JSON.parse(JSON.stringify(window.__h.S))')
+    dbS = lambda: pg.evaluate("window.__mock.load().gladiators.find(x=>x.user_id==='u1').data")
+    c0 = pg.evaluate('window.__actCalls||0')
+    pg.evaluate("""(()=>{const S=window.__h.S;S.lvl=10;S.gold=5000;S.eq={};const mix=Object.values(ITEMS).find(x=>x.cat==='mix'&&x.req.lv<=10);S.inv=[{u:900,id:'w_sva_0_0',ench:[]},{u:901,id:mix.id,ench:[]}];S.mix=[];S.nu=1000})()""")
+    pg.evaluate('saveNow()'); pg.wait_for_timeout(400)
+    pg.evaluate("window.__h.go('arsenal')"); pg.wait_for_timeout(300)
+    pg.click('[data-eqm="900"]'); pg.wait_for_timeout(700); ok(S()['eq'].get('main') == 900, f'{tag}: utrustar vapen från arsenalen')
+    pg.evaluate("window.__h.go('arsenal')"); pg.wait_for_timeout(300)
+    pg.click('[data-use="901"]'); pg.wait_for_timeout(700); ok(len(S()['mix']) == 1, f'{tag}: dricker mixtur')
+    pg.evaluate("window.__h.go('utrustning')"); pg.wait_for_timeout(300)
+    pg.click('[data-off="main"]'); pg.wait_for_timeout(700); ok('main' not in S()['eq'], f'{tag}: tar av vapnet')
+    pg.evaluate("window.__h.go('vardshus')"); pg.wait_for_timeout(300); pg.fill('#bet', '20'); g0 = S()['gold']
+    pg.click('#roll'); pg.wait_for_timeout(700); ok('Du slår' in pg.inner_text('#dice') and abs(S()['gold'] - g0) == 20, f'{tag}: tärningsspel')
+    pg.wait_for_timeout(400); ok(canon(S()) == canon(dbS()), f'{tag}: webbläsaren och databasen stämmer')
+    calls = pg.evaluate('window.__actCalls||0') - c0
+    ok((calls == 4) if server else (calls == 0), f'{tag}: {calls} anrop till servern')
+
 with sync_playwright() as p:
     b = p.chromium.launch(); ctx = b.new_context(viewport={'width': 1100, 'height': 900}); pg = ctx.new_page()
     errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
@@ -56,6 +77,8 @@ with sync_playwright() as p:
     pg.click('#cn'); pg.wait_for_timeout(150); pg.click('#cn'); pg.wait_for_timeout(900)
     run(pg, False)
     run(pg, True)
+    run2(pg, False)
+    run2(pg, True)
     # Servern nekar: meddelandet visas
     pg.evaluate("window.HARENA_CONFIG.serverhandling={haggis:true}"); pg.evaluate("(()=>{window.__h.S.form=100})()"); pg.evaluate('saveNow()'); pg.wait_for_timeout(300)
     pg.evaluate("window.__h.go('vardshus')"); pg.wait_for_timeout(300); pg.evaluate("document.querySelector('#hag').disabled=false"); pg.click('#hag'); pg.wait_for_timeout(700)

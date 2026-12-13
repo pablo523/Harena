@@ -27,7 +27,7 @@ Deno.serve(async req=>{
   let body;try{body=await req.json()}catch(e){return reply({ok:false,error:'Ogiltig begäran.'},400)}
   const seed=crypto.getRandomValues(new Uint32Array(1))[0];
   try{
-    if(body&&body.kind==='act')return reply(await STRID.act({uid,body,db:DB,nowMs:Date.now()}));
+    if(body&&body.kind==='act')return reply(await STRID.act({uid,body,db:DB,nowMs:Date.now(),seed}));
     if(body&&body.kind==='tour_run')return reply(await TURN.run({body,db:DB,nowMs:Date.now(),seed}));
     return reply(await STRID.run({uid,body,db:DB,nowMs:Date.now(),seed}))}
   catch(e){console.error(e);return reply({ok:false,error:'Serverfel. Försök igen.'},500)}

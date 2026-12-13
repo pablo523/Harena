@@ -79,6 +79,29 @@ try{
    const g=C.SPEL.ctx(S,{toast:()=>{},clock:C.STRID.clock,bLv:()=>1,world:()=>null});C.HANDL.run(S,'kneg',{rounds:5},{now,bLv:()=>1,hour:12,g});
    r=await act('tok-anna','kneg',{rounds:5});const post=glad(A).data;
    ok(post.gold===S.gold&&post.stats.kneg===S.stats.kneg,'samma handling i webbläsaren och på servern ger samma resultat')}
+  // Utrustning, mixturer, besvärjelser, tärningar och husdjur
+  {const S=glad(A).data;S.lvl=30;S.gold=100000;S.base.str=200;
+   const ench=Object.values(C.ITEMS).find(x=>x.cat==='ench'&&x.req.lv<=30&&Object.values(C.ITEMS).some(w=>w.cat==='weapon'&&w.gems&&w.gems.includes(x.gem)));
+   const wep=Object.values(C.ITEMS).find(w=>w.cat==='weapon'&&!w.two&&w.gems&&w.gems.includes(ench.gem)&&w.req.lv>=2&&w.req.lv<=30)||Object.values(C.ITEMS).find(w=>w.cat==='weapon'&&!w.two&&w.gems&&w.gems.includes(ench.gem)&&w.req.lv<=30);
+   const two=Object.values(C.ITEMS).find(w=>w.cat==='weapon'&&w.two&&w.req.lv<=30);
+   const shield=Object.values(C.ITEMS).find(w=>w.cat==='shield'&&w.req.lv<=30);
+   const mix=Object.values(C.ITEMS).find(x=>x.cat==='mix'&&x.req.lv<=30);
+   S.inv.push({u:50,id:wep.id,ench:[]},{u:51,id:ench.id,ench:[]},{u:52,id:two.id,ench:[]},{u:53,id:shield.id,ench:[]},{u:54,id:mix.id,ench:[]});S.nu=60;S.eq={};save(A,S);
+   r=await act('tok-anna','equip',{u:50,slot:'main'});ok(r.ok&&glad(A).data.eq.main===50,'utrustar vapen i vapenhanden');
+   r=await act('tok-anna','equip',{u:53,slot:'off'});ok(r.ok&&glad(A).data.eq.off===53,'utrustar sköld');
+   r=await act('tok-anna','equip',{u:52,slot:'main'});ok(r.ok&&glad(A).data.eq.main===52&&!('off' in glad(A).data.eq),'tvåhandsvapen tar bort skölden');
+   r=await act('tok-anna','equip',{u:53,slot:'off'});ok(!r.ok&&/tvåhands/.test(r.error),'sköld nekas med tvåhandsvapen');
+   r=await act('tok-anna','equip',{u:53,slot:'main'});ok(!r.ok&&/passar/.test(r.error),'sköld i vapenhanden nekas');
+   r=await act('tok-anna','equip',{u:999,slot:'main'});ok(!r.ok,'föremål som inte finns nekas');
+   {const S2=glad(A).data;S2.lvl=1;save(A,S2);r=await act('tok-anna','equip',{u:50,slot:'main'});ok(!r.ok&&/Kräver grad/.test(r.error),'för låg grad nekas');S2.lvl=30;save(A,S2)}
+   r=await act('tok-anna','unequip',{slot:'main'});ok(r.ok&&!('main' in glad(A).data.eq),'tar av vapnet');
+   r=await act('tok-anna','enchant',{e:51,tgt:50});const w=glad(A).data.inv.find(i=>i.u===50);ok(r.ok&&w.ench.includes(ench.id)&&!glad(A).data.inv.some(i=>i.u===51),`besvärjelse på vapnet (${ench.n})`);
+   r=await act('tok-anna','usemix',{u:54});ok(r.ok&&glad(A).data.mix.some(m=>m.id===mix.id)&&!glad(A).data.inv.some(i=>i.u===54),'dricker en mixtur');
+   const g0=glad(A).data.gold;let n=0,net=0;for(let i=0;i<12;i++){r=await act('tok-anna','dice',{bet:10});if(r.ok){n++;net+=r.info.win?10:-10}}
+   ok(n===12&&glad(A).data.gold===g0+net,`tärningsspel: 12 kast, resultatet stämmer med silvret (${net>=0?'+':''}${net} sm)`);
+   r=await act('tok-anna','dice',{bet:10e9});ok(!r.ok,'för hög insats nekas');
+   const p0=C.PETS.find(p=>p.lv<=30);r=await act('tok-anna','pet',{pet:p0.id});ok(r.ok&&glad(A).data.pets.length===1,'köper ett husdjur');
+   {const S2=glad(A).data;S2.lvl=1;save(A,S2);const p1=C.PETS.find(p=>p.lv>1);if(p1){r=await act('tok-anna','pet',{pet:p1.id});ok(!r.ok&&/grad/.test(r.error),'husdjur kräver grad')}S2.lvl=30;save(A,S2)}}
   // Loggen
   ok(sumOk(A)&&sumOk(B),'summan i loggen stämmer med silvret efter alla handlingar');
   ok(+q1(`select count(*) from public.ledger where user_id='${A}' and source='server' and actor='apply_fight' and ref like 'act:%'`)>=8,'serverns handlingar loggas med källa, funktion och request_id');
