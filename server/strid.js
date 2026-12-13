@@ -23,7 +23,80 @@ const STRID={
       const e=g.fightBlock(10);if(e)return {error:e};
       const b=BEASTS[i],r=g.beastFight(i);
       return {won:r.won,rep:r.rep,rounds:r.res.rounds,events:r.res.events,opponent:{n:b.n,lvl:b.lv,beast:i}};
-    }
+    },
+    // Slumpduell: servern slumpar motståndaren (grad mellan din grad −1 och vald maxgrad).
+    slump(S,g,body){
+      if(!g.exam())return {error:'Du måste ta gladiatorexamen först.'};
+      const e=g.fightBlock(10);if(e)return {error:e};
+      const max=clamp(Math.floor(+body.max||S.lvl+1),S.lvl,S.lvl+5),r=g.slumpFight(max);
+      return {won:r.won,rep:r.rep,rounds:r.res.rounds,events:r.res.events,opponent:{n:r.opp.name,lvl:r.opp.lvl}};
+    },
+    // Utmaningar mot datorstyrda gladiatorer. Klienten visar listan; servern skapar själva
+    // motståndaren med samma namn, ras och grad, men egna egenskaper.
+    gen(S,g,body){
+      if(!g.exam())return {error:'Du måste ta gladiatorexamen först.'};
+      let lvl,race,name,title;
+      if(body.src==='inc'){const i=body.i;S.inc=S.inc||[];if(!Number.isInteger(i)||!S.inc[i])return {error:'Utmaningen finns inte längre.'};
+        const f=S.inc[i].f||{};lvl=clamp(Math.floor(+f.lvl||S.lvl),Math.max(1,S.lvl-1),S.lvl+2);race=f.race;name=f.name;title='Utmaning från ';
+        const e=g.fightBlock(10);if(e)return {error:e};S.inc.splice(i,1)}
+      else{lvl=Math.floor(+body.lvl||0);if(lvl<Math.max(1,S.lvl-2)||lvl>Math.min(60,S.lvl+3))return {error:'Ogiltig motståndare.'};race=body.race;name=body.name;title='Utmaning mot ';
+        const e=g.fightBlock(10);if(e)return {error:e}}
+      if(!PLAYABLE.some(x=>x.id===race))race=undefined;name=String(name||'').slice(0,30)||undefined;
+      const opp=genGlad(lvl,{race,n:name}),r=g.duelFight(opp,'pvp',{title:title+opp.name});
+      return {won:r.won,rep:r.rep,rounds:r.res.rounds,events:r.res.events,opponent:{n:opp.name,lvl}};
+    },
+    // Äventyr. Läget (äventyr, nivå, legosoldater) sparas i S.adv på servern.
+    adv(S,g,body){
+      const ad=ADVENTURES.find(x=>x.id===body.adv);if(!ad)return {error:'Okänt äventyr.'};
+      if(!S.adv||S.adv.id!==ad.id){
+        if(S.lvl<ad.lo||S.lvl>ad.hi)return {error:'Du har inte rätt grad.'};
+        const bots=body.bots;if(!Array.isArray(bots)||bots.length!==2||bots[0]===bots[1]||!bots.every(x=>Number.isInteger(x)&&x>=0&&x<BOTS.length))return {error:'Välj exakt två legosoldater.'};
+        S.adv={id:ad.id,stage:0,bots:bots.slice()}}
+      if(!ad.lv[S.adv.stage])return {error:'Du har redan klarat äventyret.'};
+      const e=g.fightBlock(20);if(e)return {error:e};
+      const r=g.advFight(S.adv);if(!r.won)S.adv=null;
+      return {won:r.won,rep:r.rep,rounds:r.res.rounds,events:r.res.events,opponent:r.opponent};
+    },
+    // Daglig batalj. id = 'd' + starttid (hel timme). Körs en gång per gladiator.
+    daily(S,g,body){
+      const m=/^d(\d{13})$/.exec(String(body.ev||''));if(!m)return {error:'Okänd batalj.'};const t=+m[1];
+      if(t%3600000!==0||t>STRID._now||STRID._now-t>6*3600000)return {error:'Bataljen kan inte spelas nu.'};
+      if(t<S.born)return {error:'Bataljen startade innan gladiatorn fanns.'};
+      S.evDone??=[];if(S.evDone.includes(body.ev))return {error:'Bataljen är redan spelad.'};S.evDone.unshift(body.ev);S.evDone=S.evDone.slice(0,200);
+      const hr=+new Date(t).toLocaleString('sv-SE',{hour:'2-digit',hour12:false,timeZone:'Europe/Stockholm'}).slice(0,2),team=hr%2===1;
+      const n=team?'Daglig batalj – lag 3 mot 3':'Daglig batalj – 1 mot 1';
+      if(S.sick>STRID._now||S.hp<calc(S).kp*.1){g.msg(`${n}: din gladiator kunde inte delta (sjukstugan eller för lite KP).`);return {won:false,rep:'',rounds:0,events:[],opponent:{n,skipped:true}}}
+      const r=g.dailyFight({n,team});
+      return {won:r.won,rep:r.rep,rounds:r.res.rounds,events:r.res.events,opponent:{n,ev:body.ev}};
+    },
+    // Utmaning mot en riktig spelare. Försvararen läses från databasen (pre) och får en notis.
+    // Lagspel: hämta din belöning från ett avgjort lagspel (en gång per gladiator).
+    team:Object.assign(function(S,g,body,tg){
+      if(!tg)return {error:'Lagspelet finns inte längre.'};tg={...tg,id:+tg.id};if(tg.status!=='done')return {error:'Lagspelet är inte avgjort.'};
+      const me=((tg.result||{}).per||{})[body._uid];if(!me)return {error:'Du var inte med i lagspelet.'};
+      S.tgClaimed=S.tgClaimed||[];if(S.tgClaimed.includes(tg.id))return {error:'Belöningen är redan hämtad.'};
+      if(S.myTg&&S.myTg.id===tg.id)S.myTg=null;S.tgClaimed=[tg.id,...S.tgClaimed].slice(0,60);
+      const won=!!me.won,{xp,gold}=RULES.teamReward(S.lvl,won);S.gold+=gold;const up=g.gainXp(xp);g.st(won?'wins':'loss');g.st('team');g.ach('team');if(won)g.ach('teamwin');
+      S.tid=Math.max(0,S.tid-Math.min(S.tid,(tg.result||{}).rounds||5));S.hp=Math.max(1,Math.min(g.K().kp,+me.hp||1));
+      const E=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+      const rep=(tg.report||'')+`<p class="fin"><b>${E(S.name)}</b> ${won?`vann och får ${xp} erfarenhet och ${gold} silvermynt.`:`förlorade men får ${xp} erfarenhet för mödan.`}${up?` <b>${E(S.name)} stiger till grad ${S.lvl}!</b>`:''}</p>`;
+      S.hist.unshift({t:STRID._now,n:'Lagspel: '+tg.name,w:won,rep,c:'team'});S.hist=S.hist.slice(0,50);
+      return {won,rep,rounds:(tg.result||{}).rounds||0,events:[],opponent:{n:tg.name,tg:tg.id}};
+    },{pre:(db,body)=>Number.isInteger(+body.gid)&&+body.gid>0?db.tgGet(+body.gid):null}),
+    real:Object.assign(function(S,g,body,def){
+      if(!g.exam())return {error:'Du måste ta gladiatorexamen först.'};
+      if(!def||!def.data||!def.data.base)return {error:'Gladiatorn kunde inte laddas.'};
+      if(def.user_id===body._uid)return {error:'Du kan inte utmana dig själv.'};
+      if(def.data.dead)return {error:'Gladiatorn är död.'};
+      S.chal=S.chal||{};const last=S.chal[def.user_id]||0;if(STRID._now-last<2*60000)return {error:'Du har nyss utmanat den gladiatorn. Vänta en stund.'};
+      const e=g.fightBlock(10);if(e)return {error:e};
+      S.chal[def.user_id]=STRID._now;for(const k in S.chal)if(STRID._now-S.chal[k]>3600000)delete S.chal[k];
+      const d=def.data,opp={...d,name:def.name||d.name},pet=(d.pets||[]).find(x=>x.u===d.petOn);
+      const Pf=mkF(S,0,g.tacOpt()),E=mkF(opp,1,{give:(d.give??30)/100,tac:d.tac||{p:'nor',s:'nor'},pet:pet&&!(pet.inj>STRID._now)?pet:null});
+      const res=battle([Pf],[E]),rep=g.after(res,Pf,'pvp',opp,{title:'Utmaning mot '+opp.name,foes:[E],real:true});
+      return {won:res.winA,rep,rounds:res.rounds,events:res.events,opponent:{n:opp.name,lvl:opp.lvl,uid:def.user_id},
+        notice:{user_id:def.user_id,from_user:body._uid,text:`${S.name} utmanade ${opp.name} och ${res.winA?'vann':'förlorade'}.`,report:rep,won:!res.winA}};
+    },{pre:(db,body)=>/^[0-9a-f-]{36}$/i.test(String(body.defender||''))?db.glad(body.defender):null})
   },
 
   // Taktiken är det enda klienten får välja, och den gäller bara den här striden.
@@ -56,12 +129,13 @@ const STRID={
       if(!row)return {ok:false,error:'Du har ingen gladiator.'};
       const S=SPEL.fix(JSON.parse(JSON.stringify(row.data))),toasts=[];
       const bLv=id=>((world.build||{})[id]||{}).lv||1;
+      const pre=flow.pre?await flow.pre(db,body,uid):null;STRID._now=nowMs;body._uid=uid;
       const out=withRng(seed,()=>{
         const k=calc(S);Object.assign(S,RULES.regen(S,k.kp,k.tidMax,nowMs));S.mix=S.mix.filter(m=>m.until>nowMs);
         const tac=STRID.fightTac(S,body,kind==='beast');
         // Gravgården sparas inte online (inte heller före fas 3), därför world:()=>null.
         const g=SPEL.ctx(S,{toast:t=>toasts.push(t),clock:STRID.clock,bLv,world:()=>null,tac});
-        return flow(S,g,body);
+        return flow(S,g,body,pre);
       },nowMs);
       if(out.error)return {ok:false,error:out.error};
       const response={won:out.won,rep:out.rep,toasts};
@@ -72,6 +146,7 @@ const STRID={
       if(r&&r.conflict)continue;
       if(!r||!r.ok)return {ok:false,error:(r&&r.error)||'Striden kunde inte sparas.'};
       if(r.replay)return {ok:true,replay:true,ver:r.ver,data:r.data,...(r.response||{})};
+      if(out.notice&&db.notice)await db.notice(out.notice).catch(()=>{});
       return {ok:true,ver:r.ver,data:S,...response};
     }
     return {ok:false,error:'Gladiatorn ändrades samtidigt. Försök igen.'};

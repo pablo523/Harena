@@ -123,7 +123,7 @@ function reqTxt(t){const k=K();const o=[];if(t.req.lv)o.push(`<span class="${S.l
 const LADD=RULES.LADD_MS;
 function tick(){const now=Date.now();
  if(S){const k=K();Object.assign(S,RULES.regen(S,k.kp,k.tidMax,now));S.mix=S.mix.filter(m=>m.until>now)}
- worldTick(now);if(S)resolveEvents(now);save()}
+ worldTick(now);if(S){resolveEvents(now);setTimeout(runDailyQ,0)}save()}
 function worldTick(now){const w=W(),h=(now-w.t)/HOUR;if(h<.02)return;w.t=now;
  if(!NET.on)BUILD.forEach(b=>{const s=w.build[b.id],nx=b.lv[s.lv];if(!nx)return;s.p=Math.min(1,(s.p||0)+h*.04);if(s.p>=1&&(s.r||0)>=0){finishBuild(b,s)}});
  // auktioner
@@ -144,9 +144,10 @@ function events(now=Date.now()){const out=[],base=new Date(now);base.setMinutes(
 // gladiatorn (S.evDone), så att den aldrig körs igen, inte ens om en annan flik eller en
 // gammal sparning har kvar anmälan. Anmälningar från före gladiatorn skapades och gamla
 // automatiska turneringar körs inte.
-function resolveEvents(now){const w=W();const mine=w.signed[DB.cur]||{};
+function resolveEvents(now){const w=W();const mine=w.signed[DB.cur]||{};const srv=serverFlow('daily');
  for(const id in mine){const ev=mine[id];if(ev.at>now)continue;delete mine[id];
   if(!S||S.dead||ev.kind!=='daily'||ev.at<S.born)continue;
+  if(srv){if(now-ev.at<6*HOUR&&!(S.evDone||[]).includes(id))DAILYQ.push({...ev,id});continue}
   S.evDone??=[];if(S.evDone.includes(id))continue;S.evDone.unshift(id);S.evDone=S.evDone.slice(0,200);
   if(S.sick>now||S.hp<calc(S).kp*.1){msg(`${ev.n}: din gladiator kunde inte delta (sjukstugan eller för lite KP).`);continue}
   runDaily(ev)}
@@ -172,13 +173,16 @@ function die(lines){G().die(lines)}
    strid och taktiken. Servern svarar med gladiatorn som den sparats och rapporten. */
 const serverFlow=k=>onlineGame()&&!!((window.HARENA_CONFIG||{}).serverstrid||{})[k];
 let fightBusy=false;
-async function serverFight(kind,back,extra={}){if(fightBusy)return;fightBusy=true;const btn=$('#tgo');if(btn)btn.disabled=true;
- try{await saveNow();const t=activeTac();const r=await NET.fight({kind,tac:{p:t.p,s:t.s},give:t.give,...extra});
-  if(!r||!r.ok){toast((r&&r.error)||'Striden kunde inte genomföras.');return}
+// fallback: körs i stället om servern ännu inte har den nya striden (funktionen inte uppdaterad).
+// quiet: visa ingen rapport (dagliga bataljer, lagspel som avgörs i bakgrunden).
+async function serverFight(kind,back,extra={},fallback,quiet){if(fightBusy&&!quiet)return null;if(!quiet)fightBusy=true;const btn=quiet?null:$('#tgo');if(btn)btn.disabled=true;let r=null;
+ try{await saveNow();const t=extra.tacSel||activeTac();delete extra.tacSel;r=await NET.fight({kind,tac:{p:t.p,s:t.s},give:t.give,...extra});
+  if(r&&!r.ok&&r.error==='Okänd strid.'&&fallback){console.warn('servern saknar',kind,'– körs lokalt');if(!quiet){fightBusy=false;if(btn)btn.disabled=false}fallback();return null}
+  if(!r||!r.ok){if(!quiet)toast((r&&r.error)||'Striden kunde inte genomföras.');return r}
   NET.ver=r.ver;takeServer(r.data);if(BC)BC.postMessage({uid:NET.user.id,ver:r.ver});
-  (r.toasts||[]).forEach(t=>toast(t));LASTWIN=r.won;lastRep=r.rep;showReport(r.rep,back)}
- catch(e){console.warn('strid',e);toast('Kunde inte nå servern. Försök igen om en stund.')}
- finally{fightBusy=false;if(btn&&btn.isConnected)btn.disabled=false}}
+  (r.toasts||[]).forEach(t=>toast(t));if(!quiet){LASTWIN=r.won;lastRep=r.rep;showReport(r.rep,back)}else chrome()}
+ catch(e){console.warn('strid',e);if(!quiet)toast('Kunde inte nå servern. Försök igen om en stund.')}
+ finally{if(!quiet){fightBusy=false;if(btn&&btn.isConnected)btn.disabled=false}}return r}
 /* Handlingar i staden (fas 4). Samma regler i webbläsaren och på servern (handling.js).
    config.js: serverhandling slår på servern per handling. */
 const hctx=()=>({now:Date.now(),bLv,hour:new Date().getHours(),g:G(),world:W()});
@@ -505,12 +509,13 @@ VIEWS.skola=function(){if(exam())return render(P(`<p><b>Du har tagit gladiatorex
   const won=res.winA;if(won&&S.school<SCHOOL.length)S.school++;else if(!won&&S.school>1)S.school--;showReport(after(res,Pf,'school',{name:sc[0],lvl:sc[1]},{title:'Gladiatorskolan: '+sc[0],noForm:true}),'skola')};
  if(serverFlow('school'))$('#tgo').onclick=()=>{if(canFight())serverFight('school','skola')}};
 VIEWS.slump=function(){if(!exam())return render(P(lockExam(),'Slumpduell'));
- if(sel.found){const f=sel.found;return render(P(`<div class="intro"><div><em style="margin-left:0">Efter att du knuffats in på den sandiga scenen hör du hur publiken vrålar av blodtörst. Det enda du ser genom din svarta ögonbindel är små förändringar i ljuset. Adrenalinet pumpar medan du långsamt söker din motståndare…</em><div class="row"><button class="btn" id="srch">Sök vidare</button><button class="btn" id="ret">Retirera</button></div></div><div class="art">${duelArt()}</div></div>`,'Slumpduell'))+(()=>{$('#srch').onclick=()=>{sel.found=null;const opp=genGlad(clamp(rnd(S.lvl-1,sel.max||S.lvl+1),1,60));duel(opp,'pvp','slump',{title:'Slumpduell mot '+opp.name})};$('#ret').onclick=()=>{sel.found=null;go('slump')}})()}
+ if(sel.found){const f=sel.found;return render(P(`<div class="intro"><div><em style="margin-left:0">Efter att du knuffats in på den sandiga scenen hör du hur publiken vrålar av blodtörst. Det enda du ser genom din svarta ögonbindel är små förändringar i ljuset. Adrenalinet pumpar medan du långsamt söker din motståndare…</em><div class="row"><button class="btn" id="srch">Sök vidare</button><button class="btn" id="ret">Retirera</button></div></div><div class="art">${duelArt()}</div></div>`,'Slumpduell'))+(()=>{$('#srch').onclick=()=>{sel.found=null;const local=()=>{const opp=genGlad(clamp(rnd(S.lvl-1,sel.max||S.lvl+1),1,60));duel(opp,'pvp','slump',{title:'Slumpduell mot '+opp.name})};if(serverFlow('slump')){if(canFight())serverFight('slump','slump',{max:sel.max||S.lvl+1},local)}else local()};$('#ret').onclick=()=>{sel.found=null;go('slump')}})()}
  render(P(`<div class="pimg wide band keep sd">${HB_AUTO('bilder/slumpduell-start.png','pimgi',duelArt())}</div><p>Utmana ödet och möt en slumpvald motståndare. Gör dina taktiska inställningar inför strid.</p>${tacForm('Sök motståndare',`<label for="mx">Maxgrad:</label><select id="mx" style="width:auto">${opt(Array.from({length:6},(_,i)=>[S.lvl+i,S.lvl+i]),sel.max||S.lvl+1)}</select>`)}`,'Slumpduell'));bindTac();$('#mx').onchange=e=>sel.max=+e.target.value;$('#tgo').onclick=()=>{if(!canFight())return;sel.found=1;go('slump')}};
 VIEWS.utmaning=function(){if(!exam())return render(P(lockExam(),'Utmaningar'));if(!sel.foes||sel.foesLv!==S.lvl){sel.foesLv=S.lvl;sel.foes=[-2,-1,0,0,1,2,3].map(d=>genGlad(clamp(S.lvl+d,1,60)))}
  const inc=S.inc||[];render(P(`${pImg('bilder/utmaningar.png','wide band')}${inc.length?`<h4 style="margin-top:0">Du har blivit utmanad!</h4><table class="t"><tbody>${inc.map((x,i)=>`<tr><td><b class="e">${esc(x.f.name)}</b> utmanar dig</td><td>${race(x.f.race).n}</td><td class="n">grad ${x.f.lvl}</td><td class="small">${clock(x.at)}</td><td class="n"><button class="btn" data-ia="${i}">Anta</button> <button class="btn" data-id="${i}">Avböj</button></td></tr>`).join('')}</tbody></table><br>`:''}<p>Gladiatorer som söker strid. Välj själv vem du utmanar.</p><table class="t"><thead><tr><th>Namn</th><th>Ras</th><th class="n">Grad</th><th>Vapen</th><th></th></tr></thead><tbody>${sel.foes.map((f,i)=>`<tr><td class="e">${esc(f.name)}</td><td>${race(f.race).n}</td><td class="n">${f.lvl}</td><td>${ITEMS[f.eq.main.id].n}${f.eq.off?' + '+ITEMS[f.eq.off.id].n.toLowerCase():''}</td><td class="n"><button class="btn" data-f="${i}">Utmana</button></td></tr>`).join('')}</tbody></table>${tacForm('Nya utmanare')}`,'Utmaningar'));bindTac();
- $$('[data-ia]').forEach(b=>b.onclick=()=>{const x=S.inc.splice(+b.dataset.ia,1)[0];save();hdrIcons();duel(x.f,'pvp','utmaning',{title:'Utmaning från '+x.f.name})});$$('[data-id]').forEach(b=>b.onclick=()=>{S.inc.splice(+b.dataset.id,1);S.pop=Math.max(0,(S.pop||0)-1);save();hdrIcons();toast('Du avböjde utmaningen. Publiken muttrar.');go('utmaning')});
- $('#tgo').onclick=()=>{sel.foes=null;go('utmaning')};$$('[data-f]').forEach(b=>b.onclick=()=>{const f=sel.foes[+b.dataset.f];sel.foes.splice(+b.dataset.f,1);duel(f,'pvp','utmaning',{title:'Utmaning mot '+f.name})})};
+ $$('[data-ia]').forEach(b=>b.onclick=()=>{const i=+b.dataset.ia,local=()=>{const x=S.inc.splice(i,1)[0];save();hdrIcons();duel(x.f,'pvp','utmaning',{title:'Utmaning från '+x.f.name})};if(serverFlow('gen')){if(canFight())serverFight('gen','utmaning',{src:'inc',i},local)}else local()});$$('[data-id]').forEach(b=>b.onclick=()=>{S.inc.splice(+b.dataset.id,1);S.pop=Math.max(0,(S.pop||0)-1);save();hdrIcons();toast('Du avböjde utmaningen. Publiken muttrar.');go('utmaning')});
+ $('#tgo').onclick=()=>{sel.foes=null;go('utmaning')};$$('[data-f]').forEach(b=>b.onclick=()=>{const f=sel.foes[+b.dataset.f];const local=()=>{sel.foes.splice(+b.dataset.f,1);duel(f,'pvp','utmaning',{title:'Utmaning mot '+f.name})};
+  if(serverFlow('gen')){if(canFight())serverFight('gen','utmaning',{lvl:f.lvl,race:f.race,name:f.name},local).then(r=>{if(r&&r.ok&&sel.foes)sel.foes=sel.foes.filter(x=>x!==f)})}else local()})};
 VIEWS.lagspel=function(){if(!exam())return render(P(lockExam(),'Lagspel'));
  render(P(`<p>Slå dig ihop med två andra gladiatorer mot ett annat lag. Lagspel ger mer erfarenhet, och här gör ledarskap och provokation skillnad.</p>${tacForm('Starta lagspel',`<label for="rl">Din roll:</label><select id="rl">${opt(ROLES,sel.role||'')}</select><label for="fo">Fokus:</label><select id="fo">${opt([['','Inget fokus'],['prov','Deras provokatör'],['lead','Deras ledare'],['dmg','Deras skadegörare']],sel.focus||'')}</select>`)}<p class="small">Provokatören drar till sig fler attacker, ledaren stärker laget och skadegöraren gör 7 % mer skada plus grad/10.</p>`,'Lagspel'));bindTac();
  $('#rl').onchange=e=>sel.role=e.target.value;$('#fo').onchange=e=>sel.focus=e.target.value;
@@ -625,6 +630,11 @@ function tourForm(){const d=new Date(Date.now()+60*MIN);d.setSeconds(0,0);const 
    races:[...$$('.trc')].filter(x=>x.checked).map(x=>x.value),bots:$('#tbot').checked,death:$('#tdeath').checked,legend:$('#tleg').checked};
   if(p.name.length<2)return toast('Ge turneringen ett namn.');if(p.lo>p.hi)return toast('Lägsta grad är högre än högsta.');
   try{await NET.tourCreate(p);toast('Turneringen är skapad.');sel.tnew=false;TOURS.at=0;await loadTours();go('turnering')}catch(e){toast(e.message)}}}
+// Dagliga bataljer på servern: körs en i taget i bakgrunden. Servern märker dem som spelade.
+const DAILYQ=[];let dailyBusy=false;
+async function runDailyQ(){if(dailyBusy||!DAILYQ.length)return;dailyBusy=true;try{while(DAILYQ.length){const ev=DAILYQ.shift();
+  const r=await serverFight('daily',null,{ev:ev.id,tacSel:S.datac||presetTac(false)},()=>{S.evDone??=[];if(!S.evDone.includes(ev.id)){S.evDone.unshift(ev.id);runDaily(ev);save()}},true);
+  if(r&&!r.ok&&r.error&&!/redan/.test(r.error))msg(`${ev.n}: ${r.error}`)}}finally{dailyBusy=false}}
 function runDaily(ev){FIGHT_TAC=S.datac||presetTac(false);try{runDaily0(ev)}finally{FIGHT_TAC=null}}
 function runDaily0(ev){const lv=S.lvl;let res,P0,title=ev.n;if(ev.team){const A=[mkF(S,0,tacOpt()),mkF(genGlad(lv),0),mkF(genGlad(lv),0)],B=[0,1,2].map(()=>mkF(genGlad(clamp(lv+rnd(-2,2),1,60)),1));res=battle(A,B);P0=A[0];after(res,P0,'team',{name:'motståndarlaget',lvl:lv},{team:true,title,foes:B,noForm:true})}
  else{const o=genGlad(clamp(lv+rnd(-2,2),1,60));P0=mkF(S,0,tacOpt());const E=mkF(o,1);res=battle([P0],[E]);after(res,P0,'pvp',o,{title,foes:[E],noForm:true})}
@@ -636,12 +646,17 @@ function runTour(ev){st('tour');ach('tour');const rounds=ev.kind==='legend'?4:3;
  else if(!S.dead)msg(`Du åkte ut ur ${ev.n}. Se Historia.`)}
 
 /* ---------- äventyr ---------- */
-VIEWS.aventyr=function(){const a=sel.adv;if(a){const ad=ADVENTURES.find(x=>x.id===a.id),lvl=ad.lv[a.stage];
-  if(!lvl){render(P(`<p>Du har klarat ${ad.n}!</p><button class="btn" id="end">Avsluta äventyret</button>`,'Äventyr'));$('#end').onclick=()=>{sel.adv=null;go('aventyr')};return}
+VIEWS.aventyr=function(){const srv=serverFlow('adv');if(srv&&S.adv)sel.adv=null;const a=srv?(S.adv||sel.adv):sel.adv;if(a){const ad=ADVENTURES.find(x=>x.id===a.id),lvl=ad.lv[a.stage];
+  if(!lvl){render(P(`<p>Du har klarat ${ad.n}!</p><button class="btn" id="end">Avsluta äventyret</button>`,'Äventyr'));$('#end').onclick=()=>{sel.adv=null;S.adv=null;save();go('aventyr')};return}
   render(P(`<h4 style="margin-top:0">${ad.n} – nivå ${a.stage+1} av ${ad.lv.length}</h4><p>Framför dig: <b class="e">${lvl[0]}</b> (grad ${lvl[1]}, ${lvl[2]} st). Möjligt byte: ${lvl[4]}.</p><p>Ditt följe: ${a.bots.map(b=>BOTS[b][0]).join(' och ')}.</p><div class="art" style="max-width:220px">${beastPic(lvl[0],lvl[3])}</div>${tacForm('Gå till anfall')}<p><button class="lnk" id="quit">Avbryt äventyret</button></p>`,'Äventyr'));bindTac();
-  $('#quit').onclick=()=>{sel.adv=null;go('aventyr')};$('#tgo').onclick=()=>{if(!canFight(20))return;const A=[mkF(S,0,tacOpt()),...a.bots.map(b=>botF(b,S.lvl))];const B=Array.from({length:lvl[2]},(_,i)=>beastFighter({n:lvl[2]>1?`${lvl[0].replace(/(ar|or|er|skara|flock)$/,'')} ${i+1}`:lvl[0],look:lvl[3],id:'adv'+i},lvl[1],1,lvl[2]>1?.5:1.6));
+  $('#quit').onclick=()=>{sel.adv=null;if(S.adv){S.adv=null;save()}go('aventyr')};
+  if(srv){$('#tgo').onclick=()=>{if(!canFight(20))return;serverFight('adv','aventyr',{adv:a.id,bots:a.bots},()=>{sel.adv=a;advLocal(a)}).then(r=>{if(r&&r.ok)sel.adv=null})};return}
+  $('#tgo').onclick=()=>advLocal(a);return}
+ advList()};
+function advLocal(a){{const ad=ADVENTURES.find(x=>x.id===a.id),lvl=ad.lv[a.stage];if(!canFight(20))return;const A=[mkF(S,0,tacOpt()),...a.bots.map(b=>botF(b,S.lvl))];const B=Array.from({length:lvl[2]},(_,i)=>beastFighter({n:lvl[2]>1?`${lvl[0].replace(/(ar|or|er|skara|flock)$/,'')} ${i+1}`:lvl[0],look:lvl[3],id:'adv'+i},lvl[1],1,lvl[2]>1?.5:1.6));
    const res=battle(A,B);const rep=after(res,A[0],'adv',{name:lvl[0],lvl:lvl[1]},{team:true,title:`${ad.n}: ${lvl[0]}`,foes:B,xpMult:1.6,gMult:1.5});
-   if(res.winA){a.stage++;if(Math.random()<.6)loot(lvl[4])}else{sel.adv=null;msg('Äventyret är över. Ditt följe bar dig tillbaka till staden.')}save();showReport(rep,'aventyr')};return}
+   if(res.winA){a.stage++;if(Math.random()<.6)loot(lvl[4])}else{sel.adv=null;msg('Äventyret är över. Ditt följe bar dig tillbaka till staden.')}save();showReport(rep,'aventyr')}}
+function advList(){
  render(P(`<p>Äventyr tar dig utanför stadsmuren tillsammans med legosoldater. Varje nivå kostar 20 rundor tid. Förlorar du är äventyret över.</p>${ADVENTURES.map(ad=>{const ok=S.lvl>=ad.lo&&S.lvl<=ad.hi;return `<h4>${ad.n} <span class="small">(grad ${ad.lo}–${ad.hi})</span></h4><p>${ad.t}</p><table class="t"><tbody>${ad.lv.map((l,i)=>`<tr><td>${i+1}. ${l[0]}</td><td class="small">${l[4]}</td></tr>`).join('')}</tbody></table>${ok?`<p style="margin-top:6px">Välj två legosoldater: ${BOTS.map((b,i)=>`<label style="white-space:nowrap;margin-right:8px"><input type="checkbox" data-bot="${ad.id}" value="${i}"> ${b[0]}</label>`).join('')}</p><p><button class="btn" data-go="${ad.id}">Påbörja äventyret</button></p>`:'<p class="small">Du har inte rätt grad.</p>'}`}).join('')}<h4>Legosoldaterna</h4><dl class="kv">${BOTS.map(b=>`<dt>${b[0]}</dt><dd>${b[2]}</dd>`).join('')}</dl>`,'Äventyr'));
  $$('[data-go]').forEach(b=>b.onclick=()=>{const id=b.dataset.go,bots=[...$$(`[data-bot="${id}"]:checked`)].map(x=>+x.value);if(bots.length!==2)return toast('Välj exakt två legosoldater.');sel.adv={id,stage:0,bots};go('aventyr')})};
 function botF(i,lv){const [n,kind]=BOTS[i];const st={tank:{style:'sh',wt:'sva'},dps:{style:'two',wt:'yxa'},heal:{style:'sta'},dps2:{style:'sh',wt:'sti'},lead:{style:'sh',wt:'sva'},duel:{style:'dual',wt:'sva'}}[kind];
@@ -805,7 +820,8 @@ async function boot(){load();if(NET.on){try{await NET.session();if(NET.user){DB.
 if(NET.on)setInterval(pullNotices,60000);
 const petOfData=d=>{const p=(d.pets||[]).find(x=>x.u===d.petOn);return p&&!(p.inj>Date.now())?p:null};
 const seen=t=>{const m=(Date.now()-Date.parse(t))/60000;return m<5?'<span class="up">online</span>':m<60?Math.round(m)+' min sedan':m<1440?Math.round(m/60)+' h sedan':Math.round(m/1440)+' d sedan'};
-async function challengeReal(row,back){if(!canFight())return;const d=row.data;if(!d||!d.base)return toast('Gladiatorn kunde inte laddas.');const opp={...d,name:row.name};
+async function challengeReal(row,back){if(!canFight())return;if(serverFlow('real'))return serverFight('real',back,{defender:row.user_id},()=>challengeReal0(row,back));return challengeReal0(row,back)}
+async function challengeReal0(row,back){const d=row.data;if(!d||!d.base)return toast('Gladiatorn kunde inte laddas.');const opp={...d,name:row.name};
  let cid=null;try{cid=await NET.startChallenge(row.user_id)}catch(e){return toast(e.message)}
  const P0=mkF(S,0,tacOpt()),E=mkF(opp,1,{give:(d.give??30)/100,tac:d.tac||{p:'nor',s:'nor'},pet:petOfData(d)});const res=battle([P0],[E]);
  const rep=after(res,P0,'pvp',opp,{title:'Utmaning mot '+row.name,foes:[E],real:true});NET.sendDefense(cid,`${S.name} utmanade ${row.name} och ${res.winA?'vann':'förlorade'}.`,rep,!res.winA).catch(e=>console.warn(e));showReport(rep,back)}
@@ -967,7 +983,9 @@ const TG={
  async chat(id,t){if(!NET.on)return TG.mutate(id,gg=>{gg.chat=[...(gg.chat||[]),{at:Date.now(),name:S.name,t:t.slice(0,200)}].slice(-60)});return NET.tgChat(id,t)},
  // Värden kör matchen och sparar resultatet (flyttas till servern i fas 3).
  async finish(id){if(!NET.on){let out=null;await TG.mutate(id,g=>{if(g.status!=='open')return false;const r=tgFight(g);g.status='done';g.report=r.rep;g.result=r.result;g.done_at=new Date().toISOString();out=g});return out}
-  const g=await NET.tgGet(id);if(!g)throw new Error('Lagspelet finns inte längre.');if(g.status!=='open')return g;const r=tgFight(g);return NET.tgFinish(id,r.rep,r.result)},
+  const g=await NET.tgGet(id);if(!g)throw new Error('Lagspelet finns inte längre.');if(g.status!=='open')return g;
+  if(serverFlow('team')){const r=await NET.fight({kind:'tg_run',gid:id});if(r&&r.ok)return r.game;if(r&&r.error!=='Okänd strid.')throw new Error((r&&r.error)||'Lagspelet kunde inte startas.')}
+  const r=tgFight(g);return NET.tgFinish(id,r.rep,r.result)},
  async mutate(id,fn){if(!NET.on){const g=(DB.tg||[]).find(x=>x.id===id);if(!g)throw new Error('Lagspelet finns inte längre.');const r=fn(g);if(r===false)return false;g.ver++;persist();return g}
   throw new Error('TG.mutate används bara offline.');for(let i=0;i<4;i++){const g=await NET.tgGet(id);if(!g)throw new Error('Lagspelet finns inte längre.');const c=JSON.parse(JSON.stringify(g));if(fn(c)===false)return false;const ok=await NET.tgSave(id,g.ver,{slots:c.slots,chat:c.chat,status:c.status,report:c.report||null,result:c.result||null,done_at:c.done_at||null});if(ok)return ok}throw new Error('Någon annan ändrade samtidigt. Försök igen.')}};
 function tgFight(g){const st=g.settings,per=st.per||2,me=myId();let slots=g.slots.map(x=>({...x}));
@@ -979,7 +997,11 @@ function tgFight(g){const st=g.settings,per=st.per||2,me=myId();let slots=g.slot
  const who=f=>`<span class="${f.side===0?'p':'e'}">${esc(f.name)}</span> ( ${f.race==='best'?'odjur':race(f.race).n.toLowerCase()+', grad '+f.lvl} )`;
  const rep=`<p class="hd"><b>typ:</b> lagspel – ${esc(g.name)}<br><b>info:</b> En match mellan ${T[0].length+T[1].length} deltagare. Utspelades ${new Date().toLocaleString('sv-SE')}.</p><p class="hd"><b>Lag 1</b><br>${T[0].map(who).join('<br>')}</p><p class="hd"><b>Lag 2</b><br>${T[1].map(who).join('<br>')}</p>${res.out.join('')}<div class="rcard rend"><p class="fin"><b>Lag ${won+1} går segrande ur striden!</b></p>${res.sum.join('')}</div>`;
  return {rep,result:{win:won,rounds:res.rounds,per:per2}}}
-function tgClaim(g,show){if(S.myTg&&S.myTg.id===g.id){S.myTg=null;save()}S.tgClaimed=S.tgClaimed||[];if(S.tgClaimed.includes(g.id))return;const me=(g.result&&g.result.per||{})[myId()];if(!me)return;S.tgClaimed=[g.id,...S.tgClaimed].slice(0,60);
+const TGCLAIM=new Set();
+function tgClaim(g,show){S.tgClaimed=S.tgClaimed||[];if(S.tgClaimed.includes(g.id))return;const me=(g.result&&g.result.per||{})[myId()];if(!me){if(S.myTg&&S.myTg.id===g.id){S.myTg=null;save()}return}
+ if(serverFlow('team')){if(TGCLAIM.has(g.id))return;TGCLAIM.add(g.id);serverFight('team','lagspel',{gid:g.id},()=>tgClaim0(g,show),!show).then(r=>{if(r&&r.ok&&!show)msg(`Lagspelet "${g.name}" är avgjort: ${r.won?'ditt lag vann':'ditt lag förlorade'}.`);if(r&&r.ok&&show)LASTWIN=r.won}).finally(()=>TGCLAIM.delete(g.id));return}
+ tgClaim0(g,show)}
+function tgClaim0(g,show){if(S.myTg&&S.myTg.id===g.id){S.myTg=null;save()}S.tgClaimed=S.tgClaimed||[];if(S.tgClaimed.includes(g.id))return;const me=(g.result&&g.result.per||{})[myId()];if(!me)return;S.tgClaimed=[g.id,...S.tgClaimed].slice(0,60);
  const won=me.won,{xp,gold}=RULES.teamReward(S.lvl,won);S.gold+=gold;const up=gainXp(xp);st(won?'wins':'loss');st('team');ach('team');if(won)ach('teamwin');S.tid=Math.max(0,S.tid-Math.min(S.tid,g.result.rounds||5));S.hp=Math.max(1,Math.min(K().kp,me.hp));
  const extra=`<p class="fin"><b>${esc(S.name)}</b> ${won?`vann och får ${xp} erfarenhet och ${gold} silvermynt.`:`förlorade men får ${xp} erfarenhet för mödan.`}${up?` <b>${esc(S.name)} stiger till grad ${S.lvl}!</b>`:''}</p>`;
  S.hist.unshift({t:Date.now(),n:'Lagspel: '+g.name,w:won,rep:(g.report||'')+extra,c:'team'});S.hist=S.hist.slice(0,50);save();if(show){LASTWIN=won;showReport((g.report||'')+extra,'lagspel')}else msg(`Lagspelet "${g.name}" är avgjort: ${won?'ditt lag vann':'ditt lag förlorade'}.`)}
@@ -1119,5 +1141,5 @@ const RUM=['Har du silver att spendera men inget att spendera det på? Sätt in 
 let ri=rnd(0,RUM.length-1);const rum=()=>{$('#rumor').textContent=RUM[ri++%RUM.length]};rum();setInterval(rum,15000);
 boot();
 let tk=0;setInterval(()=>{if(mode!=='game'||!S||S.dead||busy)return;const l=$('#ladd');if(l)l.textContent=fmtT(LADD-(Date.now()-S.laddT));if(++tk%10)return;const before=S.laddT;tick();if(S.laddT!==before)chrome()},1000);
-window.__h={get S(){return S},DB:()=>DB,go,tick,tours:()=>TOURS,loadTours,sel:()=>sel};
+window.__h={get S(){return S},DB:()=>DB,go,tick,world:()=>W(),tgStart,tgCheckMine,tours:()=>TOURS,loadTours,sel:()=>sel};
 }

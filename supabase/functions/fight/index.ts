@@ -1,5 +1,5 @@
 // @ts-nocheck
-// GENERERAD FIL – ändra inte här. Källor: data.js, engine.js, rules.js, spel.js, handling.js, server/strid.js, server/turnering.js, server/deno.js.
+// GENERERAD FIL – ändra inte här. Källor: data.js, engine.js, rules.js, spel.js, handling.js, server/strid.js, server/turnering.js, server/lagspel.js, server/deno.js.
 // Bygg om med: node tools/bygg-server.mjs
 // ---- data.js ----
 /* ===================== HARENA – speldata ===================== */
@@ -587,10 +587,34 @@ const SPEL={
       const b={n:sc[0],look:/goblin/i.test(sc[0])?'gob':/varg|tiger|hund|råtta/i.test(sc[0])?'cat':/gås/.test(sc[0])?'bird':'man',id:'sc'+lv};const f=beastFighter(b,sc[1],1,SPEL.SCM(lv));const Pf=mkF(S,0,tacOpt());const res=battle([Pf],[f]);
       const won=res.winA;if(won&&S.school<SCHOOL.length)S.school++;else if(!won&&S.school>1)S.school--;
       return {won,res,rep:after(res,Pf,'school',{name:sc[0],lvl:sc[1]},{title:'Gladiatorskolan: '+sc[0],noForm:true})}}
+    const give=id=>{const o={u:S.nu++,id,ench:[]};S.inv.push(o);return o};
+    // En vanlig strid mot en motståndare (som duel() i game.js).
+    function duelFight(opp,kind,extra={}){const Pf=mkF(S,0,tacOpt());const E=extra.fighter||mkF(opp,1,{give:extra.death?0:.15,tac:opp.tac});
+      const res=battle([Pf],[E],{death:extra.death});return {won:res.winA,res,rep:after(res,Pf,kind,opp,{...extra,foes:[E]})}}
+    // Slumpduell: motståndaren slumpas av den som kör striden (servern).
+    function slumpFight(max){const opp=genGlad(clamp(rnd(S.lvl-1,max),1,60));return {...duelFight(opp,'pvp',{title:'Slumpduell mot '+opp.name}),opp}}
+    // Legosoldater i äventyr (som botF i game.js).
+    function botF(i,lv){const [n,kind]=BOTS[i];const st0={tank:{style:'sh',wt:'sva'},dps:{style:'two',wt:'yxa'},heal:{style:'sta'},dps2:{style:'sh',wt:'sti'},lead:{style:'sh',wt:'sva'},duel:{style:'dual',wt:'sva'}}[kind];
+      const c=genGlad(lv,{...st0,n,race:'man',mult:.85});if(kind==='tank')c.base.pro=30;if(kind==='lead')c.base.led=40;return mkF(c,0,{role:kind==='tank'?'prov':kind==='lead'?'lead':'',heal:kind==='heal'?3+lv*.6:0})}
+    // Byte från äventyr (som loot i game.js).
+    function loot(name){const r=rand();if(/kista/i.test(name)){const pool=Object.values(ITEMS).filter(x=>(/Vapen/.test(name)?x.cat==='weapon':/Rustning/.test(name)?x.cat==='armor':/Föremål/.test(name)?x.cat==='acc':['weapon','armor','acc'].includes(x.cat))&&x.req.lv<=S.lvl+3&&x.price>0);const it=pick(pool);give(it.id);msg(`Du öppnar en ${name.toLowerCase()} och hittar ${it.n}!`)}
+      else if(/Smaragd/.test(name)){addMat('g_smaragd');msg('Du hittar en smaragd!')}else{const m=pick(['drakfjall','drakben','minne','njure','cyklop','eldsav','guld']);addMat(m,1+rnd(0,1));msg(`Du hittar ${name.toLowerCase()} och lite ${MAT[m].n.toLowerCase()}.`);S.gold+=rnd(40,120)}}
+    // En nivå i ett äventyr. a = {id, stage, bots}. Ändrar a.stage.
+    function advFight(a){const ad=ADVENTURES.find(x=>x.id===a.id),lvl=ad.lv[a.stage];const A=[mkF(S,0,tacOpt()),...a.bots.map(b=>botF(b,S.lvl))];
+      const B=Array.from({length:lvl[2]},(_,i)=>beastFighter({n:lvl[2]>1?`${lvl[0].replace(/(ar|or|er|skara|flock)$/,'')} ${i+1}`:lvl[0],look:lvl[3],id:'adv'+i},lvl[1],1,lvl[2]>1?.5:1.6));
+      const res=battle(A,B);const rep=after(res,A[0],'adv',{name:lvl[0],lvl:lvl[1]},{team:true,title:`${ad.n}: ${lvl[0]}`,foes:B,xpMult:1.6,gMult:1.5});
+      if(res.winA){a.stage++;if(rand()<.6)loot(lvl[4])}else msg('Äventyret är över. Ditt följe bar dig tillbaka till staden.');
+      return {won:res.winA,res,rep,opponent:{n:lvl[0],lvl:lvl[1],adv:ad.id,stage:a.stage}}}
+    // Daglig batalj (som runDaily i game.js). ev = {n, team}.
+    function dailyFight(ev){const lv=S.lvl;let res,P0,title=ev.n,rep;
+      if(ev.team){const A=[mkF(S,0,tacOpt()),mkF(genGlad(lv),0),mkF(genGlad(lv),0)],B=[0,1,2].map(()=>mkF(genGlad(clamp(lv+rnd(-2,2),1,60)),1));res=battle(A,B);P0=A[0];rep=after(res,P0,'team',{name:'motståndarlaget',lvl:lv},{team:true,title,foes:B,noForm:true})}
+      else{const o=genGlad(clamp(lv+rnd(-2,2),1,60));P0=mkF(S,0,tacOpt());const E=mkF(o,1);res=battle([P0],[E]);rep=after(res,P0,'pvp',o,{title,foes:[E],noForm:true})}
+      if(res.winA&&rand()<.35){const g=pick(['rubin','opal','onyx','smaragd','topas','safir']);addMat('g_'+g);msg(`Du vann ${title.toLowerCase()} och fick en ${g}!`)}else msg(`${title}: ${res.winA?'vinst':'förlust'}. Se Historia.`);
+      return {won:res.winA,res,rep}}
     // Bestar: samma flöde som duel() i game.js.
     function beastFight(i){const b=BEASTS[i];const Pf=mkF(S,0,tacOpt());const f=beastFighter(b,b.lv,1);const res=battle([Pf],[f],{death:undefined});
       return {won:res.winA,res,rep:after(res,Pf,'beast',{name:b.n,lvl:b.lv},{fighter:f,beast:b,title:'Best: '+b.n,foes:[f]})}}
-    return {beastFight,st,msg,ach,xpGain,gainXp,die,trackFight,after,fightBlock,schoolFight,tacOpt,exam,addMat,K};
+    return {duelFight,slumpFight,botF,loot,advFight,dailyFight,give,beastFight,st,msg,ach,xpGain,gainXp,die,trackFight,after,fightBlock,schoolFight,tacOpt,exam,addMat,K};
   }
 };
 
@@ -723,7 +747,80 @@ const STRID={
       const e=g.fightBlock(10);if(e)return {error:e};
       const b=BEASTS[i],r=g.beastFight(i);
       return {won:r.won,rep:r.rep,rounds:r.res.rounds,events:r.res.events,opponent:{n:b.n,lvl:b.lv,beast:i}};
-    }
+    },
+    // Slumpduell: servern slumpar motståndaren (grad mellan din grad −1 och vald maxgrad).
+    slump(S,g,body){
+      if(!g.exam())return {error:'Du måste ta gladiatorexamen först.'};
+      const e=g.fightBlock(10);if(e)return {error:e};
+      const max=clamp(Math.floor(+body.max||S.lvl+1),S.lvl,S.lvl+5),r=g.slumpFight(max);
+      return {won:r.won,rep:r.rep,rounds:r.res.rounds,events:r.res.events,opponent:{n:r.opp.name,lvl:r.opp.lvl}};
+    },
+    // Utmaningar mot datorstyrda gladiatorer. Klienten visar listan; servern skapar själva
+    // motståndaren med samma namn, ras och grad, men egna egenskaper.
+    gen(S,g,body){
+      if(!g.exam())return {error:'Du måste ta gladiatorexamen först.'};
+      let lvl,race,name,title;
+      if(body.src==='inc'){const i=body.i;S.inc=S.inc||[];if(!Number.isInteger(i)||!S.inc[i])return {error:'Utmaningen finns inte längre.'};
+        const f=S.inc[i].f||{};lvl=clamp(Math.floor(+f.lvl||S.lvl),Math.max(1,S.lvl-1),S.lvl+2);race=f.race;name=f.name;title='Utmaning från ';
+        const e=g.fightBlock(10);if(e)return {error:e};S.inc.splice(i,1)}
+      else{lvl=Math.floor(+body.lvl||0);if(lvl<Math.max(1,S.lvl-2)||lvl>Math.min(60,S.lvl+3))return {error:'Ogiltig motståndare.'};race=body.race;name=body.name;title='Utmaning mot ';
+        const e=g.fightBlock(10);if(e)return {error:e}}
+      if(!PLAYABLE.some(x=>x.id===race))race=undefined;name=String(name||'').slice(0,30)||undefined;
+      const opp=genGlad(lvl,{race,n:name}),r=g.duelFight(opp,'pvp',{title:title+opp.name});
+      return {won:r.won,rep:r.rep,rounds:r.res.rounds,events:r.res.events,opponent:{n:opp.name,lvl}};
+    },
+    // Äventyr. Läget (äventyr, nivå, legosoldater) sparas i S.adv på servern.
+    adv(S,g,body){
+      const ad=ADVENTURES.find(x=>x.id===body.adv);if(!ad)return {error:'Okänt äventyr.'};
+      if(!S.adv||S.adv.id!==ad.id){
+        if(S.lvl<ad.lo||S.lvl>ad.hi)return {error:'Du har inte rätt grad.'};
+        const bots=body.bots;if(!Array.isArray(bots)||bots.length!==2||bots[0]===bots[1]||!bots.every(x=>Number.isInteger(x)&&x>=0&&x<BOTS.length))return {error:'Välj exakt två legosoldater.'};
+        S.adv={id:ad.id,stage:0,bots:bots.slice()}}
+      if(!ad.lv[S.adv.stage])return {error:'Du har redan klarat äventyret.'};
+      const e=g.fightBlock(20);if(e)return {error:e};
+      const r=g.advFight(S.adv);if(!r.won)S.adv=null;
+      return {won:r.won,rep:r.rep,rounds:r.res.rounds,events:r.res.events,opponent:r.opponent};
+    },
+    // Daglig batalj. id = 'd' + starttid (hel timme). Körs en gång per gladiator.
+    daily(S,g,body){
+      const m=/^d(\d{13})$/.exec(String(body.ev||''));if(!m)return {error:'Okänd batalj.'};const t=+m[1];
+      if(t%3600000!==0||t>STRID._now||STRID._now-t>6*3600000)return {error:'Bataljen kan inte spelas nu.'};
+      if(t<S.born)return {error:'Bataljen startade innan gladiatorn fanns.'};
+      S.evDone??=[];if(S.evDone.includes(body.ev))return {error:'Bataljen är redan spelad.'};S.evDone.unshift(body.ev);S.evDone=S.evDone.slice(0,200);
+      const hr=+new Date(t).toLocaleString('sv-SE',{hour:'2-digit',hour12:false,timeZone:'Europe/Stockholm'}).slice(0,2),team=hr%2===1;
+      const n=team?'Daglig batalj – lag 3 mot 3':'Daglig batalj – 1 mot 1';
+      if(S.sick>STRID._now||S.hp<calc(S).kp*.1){g.msg(`${n}: din gladiator kunde inte delta (sjukstugan eller för lite KP).`);return {won:false,rep:'',rounds:0,events:[],opponent:{n,skipped:true}}}
+      const r=g.dailyFight({n,team});
+      return {won:r.won,rep:r.rep,rounds:r.res.rounds,events:r.res.events,opponent:{n,ev:body.ev}};
+    },
+    // Utmaning mot en riktig spelare. Försvararen läses från databasen (pre) och får en notis.
+    // Lagspel: hämta din belöning från ett avgjort lagspel (en gång per gladiator).
+    team:Object.assign(function(S,g,body,tg){
+      if(!tg)return {error:'Lagspelet finns inte längre.'};tg={...tg,id:+tg.id};if(tg.status!=='done')return {error:'Lagspelet är inte avgjort.'};
+      const me=((tg.result||{}).per||{})[body._uid];if(!me)return {error:'Du var inte med i lagspelet.'};
+      S.tgClaimed=S.tgClaimed||[];if(S.tgClaimed.includes(tg.id))return {error:'Belöningen är redan hämtad.'};
+      if(S.myTg&&S.myTg.id===tg.id)S.myTg=null;S.tgClaimed=[tg.id,...S.tgClaimed].slice(0,60);
+      const won=!!me.won,{xp,gold}=RULES.teamReward(S.lvl,won);S.gold+=gold;const up=g.gainXp(xp);g.st(won?'wins':'loss');g.st('team');g.ach('team');if(won)g.ach('teamwin');
+      S.tid=Math.max(0,S.tid-Math.min(S.tid,(tg.result||{}).rounds||5));S.hp=Math.max(1,Math.min(g.K().kp,+me.hp||1));
+      const E=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+      const rep=(tg.report||'')+`<p class="fin"><b>${E(S.name)}</b> ${won?`vann och får ${xp} erfarenhet och ${gold} silvermynt.`:`förlorade men får ${xp} erfarenhet för mödan.`}${up?` <b>${E(S.name)} stiger till grad ${S.lvl}!</b>`:''}</p>`;
+      S.hist.unshift({t:STRID._now,n:'Lagspel: '+tg.name,w:won,rep,c:'team'});S.hist=S.hist.slice(0,50);
+      return {won,rep,rounds:(tg.result||{}).rounds||0,events:[],opponent:{n:tg.name,tg:tg.id}};
+    },{pre:(db,body)=>Number.isInteger(+body.gid)&&+body.gid>0?db.tgGet(+body.gid):null}),
+    real:Object.assign(function(S,g,body,def){
+      if(!g.exam())return {error:'Du måste ta gladiatorexamen först.'};
+      if(!def||!def.data||!def.data.base)return {error:'Gladiatorn kunde inte laddas.'};
+      if(def.user_id===body._uid)return {error:'Du kan inte utmana dig själv.'};
+      if(def.data.dead)return {error:'Gladiatorn är död.'};
+      S.chal=S.chal||{};const last=S.chal[def.user_id]||0;if(STRID._now-last<2*60000)return {error:'Du har nyss utmanat den gladiatorn. Vänta en stund.'};
+      const e=g.fightBlock(10);if(e)return {error:e};
+      S.chal[def.user_id]=STRID._now;for(const k in S.chal)if(STRID._now-S.chal[k]>3600000)delete S.chal[k];
+      const d=def.data,opp={...d,name:def.name||d.name},pet=(d.pets||[]).find(x=>x.u===d.petOn);
+      const Pf=mkF(S,0,g.tacOpt()),E=mkF(opp,1,{give:(d.give??30)/100,tac:d.tac||{p:'nor',s:'nor'},pet:pet&&!(pet.inj>STRID._now)?pet:null});
+      const res=battle([Pf],[E]),rep=g.after(res,Pf,'pvp',opp,{title:'Utmaning mot '+opp.name,foes:[E],real:true});
+      return {won:res.winA,rep,rounds:res.rounds,events:res.events,opponent:{n:opp.name,lvl:opp.lvl,uid:def.user_id},
+        notice:{user_id:def.user_id,from_user:body._uid,text:`${S.name} utmanade ${opp.name} och ${res.winA?'vann':'förlorade'}.`,report:rep,won:!res.winA}};
+    },{pre:(db,body)=>/^[0-9a-f-]{36}$/i.test(String(body.defender||''))?db.glad(body.defender):null})
   },
 
   // Taktiken är det enda klienten får välja, och den gäller bara den här striden.
@@ -756,12 +853,13 @@ const STRID={
       if(!row)return {ok:false,error:'Du har ingen gladiator.'};
       const S=SPEL.fix(JSON.parse(JSON.stringify(row.data))),toasts=[];
       const bLv=id=>((world.build||{})[id]||{}).lv||1;
+      const pre=flow.pre?await flow.pre(db,body,uid):null;STRID._now=nowMs;body._uid=uid;
       const out=withRng(seed,()=>{
         const k=calc(S);Object.assign(S,RULES.regen(S,k.kp,k.tidMax,nowMs));S.mix=S.mix.filter(m=>m.until>nowMs);
         const tac=STRID.fightTac(S,body,kind==='beast');
         // Gravgården sparas inte online (inte heller före fas 3), därför world:()=>null.
         const g=SPEL.ctx(S,{toast:t=>toasts.push(t),clock:STRID.clock,bLv,world:()=>null,tac});
-        return flow(S,g,body);
+        return flow(S,g,body,pre);
       },nowMs);
       if(out.error)return {ok:false,error:out.error};
       const response={won:out.won,rep:out.rep,toasts};
@@ -772,6 +870,7 @@ const STRID={
       if(r&&r.conflict)continue;
       if(!r||!r.ok)return {ok:false,error:(r&&r.error)||'Striden kunde inte sparas.'};
       if(r.replay)return {ok:true,replay:true,ver:r.ver,data:r.data,...(r.response||{})};
+      if(out.notice&&db.notice)await db.notice(out.notice).catch(()=>{});
       return {ok:true,ver:r.ver,data:S,...response};
     }
     return {ok:false,error:'Gladiatorn ändrades samtidigt. Försök igen.'};
@@ -920,6 +1019,39 @@ const TURN={
   }
 };
 
+// ---- server/lagspel.js ----
+/* ===================== HARENA – lagspel på servern =====================
+   Värden startar lagspelet (kind tg_run). Servern läser deltagarnas gladiatorer
+   ur databasen (inte det klienten skickade in), spelar matchen och sparar
+   resultatet med apply_team. Varje deltagare hämtar sedan sin belöning med
+   strid-flödet "team" (STRID.FLOWS.team). Beror på data.js, engine.js och spel.js. */
+const LAG={
+  // g: lagspelet, glads: {uid: gladiatordata}. Returnerar {rep, result}.
+  fight(g,glads,nowMs){const st=g.settings||{},per=clamp(+st.per||2,1,5);let slots=(g.slots||[]).filter(x=>glads[x.uid]).map(x=>({...x}));
+    if(st.random){const hs=slots.slice().sort(()=>rand()-.5);hs.forEach((x,i)=>x.team=st.beast?0:i%2)}
+    slots.forEach(x=>{x.team=x.team===1&&!st.beast?1:0});
+    const avg=Math.round(slots.reduce((s,x)=>s+(glads[x.uid].lvl||1),0)/Math.max(1,slots.length))||1;const T=[[],[]];
+    slots.forEach(x=>{const d=SPEL.fix(JSON.parse(JSON.stringify(glads[x.uid]))),k=calc(d);Object.assign(d,RULES.regen(d,k.kp,k.tidMax,nowMs));
+      const tac={p:x.tac&&PRIM.some(y=>y[0]===x.tac.p)?x.tac.p:d.tac.p,s:x.tac&&SEC.some(y=>y[0]===x.tac.s)?x.tac.s:d.tac.s};const f=mkF(d,x.team,{tac,give:clamp(+(x.give??15),0,90)/100,hp:Math.max(1,d.hp||1)});f.uid=x.uid;T[x.team].push(f)});
+    for(let t=0;t<2;t++)while(T[t].length<per){if(t===1&&st.beast){const near=BEASTS.slice().sort((a,b)=>Math.abs(a.lv-avg)-Math.abs(b.lv-avg));T[1].push(beastFighter(near[rnd(0,Math.min(4,near.length-1))],clamp(avg,1,60),1))}else if(st.bots)T[t].push(mkF(genGlad(clamp(avg+rnd(-1,1),st.lo||1,st.hi||60)),t));else break}
+    if(!T[0].length||!T[1].length)return null;
+    const res=battle(T[0],T[1],{});const won=res.winA?0:1;const per2={};[...T[0],...T[1]].forEach(f=>{if(f.uid)per2[f.uid]={won:f.side===won,hp:Math.max(1,Math.round(f.hp))}});
+    const E=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const who=f=>`<span class="${f.side===0?'p':'e'}">${E(f.name)}</span> ( ${f.race==='best'?'odjur':(RACES.find(r=>r.id===f.race)||{n:''}).n.toLowerCase()+', grad '+f.lvl} )`;
+    const when=new Date(nowMs).toLocaleString('sv-SE',{timeZone:'Europe/Stockholm'});
+    const rep=`<p class="hd"><b>typ:</b> lagspel – ${E(g.name)}<br><b>info:</b> En match mellan ${T[0].length+T[1].length} deltagare. Utspelades ${when}.</p><p class="hd"><b>Lag 1</b><br>${T[0].map(who).join('<br>')}</p><p class="hd"><b>Lag 2</b><br>${T[1].map(who).join('<br>')}</p>${res.out.join('')}<div class="rcard rend"><p class="fin"><b>Lag ${won+1} går segrande ur striden!</b></p>${res.sum.join('')}</div>`;
+    return {rep,result:{win:won,rounds:res.rounds,per:per2}}},
+
+  async run({uid,body,db,nowMs,seed=1}){
+    const gid=Number(body.gid);if(!Number.isInteger(gid)||gid<=0)return {ok:false,error:'Okänt lagspel.'};
+    const g=await db.tgGet(gid);if(!g)return {ok:false,error:'Lagspelet finns inte längre.'};
+    if(g.host!==uid)return {ok:false,error:'Bara värden kan starta lagspelet.'};
+    if(g.status!=='open')return {ok:true,game:g};
+    const glads={};for(const x of g.slots||[]){const r=await db.glad(x.uid);if(r&&r.data&&r.data.base&&!r.data.dead)glads[x.uid]=r.data}
+    const out=withRng(seed,()=>LAG.fight(g,glads,nowMs),nowMs);if(!out)return {ok:false,error:'Det finns inte tillräckligt med deltagare.'};
+    const saved=await db.applyTeam(gid,out.rep,out.result);return {ok:true,game:saved}}
+};
+
 // ---- server/deno.js ----
 /* Edge Function "fight": tar emot anropet, kontrollerar spelaren och kör STRID.run.
    Serverns nyckel (SUPABASE_SERVICE_ROLE_KEY) finns bara här på servern och
@@ -933,6 +1065,10 @@ async function rest(path,opt={}){
 }
 const DB={
   async context(uid,rid){return rest('/rest/v1/rpc/fight_context',{method:'POST',body:JSON.stringify({p_uid:uid,p_request_id:rid})})},
+  async glad(uid){const r=await rest(`/rest/v1/gladiators?user_id=eq.${uid}&select=user_id,name,data`);return r&&r[0]||null},
+  async notice(n){return rest('/rest/v1/notices',{method:'POST',body:JSON.stringify({user_id:n.user_id,from_user:n.from_user||null,kind:'defense',text:String(n.text).slice(0,500),report:String(n.report||'').slice(0,200000),won:!!n.won})})},
+  async tgGet(id){const r=await rest(`/rest/v1/team_games?id=eq.${id}&select=id,host,name,settings,slots,status,result,report`);return r&&r[0]||null},
+  async applyTeam(id,rep,res){return rest('/rest/v1/rpc/apply_team',{method:'POST',body:JSON.stringify({p_gid:id,p_report:rep,p_result:res})})},
   async tourContext(id){return rest('/rest/v1/rpc/tour_context',{method:'POST',body:JSON.stringify({p_tid:id})})},
   async applyTour(a){return rest('/rest/v1/rpc/apply_tournament',{method:'POST',body:JSON.stringify({p_tid:a.id,p_status:a.status,p_updates:a.updates,p_result:a.result})})},
   async apply(a){if(!a.fight)return rest('/rest/v1/rpc/apply_action',{method:'POST',body:JSON.stringify({p_uid:a.uid,p_request_id:a.request_id,p_kind:a.kind,p_expected_ver:a.expected_ver,p_data:a.data,p_response:a.response,p_build:a.build?a.build.b:null,p_share:a.build?a.build.share:null})});
@@ -952,6 +1088,7 @@ Deno.serve(async req=>{
   const seed=crypto.getRandomValues(new Uint32Array(1))[0];
   try{
     if(body&&body.kind==='act')return reply(await STRID.act({uid,body,db:DB,nowMs:Date.now(),seed}));
+    if(body&&body.kind==='tg_run')return reply(await LAG.run({uid,body,db:DB,nowMs:Date.now(),seed}));
     if(body&&body.kind==='tour_run')return reply(await TURN.run({body,db:DB,nowMs:Date.now(),seed}));
     return reply(await STRID.run({uid,body,db:DB,nowMs:Date.now(),seed}))}
   catch(e){console.error(e);return reply({ok:false,error:'Serverfel. Försök igen.'},500)}

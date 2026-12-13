@@ -162,6 +162,13 @@
           g.data=clone(a.data);g.ver++;g.lvl=a.data.lvl;g.dead=!!a.data.dead;
           T.actions[a.request_id]={user_id:a.uid,response:a.response};T.fights.push({user_id:a.uid,request_id:a.request_id,seed:a.seed,won:a.fight.won});
           T.log.push({user_id:a.uid,source:'server',actor:'apply_fight'});store(T);return {ok:true,ver:g.ver,response:a.response}}};
+      Object.assign(db,{
+        glad:async u=>{const T=load();const g=T.gladiators.find(x=>x.user_id===u);return g?{user_id:u,name:g.name,data:clone(g.data)}:null},
+        notice:async n=>{const T=load();T.notices.push({id:T.seq++,user_id:n.user_id,from_user:n.from_user,kind:'defense',text:n.text,report:n.report,won:n.won,gold:0,seen:false,created_at:nowIso()});store(T)},
+        tgGet:async id=>{const T=load();const g=T.team_games.find(x=>x.id===id);return g?clone(g):null},
+        applyTeam:async(id,rep,res)=>{const T=load();const g=T.team_games.find(x=>x.id===id);if(g.status==='open'){g.status='done';g.report=rep;g.result=res;g.done_at=nowIso();g.ver++;store(T)}return clone(g)}});
+      if(body&&body.kind==='tg_run'){window.__tgRuns=(window.__tgRuns||0)+1;return {data:await LAG.run({uid:me,body:clone(body),db,nowMs:Date.now(),seed:(Math.random()*4294967296)>>>0}),error:null}}
+      window.__kinds=[...(window.__kinds||[]),body&&body.kind];
       const r=await STRID.run({uid:me,body:clone(body),db,nowMs:Date.now(),seed:(Math.random()*4294967296)>>>0});
       window.__fnCalls=(window.__fnCalls||0)+1;
       if(window.__dropReply>0){window.__dropReply--;return {data:null,error:{message:'Failed to fetch',context:null}}}

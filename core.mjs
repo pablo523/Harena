@@ -585,10 +585,34 @@ const SPEL={
       const b={n:sc[0],look:/goblin/i.test(sc[0])?'gob':/varg|tiger|hund|råtta/i.test(sc[0])?'cat':/gås/.test(sc[0])?'bird':'man',id:'sc'+lv};const f=beastFighter(b,sc[1],1,SPEL.SCM(lv));const Pf=mkF(S,0,tacOpt());const res=battle([Pf],[f]);
       const won=res.winA;if(won&&S.school<SCHOOL.length)S.school++;else if(!won&&S.school>1)S.school--;
       return {won,res,rep:after(res,Pf,'school',{name:sc[0],lvl:sc[1]},{title:'Gladiatorskolan: '+sc[0],noForm:true})}}
+    const give=id=>{const o={u:S.nu++,id,ench:[]};S.inv.push(o);return o};
+    // En vanlig strid mot en motståndare (som duel() i game.js).
+    function duelFight(opp,kind,extra={}){const Pf=mkF(S,0,tacOpt());const E=extra.fighter||mkF(opp,1,{give:extra.death?0:.15,tac:opp.tac});
+      const res=battle([Pf],[E],{death:extra.death});return {won:res.winA,res,rep:after(res,Pf,kind,opp,{...extra,foes:[E]})}}
+    // Slumpduell: motståndaren slumpas av den som kör striden (servern).
+    function slumpFight(max){const opp=genGlad(clamp(rnd(S.lvl-1,max),1,60));return {...duelFight(opp,'pvp',{title:'Slumpduell mot '+opp.name}),opp}}
+    // Legosoldater i äventyr (som botF i game.js).
+    function botF(i,lv){const [n,kind]=BOTS[i];const st0={tank:{style:'sh',wt:'sva'},dps:{style:'two',wt:'yxa'},heal:{style:'sta'},dps2:{style:'sh',wt:'sti'},lead:{style:'sh',wt:'sva'},duel:{style:'dual',wt:'sva'}}[kind];
+      const c=genGlad(lv,{...st0,n,race:'man',mult:.85});if(kind==='tank')c.base.pro=30;if(kind==='lead')c.base.led=40;return mkF(c,0,{role:kind==='tank'?'prov':kind==='lead'?'lead':'',heal:kind==='heal'?3+lv*.6:0})}
+    // Byte från äventyr (som loot i game.js).
+    function loot(name){const r=rand();if(/kista/i.test(name)){const pool=Object.values(ITEMS).filter(x=>(/Vapen/.test(name)?x.cat==='weapon':/Rustning/.test(name)?x.cat==='armor':/Föremål/.test(name)?x.cat==='acc':['weapon','armor','acc'].includes(x.cat))&&x.req.lv<=S.lvl+3&&x.price>0);const it=pick(pool);give(it.id);msg(`Du öppnar en ${name.toLowerCase()} och hittar ${it.n}!`)}
+      else if(/Smaragd/.test(name)){addMat('g_smaragd');msg('Du hittar en smaragd!')}else{const m=pick(['drakfjall','drakben','minne','njure','cyklop','eldsav','guld']);addMat(m,1+rnd(0,1));msg(`Du hittar ${name.toLowerCase()} och lite ${MAT[m].n.toLowerCase()}.`);S.gold+=rnd(40,120)}}
+    // En nivå i ett äventyr. a = {id, stage, bots}. Ändrar a.stage.
+    function advFight(a){const ad=ADVENTURES.find(x=>x.id===a.id),lvl=ad.lv[a.stage];const A=[mkF(S,0,tacOpt()),...a.bots.map(b=>botF(b,S.lvl))];
+      const B=Array.from({length:lvl[2]},(_,i)=>beastFighter({n:lvl[2]>1?`${lvl[0].replace(/(ar|or|er|skara|flock)$/,'')} ${i+1}`:lvl[0],look:lvl[3],id:'adv'+i},lvl[1],1,lvl[2]>1?.5:1.6));
+      const res=battle(A,B);const rep=after(res,A[0],'adv',{name:lvl[0],lvl:lvl[1]},{team:true,title:`${ad.n}: ${lvl[0]}`,foes:B,xpMult:1.6,gMult:1.5});
+      if(res.winA){a.stage++;if(rand()<.6)loot(lvl[4])}else msg('Äventyret är över. Ditt följe bar dig tillbaka till staden.');
+      return {won:res.winA,res,rep,opponent:{n:lvl[0],lvl:lvl[1],adv:ad.id,stage:a.stage}}}
+    // Daglig batalj (som runDaily i game.js). ev = {n, team}.
+    function dailyFight(ev){const lv=S.lvl;let res,P0,title=ev.n,rep;
+      if(ev.team){const A=[mkF(S,0,tacOpt()),mkF(genGlad(lv),0),mkF(genGlad(lv),0)],B=[0,1,2].map(()=>mkF(genGlad(clamp(lv+rnd(-2,2),1,60)),1));res=battle(A,B);P0=A[0];rep=after(res,P0,'team',{name:'motståndarlaget',lvl:lv},{team:true,title,foes:B,noForm:true})}
+      else{const o=genGlad(clamp(lv+rnd(-2,2),1,60));P0=mkF(S,0,tacOpt());const E=mkF(o,1);res=battle([P0],[E]);rep=after(res,P0,'pvp',o,{title,foes:[E],noForm:true})}
+      if(res.winA&&rand()<.35){const g=pick(['rubin','opal','onyx','smaragd','topas','safir']);addMat('g_'+g);msg(`Du vann ${title.toLowerCase()} och fick en ${g}!`)}else msg(`${title}: ${res.winA?'vinst':'förlust'}. Se Historia.`);
+      return {won:res.winA,res,rep}}
     // Bestar: samma flöde som duel() i game.js.
     function beastFight(i){const b=BEASTS[i];const Pf=mkF(S,0,tacOpt());const f=beastFighter(b,b.lv,1);const res=battle([Pf],[f],{death:undefined});
       return {won:res.winA,res,rep:after(res,Pf,'beast',{name:b.n,lvl:b.lv},{fighter:f,beast:b,title:'Best: '+b.n,foes:[f]})}}
-    return {beastFight,st,msg,ach,xpGain,gainXp,die,trackFight,after,fightBlock,schoolFight,tacOpt,exam,addMat,K};
+    return {duelFight,slumpFight,botF,loot,advFight,dailyFight,give,beastFight,st,msg,ach,xpGain,gainXp,die,trackFight,after,fightBlock,schoolFight,tacOpt,exam,addMat,K};
   }
 };
 

@@ -28,7 +28,15 @@ http.createServer(async(req,res)=>{
       const r=await asService(c=>c.query('select user_id,response from public.actions where request_id=$1',[rid]));return send(res,200,r.rows)}
     if(u.pathname==='/rest/v1/gladiators'&&req.method==='GET'){
       const uid=(u.searchParams.get('user_id')||'').replace(/^eq\./,'');
-      const r=await asService(c=>c.query('select data,ver from public.gladiators where user_id=$1',[uid]));return send(res,200,r.rows)}
+      const cols=u.searchParams.get('select')==='user_id,name,data'?'user_id,name,data':'data,ver';
+      const r=await asService(c=>c.query(`select ${cols} from public.gladiators where user_id=$1`,[uid]));return send(res,200,r.rows)}
+    if(u.pathname==='/rest/v1/notices'&&req.method==='POST'){
+      const a=JSON.parse(body);await asService(c=>c.query('insert into public.notices(user_id,from_user,kind,text,report,won) values($1,$2,$3,$4,$5,$6)',[a.user_id,a.from_user||null,a.kind,a.text,a.report,a.won]));res.writeHead(201);return res.end()}
+    if(u.pathname==='/rest/v1/team_games'&&req.method==='GET'){
+      const id=(u.searchParams.get('id')||'').replace(/^eq\./,'');
+      const r=await asService(c=>c.query('select id,host,name,settings,slots,status,result,report from public.team_games where id=$1',[id]));return send(res,200,r.rows)}
+    if(u.pathname==='/rest/v1/rpc/apply_team'&&req.method==='POST'){
+      const a=JSON.parse(body);const r=await asService(c=>c.query('select public.apply_team($1,$2,$3) as r',[a.p_gid,a.p_report,a.p_result]));return send(res,200,r.rows[0].r)}
     if(u.pathname==='/rest/v1/rpc/fight_context'&&req.method==='POST'){
       const a=JSON.parse(body);
       const r=await asService(c=>c.query('select public.fight_context($1,$2) as r',[a.p_uid,a.p_request_id]));
