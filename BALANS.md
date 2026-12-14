@@ -78,3 +78,4 @@ Inget av detta är ändrat. Säg vad du vill, så ändrar jag och kör simulerin
 Följder att ta ställning till:
 - Silvret per strid är nu i snitt omkring 15 sm (med hälften vunna) på alla grader. Ett vapen på grad 20 (1 100 sm) kostar omkring 70 strider i stället för 35. Priserna på vapen och rustning bör troligen sänkas på de höga nivåerna, eller silvret höjas.
 - Bestarnas fasta EP (30–80) är lågt mot en duell (i snitt 110). Bestar blir mest intressanta för silver och byte, om inte deras EP höjs.
+- **KP = hälsan** efter rasens bonus (tidigare 8 + 0,37 × hälsa + 1,1 × grad). Taket 5,5 × styrka finns kvar. Striderna blir ungefär dubbelt så långa (omkring 9 rundor på grad 10 i stället för 5).

@@ -303,7 +303,7 @@ function calc(c){
  const main=tpl(getEq(c,'main'))||ITEMS.w_fist,offI=getEq(c,'off'),off=main.two?null:tpl(offI);
  let wt=r.w;EQS.forEach(s=>{const t=tpl(getEq(c,s));if(t&&t.wt)wt+=t.wt});wt+=(b.wt||0);wt=Math.max(0,wt-wRed(e.str));
  const armor={};SLOTS.forEach(([s])=>{const t=tpl(getEq(c,s));armor[s]=t?t.blk:0});
- const kpRaw=Math.round(8+e.hal*.37+c.lvl*1.1);const kpCap=Math.round(5.5*Math.max(e.str,6));
+ const kpRaw=Math.round(e.hal);/* KP = hälsan efter rasens bonus (december 2026) */const kpCap=Math.round(5.5*Math.max(e.str,6));
  return{e,b,r,main,off,wt,wpen:Math.max(0,wt-18)/100,armor,kp:Math.min(kpRaw,kpCap),kpRaw,kpCap,
   rounds:Math.max(2,Math.round(.8*Math.pow(e.uth,.7))),tidMax:100+Math.round(e.uth*.5),
   critCh:Math.max(0,Math.min(r.pt[1]+18,r.pt[0]+e.tur*.16/(1+e.tur/250))+(b.critCh||0)+(main.crit?main.crit.ch:0)),

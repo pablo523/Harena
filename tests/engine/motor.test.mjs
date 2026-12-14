@@ -44,7 +44,8 @@ test('withRng återställer slump och klocka även vid fel',()=>{
 });
 
 test('motorn ger samma resultat som före fas 2',()=>{
-  const ctx=(d,e)=>{const c={console};vm.createContext(c);vm.runInContext(readFileSync(d,'utf8')+'\n'+readFileSync(e,'utf8')+'\n;this.API={mkF,battle,genGlad,genBeast,beastFighter,BEASTS};',c);return c};
+  // KP = hälsan sedan december 2026: den gamla motorn får samma KP-formel, resten jämförs som förut.
+  const ctx=(d,e)=>{const c={console};vm.createContext(c);vm.runInContext(readFileSync(d,'utf8')+'\n'+readFileSync(e,'utf8').replace('const kpRaw=Math.round(8+e.hal*.37+c.lvl*1.1);','const kpRaw=Math.round(e.hal);')+'\n;this.API={mkF,battle,genGlad,genBeast,beastFighter,BEASTS};',c);return c};
   const old=ctx(join(HERE,'fixtures/data_fas1.js'),join(HERE,'fixtures/engine_fas1.js'));
   const mb=s=>{let a=s>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296}};
   let diff=0;

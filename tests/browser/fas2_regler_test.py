@@ -36,6 +36,10 @@ def page(name, files):
         sp = open(os.path.join(ROOT, 'spel.js'), encoding='utf8').read().replace("xp=kind==='school'?xp:xpGain(xp);", "xp=xpGain(xp);")
         open(os.path.join(ROOT, '_ekv_ny_spel.js'), 'w', encoding='utf8').write(sp)
         html = re.sub(r'<script src="spel\.js\?v=\d*"></script>', '<script src="_ekv_ny_spel.js"></script>', html)
+        # KP = hälsan (december 2026): den gamla KP-formeln för jämförelsen.
+        en = open(os.path.join(ROOT, 'engine.js'), encoding='utf8').read().replace('const kpRaw=Math.round(e.hal);', 'const kpRaw=Math.round(8+e.hal*.37+c.lvl*1.1);')
+        open(os.path.join(ROOT, '_ekv_ny_engine.js'), 'w', encoding='utf8').write(en)
+        html = re.sub(r'<script src="engine\.js\?v=\d*"></script>', '<script src="_ekv_ny_engine.js"></script>', html)
     if name == 'gammal':
         html = re.sub(r'<script src="(rules|spel)\.js\?v=\d*"></script>\n?', '', html)
     p = os.path.join(ROOT, f'_ekv_{name}.html')
