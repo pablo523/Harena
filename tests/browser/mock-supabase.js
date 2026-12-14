@@ -213,6 +213,7 @@ try{const _cl=localStorage.clear.bind(localStorage);const off=()=>{if(!window.__
       if(body&&body.kind==='tg_run'){window.__tgRuns=(window.__tgRuns||0)+1;return {data:await LAG.run({uid:me,body:clone(body),db,nowMs:Date.now(),seed:(Math.random()*4294967296)>>>0}),error:null}}
       window.__kinds=[...(window.__kinds||[]),body&&body.kind];
       const r=await STRID.run({uid:me,body:clone(body),db,nowMs:Date.now(),seed:(Math.random()*4294967296)>>>0});
+      globalThis.LASTEV=null; // den riktiga servern är en annan dator: webbläsaren får bara det som svaret innehåller
       window.__fnCalls=(window.__fnCalls||0)+1;
       if(window.__dropReply>0){window.__dropReply--;return {data:null,error:{message:'Failed to fetch',context:null}}}
       return {data:r,error:null}}},

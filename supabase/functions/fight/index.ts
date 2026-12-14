@@ -933,7 +933,7 @@ const STRID={
         return flow(S,g,body,pre);
       },nowMs);
       if(out.error)return {ok:false,error:out.error};
-      const response={won:out.won,rep:out.rep,toasts};
+      const response={won:out.won,rep:out.rep,toasts,events:out.events||[]}; // events: uppspelningen i webbläsaren
       const r=await db.apply({uid,request_id:rid,kind,seed,expected_ver:row.ver,data:S,
         fight:{now:nowMs,won:out.won,rounds:out.rounds,events:out.events,opponent:out.opponent,
                reward:{lvl:[row.data.lvl,S.lvl],xp:[row.data.xp,S.xp],gold:(S.gold||0)-(row.data.gold||0)}},

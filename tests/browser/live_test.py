@@ -25,7 +25,7 @@ with sync_playwright() as p:
         pg.fill(f'input[data-k={k}]', str(v)); pg.wait_for_timeout(40)
     pg.click('#cn'); pg.wait_for_timeout(150); pg.click('#cn'); pg.wait_for_timeout(900)
     pg.evaluate("window.__h.go('skola')"); pg.wait_for_timeout(400); pg.click('#tgo'); pg.wait_for_timeout(700)
-    ok(pg.locator('#lvhead').count() == 1 and 'DIREKT' in pg.inner_text('#lvbadge'), 'rapporten spelas upp direkt efter striden, med KP-staplar')
+    ok(pg.locator('#lvhead').count() == 1 and 'DIREKT' in pg.inner_text('#lvbadge') and pg.locator('#lvh0').count() == 1, 'rapporten spelas upp direkt efter striden på servern, med KP-staplar')
     t1 = len(pg.inner_text('#rep')); pg.wait_for_timeout(1500); t2 = len(pg.inner_text('#rep'))
     ok(0 < t1 < t2, f'texten växer fram ({t1} → {t2} tecken)')
     pg.click('#lvpause'); pg.wait_for_timeout(200); t3 = len(pg.inner_text('#rep')); pg.wait_for_timeout(800)

@@ -209,8 +209,8 @@ function actLocal(kind,args,back,done){const r=HANDL.run(S,kind,args,hctx());if(
 // rapporten upp "direkt", rad för rad, med KP-staplar överst. Utan ev visas den på en gång.
 function showReport(rep,back,ev){sfxFight(rep);
  if(ev===undefined){const L=globalThis.LASTEV,st=L&&L[0];if(st&&st.t==='start'&&st.f.every(f=>rep.includes(esc(f.name))))ev=L}
- const live=!!(ev&&ev.length&&ev[0].t==='start')&&liveOn();
- render(P(`${live?liveHead(ev[0].f):''}<div class="report" id="rep">${cleanReport(rep)}</div><div class="row" style="margin-top:12px"><button class="btn" id="back">Tillbaka</button>${S.pts?'<button class="btn" data-v="poang">Fördela poäng</button>':''}</div>`,'Stridsrapport'));chrome();$('#back').onclick=()=>go(back);
+ const hasEv=!!(ev&&ev.length&&ev[0].t==='start'),live=ev!==false&&liveOn();if(!hasEv)ev=null;
+ render(P(`${live?liveHead(ev?ev[0].f:[]):''}<div class="report" id="rep">${cleanReport(rep)}</div><div class="row" style="margin-top:12px"><button class="btn" id="back">Tillbaka</button>${S.pts?'<button class="btn" data-v="poang">Fördela poäng</button>':''}</div>`,'Stridsrapport'));chrome();$('#back').onclick=()=>go(back);
  if(live)livePlay($('#rep'),ev)}
 let LIVEPLAY=false; // en stridsrapport spelas upp just nu
 const liveOn=()=>{try{return localStorage.getItem('harena.live')!=='0'}catch(e){return true}};
@@ -218,12 +218,12 @@ function liveHead(F){const side=n=>F.filter(f=>f.side===n).map(f=>`<div class="l
  return `<div class="lvhead" id="lvhead"><div class="lvtop"><span class="lvlive" id="lvbadge">● DIREKT</span><span id="lvround">Striden börjar</span><span class="lvsp"></span>
   <button class="btn" id="lvpause">Pausa</button>${[1,2,4].map(v=>`<button class="btn${v===1?' on':''}" data-lvs="${v}">${v}×</button>`).join('')}<button class="btn" id="lvall">Visa allt</button>
   <label class="small" title="Gäller nästa stridsrapport"><input type="checkbox" id="lvoff"> Visa alltid hela rapporten direkt</label></div>
-  <div class="lvsides"><div>${side(0)}</div><div class="lvvs">mot</div><div>${side(1)}</div></div></div>`}
+  ${F.length?`<div class="lvsides"><div>${side(0)}</div><div class="lvvs">mot</div><div>${side(1)}</div></div>`:''}</div>`}
 function livePlay(root,ev){
  // Enheter: varje stycke i varje runda, och övriga block. Allt döljs och visas sedan i tur och ordning.
  const units=[];[...root.children].forEach(el=>{if(el.classList.contains('rcard'))[...el.children].forEach(c=>units.push(c));else units.push(el)});
  const cards=[...root.querySelectorAll('.rcard')];cards.forEach(c=>c.style.display='none');units.forEach(u=>u.style.display='none');
- const F=ev[0].f,hp={},mx={};F.forEach(f=>{hp[f.i]=f.hp;mx[f.i]=f.max});
+ ev=ev||[{t:'start',f:[]}];const F=ev[0].f,hp={},mx={};F.forEach(f=>{hp[f.i]=f.hp;mx[f.i]=f.max});
  LIVEPLAY=true;const sk=$('#sidekp');if(sk)sk.textContent='…'; // visa inte utgången i sidopanelen innan striden är slut
  const hits=ev.filter(e=>(e.t==='hit'||e.t==='pet')&&e.dmg>0&&e.hp!=null);let hi=0,round=0;
  const bar=i=>{const b=$('#lvh'+i),k=$('#lvk'+i);if(b)b.style.width=Math.max(0,Math.round(hp[i]/mx[i]*100))+'%';if(k)k.textContent=`${Math.max(0,Math.round(hp[i]))}/${mx[i]} KP`};
