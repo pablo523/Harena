@@ -214,8 +214,15 @@ function showReport(rep,back,ev){sfxFight(rep);
  if(live)livePlay($('#rep'),ev)}
 let LIVEPLAY=false; // en stridsrapport spelas upp just nu
 const liveOn=()=>{try{return localStorage.getItem('harena.live')!=='0'}catch(e){return true}};
+// Bild på en deltagare: porträtt för gladiatorer, bestens bild (bilder/<namn>.png) annars.
+function livePic(f){const mine=S&&f.name===S.name&&f.race===S.race;
+ if(f.race&&f.race!=='best'&&RACES.some(r=>r.id===f.race))return portrait(f.race,mine?lookOf(S):{});
+ const sl=String(f.name).toLowerCase().replace(/[åä]/g,'a').replace(/ö/g,'o').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+ const b=BEASTS.find(x=>x.n===f.name),art=typeof beastPic==='function'?beastPic(f.name,b?b.look:'cat'):'';
+ return `<img src="bilder/${sl}.png" alt="${esc(f.name)}" onerror="var t=this.nextElementSibling;if(t)this.replaceWith(t.content.cloneNode(true))"><template>${art}</template>`}
 function liveHead(F){const side=n=>F.filter(f=>f.side===n).map(f=>`<div class="lvf"><div class="lvn"><b>${esc(f.name)}</b><span id="lvk${f.i}">${f.hp}/${f.max} KP</span></div><div class="lvb"><i id="lvh${f.i}" class="${n?'e':'p'}" style="width:${Math.round(f.hp/f.max*100)}%"></i></div></div>`).join('');
- return `<div class="lvhead" id="lvhead"><div class="lvtop"><span class="lvlive" id="lvbadge">● DIREKT</span><span id="lvround">Striden börjar</span><span class="lvsp"></span>
+ const pics=n=>F.filter(f=>f.side===n).slice(0,3).map(f=>`<div class="lvpic${F.filter(x=>x.side===n).length>1?' sm':''}" id="lvp${f.i}">${livePic(f)}</div>`).join('');
+ return `<div class="lvhead" id="lvhead">${F.length?`<div class="lvarena"><div class="lvpics">${pics(0)}</div><div class="lvmid"><span id="lvround">Striden börjar</span></div><div class="lvpics r">${pics(1)}</div></div>`:''}<div class="lvtop"><span class="lvlive" id="lvbadge">● DIREKT</span>${F.length?'':'<span id="lvround">Striden börjar</span>'}<span class="lvsp"></span>
   <button class="btn" id="lvpause">Pausa</button>${[1,2,4].map(v=>`<button class="btn${v===1?' on':''}" data-lvs="${v}">${v}×</button>`).join('')}<button class="btn" id="lvall">Visa allt</button>
   <label class="small" title="Gäller nästa stridsrapport"><input type="checkbox" id="lvoff"> Visa alltid hela rapporten direkt</label></div>
   ${F.length?`<div class="lvsides"><div>${side(0)}</div><div class="lvvs">mot</div><div>${side(1)}</div></div>`:''}</div>`}
@@ -227,7 +234,7 @@ function livePlay(root,ev){
  LIVEPLAY=true;const sk=$('#sidekp');if(sk)sk.textContent='…'; // visa inte utgången i sidopanelen innan striden är slut
  const hits=ev.filter(e=>(e.t==='hit'||e.t==='pet')&&e.dmg>0&&e.hp!=null);let hi=0,round=0;
  const bar=i=>{const b=$('#lvh'+i),k=$('#lvk'+i);if(b)b.style.width=Math.max(0,Math.round(hp[i]/mx[i]*100))+'%';if(k)k.textContent=`${Math.max(0,Math.round(hp[i]))}/${mx[i]} KP`};
- const shake=i=>{const b=$('#lvh'+i);const box=b&&b.closest('.lvf');if(box){box.classList.remove('lvhit');void box.offsetWidth;box.classList.add('lvhit')}};
+ const shake=i=>{const b=$('#lvh'+i);[b&&b.closest('.lvf'),$('#lvp'+i)].forEach(box=>{if(box){box.classList.remove('lvhit');void box.offsetWidth;box.classList.add('lvhit')}})};
  const syncRound=r=>{hits.forEach((e,j)=>{if(e.r<=r){hp[e.d]=e.hp;if(j>=hi)hi=j+1}});F.forEach(f=>bar(f.i))};
  let u=0,c=0,wait=0,speed=1,paused=false,texts=null,total=0,timer=null;
  const prep=el=>{const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);const t=[];let n;while(n=w.nextNode()){t.push([n,n.nodeValue]);n.nodeValue=''}return t};
