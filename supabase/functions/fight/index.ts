@@ -449,7 +449,7 @@ function battleCore(A,B,opt={}){
  const winA=alive(A).length>0&&!alive(B).length?true:alive(B).length>0&&!alive(A).length?false:(()=>{const h=t=>t.reduce((s,f)=>s+Math.max(0,f.hp)/f.max,0)/t.length,a=h(A),b=h(B);return a===b?rand()<.5:a>b})();
  const mvp=[...(winA?A:B)].sort((a,b)=>b.st.dd-a.st.dd)[0];
  const sum=[`<table class="rtab"><thead><tr><th>Gladiator</th><th>Skada ut</th><th>Tog emot</th><th>Träffar</th><th>Perfekta</th><th>Största</th><th>Undvek</th><th>Parerade</th><th>Blockerade</th></tr></thead><tbody>${all.map(f=>{const s=f.st;return `<tr><td>${nm(f)}</td><td><b>${s.dd}</b></td><td>${s.dt}</td><td>${s.hits}/${s.att}</td><td>${s.crit}</td><td>${s.maxhit}</td><td>${s.dodge}</td><td>${s.par}</td><td>${s.blk}</td></tr>`}).join('')}</tbody></table>${big.n?`<p class="sum">Matchens största slag: <b>${big.n}</b> av ${nm(big.f)} med ${wn(big.w)}.</p>`:''}${all.filter(f=>f.race!=='best').map(f=>`<span class="small">Publikens gunst för ${nm(f)}: ${favL(f.fav)}.</span>`).join(' ')}`];
- if(round)out.push('</div>');evs.push({t:'end',winA,rounds:round,hp:all.map(f=>Math.max(0,f.hp)),out:all.map(f=>f.out||null)});return{winA,out,rounds:round,mvp,A,B,sum,events:evs}}
+ if(round)out.push('</div>');evs.push({t:'end',winA,rounds:round,hp:all.map(f=>Math.max(0,f.hp)),out:all.map(f=>f.out||null)});globalThis.LASTEV=evs;/* senaste striden, för uppspelningen i webbläsaren */return{winA,out,rounds:round,mvp,A,B,sum,events:evs}}
 
 
 /* ---------- datorstyrda gladiatorer och bestar ---------- */

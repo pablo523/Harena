@@ -185,7 +185,7 @@ async function serverFight(kind,back,extra={},fallback,quiet){if(fightBusy&&!qui
   if(r&&!r.ok&&r.error==='Okänd strid.')r.error=OLDFN; // online räknas striden aldrig i webbläsaren
   if(!r||!r.ok){if(!quiet)toast((r&&r.error)||'Striden kunde inte genomföras.');return r}
   NET.ver=r.ver;takeServer(r.data);if(BC)BC.postMessage({uid:NET.user.id,ver:r.ver});
-  (r.toasts||[]).forEach(t=>toast(t));if(!quiet){LASTWIN=r.won;lastRep=r.rep;showReport(r.rep,back)}else chrome()}
+  (r.toasts||[]).forEach(t=>toast(t));if(!quiet){LASTWIN=r.won;lastRep=r.rep;showReport(r.rep,back,r.events)}else chrome()}
  catch(e){console.warn('strid',e);if(!quiet)toast('Kunde inte nå servern. Försök igen om en stund.')}
  finally{if(!quiet){fightBusy=false;if(btn&&btn.isConnected)btn.disabled=false}}return r}
 /* Handlingar i staden (fas 4). Samma regler i webbläsaren och på servern (handling.js).
@@ -205,7 +205,53 @@ async function doAct(kind,args,back,done){
   finally{actBusy=false}return}
  actLocal(kind,args,back,done)}
 function actLocal(kind,args,back,done){const r=HANDL.run(S,kind,args,hctx());if(r.error)return toast(r.error);save();if(r.toast)toast(r.toast);if(back)go(back);if(done)done(r)}
-function showReport(rep,back){sfxFight(rep);render(P(`<div class="report">${cleanReport(rep)}</div><div class="row" style="margin-top:12px"><button class="btn" id="back">Tillbaka</button>${S.pts?'<button class="btn" data-v="poang">Fördela poäng</button>':''}</div>`,'Stridsrapport'));chrome();$('#back').onclick=()=>go(back)}
+// Stridsrapporten. ev = stridens händelser (från servern eller den lokala striden): då spelas
+// rapporten upp "direkt", rad för rad, med KP-staplar överst. Utan ev visas den på en gång.
+function showReport(rep,back,ev){sfxFight(rep);
+ if(ev===undefined){const L=globalThis.LASTEV,st=L&&L[0];if(st&&st.t==='start'&&st.f.every(f=>rep.includes(esc(f.name))))ev=L}
+ const live=!!(ev&&ev.length&&ev[0].t==='start')&&liveOn();
+ render(P(`${live?liveHead(ev[0].f):''}<div class="report" id="rep">${cleanReport(rep)}</div><div class="row" style="margin-top:12px"><button class="btn" id="back">Tillbaka</button>${S.pts?'<button class="btn" data-v="poang">Fördela poäng</button>':''}</div>`,'Stridsrapport'));chrome();$('#back').onclick=()=>go(back);
+ if(live)livePlay($('#rep'),ev)}
+let LIVEPLAY=false; // en stridsrapport spelas upp just nu
+const liveOn=()=>{try{return localStorage.getItem('harena.live')!=='0'}catch(e){return true}};
+function liveHead(F){const side=n=>F.filter(f=>f.side===n).map(f=>`<div class="lvf"><div class="lvn"><b>${esc(f.name)}</b><span id="lvk${f.i}">${f.hp}/${f.max} KP</span></div><div class="lvb"><i id="lvh${f.i}" class="${n?'e':'p'}" style="width:${Math.round(f.hp/f.max*100)}%"></i></div></div>`).join('');
+ return `<div class="lvhead" id="lvhead"><div class="lvtop"><span class="lvlive" id="lvbadge">● DIREKT</span><span id="lvround">Striden börjar</span><span class="lvsp"></span>
+  <button class="btn" id="lvpause">Pausa</button>${[1,2,4].map(v=>`<button class="btn${v===1?' on':''}" data-lvs="${v}">${v}×</button>`).join('')}<button class="btn" id="lvall">Visa allt</button>
+  <label class="small" title="Gäller nästa stridsrapport"><input type="checkbox" id="lvoff"> Visa alltid hela rapporten direkt</label></div>
+  <div class="lvsides"><div>${side(0)}</div><div class="lvvs">mot</div><div>${side(1)}</div></div></div>`}
+function livePlay(root,ev){
+ // Enheter: varje stycke i varje runda, och övriga block. Allt döljs och visas sedan i tur och ordning.
+ const units=[];[...root.children].forEach(el=>{if(el.classList.contains('rcard'))[...el.children].forEach(c=>units.push(c));else units.push(el)});
+ const cards=[...root.querySelectorAll('.rcard')];cards.forEach(c=>c.style.display='none');units.forEach(u=>u.style.display='none');
+ const F=ev[0].f,hp={},mx={};F.forEach(f=>{hp[f.i]=f.hp;mx[f.i]=f.max});
+ LIVEPLAY=true;const sk=$('#sidekp');if(sk)sk.textContent='…'; // visa inte utgången i sidopanelen innan striden är slut
+ const hits=ev.filter(e=>(e.t==='hit'||e.t==='pet')&&e.dmg>0&&e.hp!=null);let hi=0,round=0;
+ const bar=i=>{const b=$('#lvh'+i),k=$('#lvk'+i);if(b)b.style.width=Math.max(0,Math.round(hp[i]/mx[i]*100))+'%';if(k)k.textContent=`${Math.max(0,Math.round(hp[i]))}/${mx[i]} KP`};
+ const shake=i=>{const b=$('#lvh'+i);const box=b&&b.closest('.lvf');if(box){box.classList.remove('lvhit');void box.offsetWidth;box.classList.add('lvhit')}};
+ const syncRound=r=>{hits.forEach((e,j)=>{if(e.r<=r){hp[e.d]=e.hp;if(j>=hi)hi=j+1}});F.forEach(f=>bar(f.i))};
+ let u=0,c=0,wait=0,speed=1,paused=false,texts=null,total=0,timer=null;
+ const prep=el=>{const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);const t=[];let n;while(n=w.nextNode()){t.push([n,n.nodeValue]);n.nodeValue=''}return t};
+ // Inledningen (typ, info, lagen) och tabeller visas direkt; själva striden skrivs fram.
+ const instant=el=>el.matches('table,.rs,.rtab,.sum,.hd')||!!el.querySelector('table')||(!el.closest('.rcard')&&!el.matches('.ropen,.fin'));
+ const finishAll=()=>{clearInterval(timer);LIVEPLAY=false;if(root.isConnected)chrome();cards.forEach(x=>x.style.display='');units.forEach(x=>x.style.display='');if(texts)texts.forEach(([n,v])=>n.nodeValue=v);
+  const end=ev.find(e=>e.t==='end');if(end)F.forEach(f=>{hp[f.i]=end.hp[f.i];bar(f.i)});const b=$('#lvbadge');if(b){b.textContent='AVGJORD';b.classList.add('done')}const p=$('#lvpause');if(p)p.disabled=true};
+ const start=()=>{const el=units[u];if(!el)return finishAll();const card=el.parentElement&&el.parentElement.classList.contains('rcard')?el.parentElement:null;if(card)card.style.display='';el.style.display='';
+  if(el.matches('.rd')){const m=/(\d+)/.exec(el.textContent);if(m){round=+m[1];const r=$('#lvround');if(r)r.textContent='Runda '+round}}
+  texts=instant(el)?null:prep(el);total=texts?texts.reduce((s,[,v])=>s+v.length,0):0;c=0;wait=0;
+  el.scrollIntoView({block:'nearest'})};
+ const done1=()=>{const el=units[u];
+  if(el.querySelector('b.dmg')||/class="dmg"/.test(el.innerHTML)){const n=el.querySelectorAll('b.dmg').length||1;for(let k=0;k<n&&hi<hits.length;k++){const e=hits[hi++];hp[e.d]=e.hp;bar(e.d);shake(e.d)}}
+  if(el.matches('.rs')||el.querySelector('.rs1'))syncRound(round);
+  u++;start()};
+ const tick=()=>{if(!root.isConnected){LIVEPLAY=false;return clearInterval(timer)}if(paused)return;const el=units[u];if(!el)return finishAll();
+  if(texts&&c<total){c=Math.min(total,c+Math.ceil(7*speed));let left=c;texts.forEach(([n,v])=>{const k=Math.min(v.length,Math.max(0,left));n.nodeValue=v.slice(0,k);left-=v.length});return}
+  const big=el.querySelector&&(el.querySelector('.crit')||el.matches('.fin')),pause=texts?Math.round((big?12:el.matches('.rd')?3:5)/speed):0;
+  if(wait++<pause)return;texts=null;done1()};
+ $('#lvpause').onclick=e=>{paused=!paused;e.target.textContent=paused?'Fortsätt':'Pausa'};
+ $$('[data-lvs]').forEach(b=>b.onclick=()=>{speed=+b.dataset.lvs;$$('[data-lvs]').forEach(x=>x.classList.toggle('on',x===b))});
+ $('#lvall').onclick=finishAll;
+ const off=$('#lvoff');off.onchange=()=>{try{localStorage.setItem('harena.live',off.checked?'0':'1')}catch(e){}};
+ start();timer=setInterval(tick,60)}
 function duel(opp,kind,back,extra={}){if(!canFight())return;const P=mkF(S,0,tacOpt());const E=extra.fighter||mkF(opp,1,{give:extra.death?0:.15,tac:opp.tac});
  const res=battle([P],[E],{death:extra.death});showReport(after(res,P,kind,opp,{...extra,foes:[E]}),back)}
 
@@ -311,7 +357,7 @@ function navSubs(id){if(!S||S.dead)return '';let l=[];if(id==='lagspel'&&S.myTg)
 function chrome(){setTimeout(()=>{try{hdrIcons()}catch(e){}},0);const items=l=>l.map(([id,n])=>`<li><button data-v="${id}" aria-current="${id===view}">${n}${navBadge(id)}</button></li>${navSubs(id)}`).join('');
  const isLeg=S&&((S.merits&&S.merits.legend&&S.merits.legend.length)||Object.values(S.legTok||{}).some(n=>n>0));
  $('#nav').innerHTML=S&&!S.dead?MENU.map(([h,l])=>`<h3>${h}</h3><ul>${items((h==='Marknaden'&&isLeg?[...l,['kejsar','Kejsarens förråd']]:l).filter(([id])=>exam()?id!=='skola':true))}</ul>`).join(''):`<h3>Arenan</h3><ul><li><button data-v="skapa" aria-current="true">Skapa gladiator</button></li><li><button data-v="regler">Förtäljare</button></li></ul>`;
- if(S&&!S.dead){const k=K();$('#me').innerHTML=`<h3>Min gladiator</h3><div class="portrait" data-v="info" title="Info" style="cursor:pointer">${portrait(S.race,lookOf(S))}</div>${curPet()?`<div class="pet">${petArt(curPet().kind)}<span><b>${esc(petStats(curPet()).name)}</b><br>${PETS.find(x=>x.id===curPet().kind).n}, grad ${curPet().lvl}</span></div>`:''}<dl><dt class="nm">Namn</dt><dd class="nm">${esc(S.name)}</dd><dt style="margin-top:10px">Grad</dt><dd style="margin-top:10px">${S.lvl}</dd><dt>KP</dt><dd>${S.hp}/${k.kp}</dd><dt>EP</dt><dd>${S.xp} / ${XPNEXT[S.lvl-1]}</dd><dt>Tid</dt><dd>${S.tid} rundor</dd><dt>Mynt</dt><dd>${S.gold} sm</dd><dt>Form</dt><dd>${S.form}%</dd><dt>Ladd</dt><dd id="ladd">${fmtT(LADD-(Date.now()-S.laddT))}</dd>${S.sick>Date.now()?`<dt class="nm e" style="margin-top:6px">På sjukstugan ${fmtT(S.sick-Date.now())}</dt>`:''}</dl>${S.pts?`<div class="lvbox"><b>Ny grad!</b><br>Du har <b>${S.pts}</b> poäng att fördela.<br><button class="btn" data-v="poang">Fördela poäng</button></div>`:''}<ul>${items(ME)}</ul>`}else $('#me').innerHTML='';
+ if(S&&!S.dead){const k=K();$('#me').innerHTML=`<h3>Min gladiator</h3><div class="portrait" data-v="info" title="Info" style="cursor:pointer">${portrait(S.race,lookOf(S))}</div>${curPet()?`<div class="pet">${petArt(curPet().kind)}<span><b>${esc(petStats(curPet()).name)}</b><br>${PETS.find(x=>x.id===curPet().kind).n}, grad ${curPet().lvl}</span></div>`:''}<dl><dt class="nm">Namn</dt><dd class="nm">${esc(S.name)}</dd><dt style="margin-top:10px">Grad</dt><dd style="margin-top:10px">${S.lvl}</dd><dt>KP</dt><dd id="sidekp">${LIVEPLAY?'…':S.hp+'/'+k.kp}</dd><dt>EP</dt><dd>${S.xp} / ${XPNEXT[S.lvl-1]}</dd><dt>Tid</dt><dd>${S.tid} rundor</dd><dt>Mynt</dt><dd>${S.gold} sm</dd><dt>Form</dt><dd>${S.form}%</dd><dt>Ladd</dt><dd id="ladd">${fmtT(LADD-(Date.now()-S.laddT))}</dd>${S.sick>Date.now()?`<dt class="nm e" style="margin-top:6px">På sjukstugan ${fmtT(S.sick-Date.now())}</dt>`:''}</dl>${S.pts?`<div class="lvbox"><b>Ny grad!</b><br>Du har <b>${S.pts}</b> poäng att fördela.<br><button class="btn" data-v="poang">Fördela poäng</button></div>`:''}<ul>${items(ME)}</ul>`}else $('#me').innerHTML='';
  if(S&&!S.dead&&isAdmin())$('#nav').insertAdjacentHTML('beforeend',`<h3>Admin</h3><ul>${items([...(NET.on?[['admin','Spelare och loggar']]:[]),['fusk','Fusk']])}</ul>`);
  bindV('#nav');bindV('#me');$$('#nav [data-tgo]').forEach(b=>b.onclick=()=>{sel.tg=+b.dataset.tgo;sel.tgNew=false;go('lagspel')})}
 const toPortalF=()=>{if(POP&&window.opener&&!window.opener.closed){try{window.opener.focus()}catch(e){}window.close();return}portal('aktuellt')};$('.ghead').style.cursor='pointer';$('.ghead').title='Till startsidan';$('.ghead').onclick=toPortalF;
@@ -630,7 +676,7 @@ function tourView(t){const sg=tSigned(t),now=Date.now(),open=t.status==='open'&&
  if($('#tleave'))$('#tleave').onclick=()=>act(NET.tourLeave,'Du har avanmält dig. Avgiften är tillbaka.');
  const tsave=()=>act(id=>NET.tourTactic(id,{p:$('#ttp').value,s:$('#tts').value,give:+$('#ttg').value}),'Taktiken är sparad.');['#ttp','#tts','#ttg'].forEach(q=>{const e=$(q);if(e)e.onchange=tsave});
  if($('#tcancel'))$('#tcancel').onclick=()=>act(NET.tourCancel,'Turneringen är inställd. Avgifterna har betalats tillbaka.');
- $$('[data-trep]').forEach(b=>b.onclick=()=>{const [i,j]=b.dataset.trep.split('_').map(Number);const m=R.rounds[i][j];showReport(m.rep,'turnering')});
+ $$('[data-trep]').forEach(b=>b.onclick=()=>{const [i,j]=b.dataset.trep.split('_').map(Number);const m=R.rounds[i][j];showReport(m.rep,'turnering',false)});
  if(tab==='vad')betBox(t,sg,open);
  tourRefresh()}
 // Vadslagningen i en turnering (migrering 017). Potten och vaden finns i databasen.
@@ -912,7 +958,7 @@ async function massChallenge(list){if(massBusy)return;if(!list.length)return toa
  finally{massBusy=false}
  sel.massRes=out;const box=$('#mres');if(!box)return;const w=out.filter(x=>x.won).length,l=out.filter(x=>x.rep&&!x.won).length;
  box.innerHTML=`<h4>Massutmaning: ${w} vinster, ${l} förluster</h4><table class="t"><tbody>${out.map((x,i)=>`<tr><td>${esc(x.n)}</td><td class="n">${x.err?`<span class="small e">${esc(x.err)}</span>`:x.won?'<b class="up">Vinst</b>':'<b class="e">Förlust</b>'}</td><td class="n">${x.rep?`<button class="lnk" data-mrep="${i}">Rapport</button>`:''}</td></tr>`).join('')}</tbody></table>`;
- $$('[data-mrep]').forEach(b=>b.onclick=()=>showReport(sel.massRes[+b.dataset.mrep].rep,'utmaning'));chrome()}
+ $$('[data-mrep]').forEach(b=>b.onclick=()=>showReport(sel.massRes[+b.dataset.mrep].rep,'utmaning',false));chrome()}
 const realTable=(list,btn)=>list.length?`<table class="t"><thead><tr><th>Namn</th><th>Ras</th><th class="n">Grad</th><th class="n">V/F</th><th>Senast</th><th></th></tr></thead><tbody>${list.map((r,i)=>`<tr><td class="e"><b>${esc(r.name)}</b></td><td>${race(r.race).n}</td><td class="n">${r.lvl}</td><td class="n">${r.wins}/${r.losses}</td><td class="small">${seen(r.updated_at)}</td><td class="n">${btn(r,i)}</td></tr>`).join('')}</tbody></table>`:'<p class="small">Inga gladiatorer hittades.</p>';
 /* ---------- KLANER ---------- */
 const CBUILD=[
@@ -1030,7 +1076,7 @@ async function clanPage(id,member){render(P('<p class="small">Laddar klanen…</
   const A=team.map((g,i)=>{const f=mkF(g,0,g===S?{...tacOpt(),hp:undefined}:{});if(g===S)f.isP=true;f.hp=f.max;return f}),B=team.map(g=>mkF(genGlad(clamp(g.lvl+rnd(-1,1),1,60)),1));const res=battle(A,B,{});const P0=A.find(f=>f.isP)||A[0];
   const rep=after(res,P0,'team',{lvl:Math.round(team.reduce((s,g)=>s+g.lvl,0)/team.length)},{type:'klanstrid',title:`${c.name} mot ${opp}`,team:true});const won=res.winA,gain=won?150*n:0;if(won){S.merits??={};S.merits.cwin=(S.merits.cwin||0)+1;save()}
   CL.mutate(id,d=>{d.battles=[{at:Date.now(),opp,team:team.map(g=>g.name).join(', '),won,rep:rep.length<60000?rep:''},...(d.battles||[])].slice(0,15);d.bank=(d.bank||0)+gain;cLog(d,`Klanstrid mot ${opp}: ${won?'vinst, kassan fick '+gain+' sm':'förlust'}`)}).catch(e=>toast(e.message));showReport(rep,'minklan')};
- $$('[data-crep]').forEach(b=>b.onclick=()=>showReport(d.battles[+b.dataset.crep].rep,'minklan'));
+ $$('[data-crep]').forEach(b=>b.onclick=()=>showReport(d.battles[+b.dataset.crep].rep,'minklan',false));
  $$('[data-mst]').forEach(b=>b.onclick=async()=>{if(serverFlow('cmon')){const r=await NET.fight({kind:'cmon_start',cid:id,m:+b.dataset.mst}).catch(()=>null);if(r&&r.ok){toast(r.toast);return again()}return toast(r&&r.error==='Okänd strid.'?OLDFN:(r&&r.error)||'Kunde inte nå servern.')}const m=CMON[+b.dataset.mst],avg=Math.round(mem.reduce((s,x)=>s+x.lvl,0)/mem.length),lv=clamp(avg+3,m.lo,m.hi),bb=BEASTS.find(x=>x.n===m.n)||BEASTS[BEASTS.length-1],f=beastFighter(bb,lv,1),max=f.max*m.m;mut(d=>{if((d.mon||[]).filter(x=>x.hp>0&&Date.now()-x.at<3*864e5).length>=2)return false;d.mon=[{id:'m'+Date.now(),n:m.n,lo:m.lo,hi:m.hi,lv,hp:max,max,tries:m.tries,used:0,at:Date.now(),by:{},rw:m.m*400},...(d.mon||[]).filter(x=>x.hp>0&&Date.now()-x.at<3*864e5)];cLog(d,`${S.name} påbörjade en strid mot ${m.n}`)},`Striden mot ${m.n} har börjat!`)});
  $$('[data-mat]').forEach(b=>b.onclick=()=>{const m=(d.mon||[]).find(x=>x.id===b.dataset.mat);if(!m||!canFight(10))return;if(serverFlow('cmon'))return serverFight('cmon','minklan',{cid:id,mid:m.id},()=>cmonLocal(m));cmonLocal(m)});
  const cmonLocal=m=>{const bb=BEASTS.find(x=>x.n===m.n)||BEASTS[BEASTS.length-1];const E=beastFighter(bb,m.lv,1);E.hp=Math.min(E.max,m.hp);const P0=mkF(S,0,tacOpt());const res=battle([P0],[E],{});const dealt=Math.min(m.hp,P0.st.dd);
@@ -1115,7 +1161,7 @@ VIEWS.lagspel=function(){if(!exam())return render(P(lockExam(),'Lagspel'));if(tg
   const free=g=>g.settings.per*(g.settings.beast?1:2)-g.slots.length;
   $('#llist').innerHTML=tab==='open'?`<table class="t ctbl"><thead><tr><th>Namn</th><th>Grad</th><th>Per lag</th><th>Odjur</th><th>Lediga platser</th><th></th></tr></thead><tbody>${l.map(g=>`<tr><td><b>${esc(g.name)}</b>${g.slots.some(x=>x.uid===myId())?' <span class="owned">du är med</span>':''}</td><td>${g.settings.lo}–${g.settings.hi}</td><td>${g.settings.per}</td><td>${g.settings.beast?'Ja':'Nej'}</td><td>${free(g)} / ${g.settings.per*(g.settings.beast?1:2)}</td><td class="n"><button class="btn" data-lo="${g.id}">Visa</button></td></tr>`).join('')||`<tr><td colspan="6" class="cempty">Inga lagspel är på gång just nu. Varför inte starta ett?</td></tr>`}</tbody></table>`
    :`<table class="t ctbl"><thead><tr><th>Namn</th><th>Grad</th><th>Per lag</th><th>Vinnare</th><th></th></tr></thead><tbody>${l.map(g=>`<tr><td><b>${esc(g.name)}</b></td><td>${g.settings.lo}–${g.settings.hi}</td><td>${g.settings.per}</td><td>Lag ${(g.result||{}).win+1}</td><td class="n"><button class="btn" data-lr="${g.id}">Läs rapport</button></td></tr>`).join('')||`<tr><td colspan="5" class="cempty">Inga spelade lagspel ännu.</td></tr>`}</tbody></table>`;
-  $$('[data-lo]').forEach(b=>b.onclick=()=>{sel.tg=+b.dataset.lo;go('lagspel')});$$('[data-lr]').forEach(b=>b.onclick=async()=>{const g=await TG.get(+b.dataset.lr);if(g)showReport(g.report||'<p>Rapporten saknas.</p>','lagspel')})};
+  $$('[data-lo]').forEach(b=>b.onclick=()=>{sel.tg=+b.dataset.lo;go('lagspel')});$$('[data-lr]').forEach(b=>b.onclick=async()=>{const g=await TG.get(+b.dataset.lr);if(g)showReport(g.report||'<p>Rapporten saknas.</p>','lagspel',false)})};
  TG.list().then(list=>{sel.tgL=list;draw(list)}).catch(e=>$('#llist').textContent=e.message);
  $('#lq').oninput=e=>{sel.lq=e.target.value;if(sel.tgL)draw(sel.tgL)};$('#lmine').onchange=e=>{sel.lmine=e.target.checked;if(sel.tgL)draw(sel.tgL)};$('#lfree').onchange=e=>{sel.lfree=e.target.checked;if(sel.tgL)draw(sel.tgL)}};
 async function tgRoom(id,intro,bindIntro){let g;try{g=await TG.get(id)}catch(e){return toast(e.message)}
