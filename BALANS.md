@@ -65,3 +65,16 @@ Sammanfattning:
 4. Är legendföremålen för starka? Ett mildare alternativ är skada i nivå med grad 33 i stället för grad 40.
 
 Inget av detta är ändrat. Säg vad du vill, så ändrar jag och kör simuleringen igen.
+
+## Ändrat 14 december 2026
+
+- **Erfarenhet och silver beror inte längre på grad.** En vunnen duell, utmaning, batalj, ett äventyr eller en turneringsmatch ger slumpvis 80–140 EP och 20–40 sm (lagspel och äventyr har kvar sina påslag). En förlust ger 12 EP.
+- **Bestar** ger sin fasta belöning, t.ex. ung tiger 30 EP och 3 sm.
+- **Gladiatorskolan** ger 141 EP per vinst och inget för en förlust: 12 vunna matcher räcker till examen (grad 4).
+- **Publikens gåva** (högst 20 sm), **knegande** (0,7 sm per runda) och **lagspelets belöning** (140 EP och 30 sm vid vinst) är desamma på alla grader.
+- **EP-kravet** för varje grad är omräknat så att en grad kostar lika många vinster som förut, och alltså ungefär lika lång tid.
+- **Vapnen** är oförändrade: de kräver grad, styrka och färdighet. Lägre färdighet än kravet gör att man missar oftare.
+
+Följder att ta ställning till:
+- Silvret per strid är nu i snitt omkring 15 sm (med hälften vunna) på alla grader. Ett vapen på grad 20 (1 100 sm) kostar omkring 70 strider i stället för 35. Priserna på vapen och rustning bör troligen sänkas på de höga nivåerna, eller silvret höjas.
+- Bestarnas fasta EP (30–80) är lågt mot en duell (i snitt 110). Bestar blir mest intressanta för silver och byte, om inte deras EP höjs.

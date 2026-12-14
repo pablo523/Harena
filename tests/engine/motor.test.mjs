@@ -97,25 +97,38 @@ const OLD={
   team(lv,won){return {xp:won?Math.round(25+lv*7):Math.round(8+lv*2.5),gold:won?10+lv*3:0}},
 };
 
-test('reglerna ger samma värden som före fas 2',()=>{
+test('laddning, form och gradhöjning ger samma värden som före fas 2',()=>{
   const R=C.RULES,mb=C.mulberry32(99),ri=(a,b)=>a+Math.floor(mb()*(b-a+1));
   for(let i=0;i<5000;i++){
     const kp=ri(30,900),tidMax=ri(60,200),now=T0+ri(0,5e6),S={hp:ri(0,kp),tid:ri(0,tidMax),form:ri(30,100),laddT:i%7?now-ri(0,4e6):undefined,formT:i%5?now-ri(0,4e6):undefined};
     const o=OLD.regen(S,kp,tidMax,now),n=R.regen(S,kp,tidMax,now);
     for(const k of ['hp','tid','form','laddT','formT'])assert.equal(n[k],o[k],`regen ${k}`);
-    const kinds=['school','beast','pvp','team','adv'],kind=kinds[i%5],won=!!(i&1),lvO=ri(1,60),lvl=ri(1,60),b={xp:ri(5,80),g:ri(1,40)},team=!!(i&2),xm=i%3?null:.5+mb(),gm=i%4?null:.5+mb();
-    const sc=ri(1,3);assert.deepEqual(R.baseReward(kind,won,lvO,lvl,{school:sc,beast:b,team,xpMult:xm,gMult:gm}),OLD.reward(kind,won,lvO,lvl,sc,b,team,xm,gm));
+    // Belöningen (december 2026): beror inte på grad. Kontrolleras i testet nedan.
+    const won=!!(i&1);
     const x=ri(0,3000),race=RACES[i%8],inl=ri(0,300),xpP=i%3?ri(0,30):undefined;assert.equal(R.xpBonus(x,race,inl,xpP),OLD.xpGain(x,race,inl,xpP));
-    const L=ri(1,60),lx=ri(0,XPNEXT[L-1]||1),lp=ri(0,50),la=ri(0,40000);assert.deepEqual(R.levelUp(L,lx,lp,la),OLD.levelUp(L,lx,lp,la));
+    const L=ri(1,60),lx=ri(0,XPNEXT[L-1]||1),lp=ri(0,50),la=ri(0,40000);{const r=R.levelUp(L,lx,lp,la);let l=L,x=lx+la,p=lp;while(l<60&&x>=XPNEXT[l-1]){x-=XPNEXT[l-1];l++;p+=20}assert.deepEqual([r.lvl,r.xp,r.pts],[l,x,p])}
     const f=ri(30,100),dis=ri(0,400);assert.equal(R.formAfter(f,won,dis),OLD.form(f,won,dis));
-    assert.deepEqual(R.teamReward(lvl,won),OLD.team(lvl,won));
     const tid=ri(0,200),rounds=ri(1,60);assert.equal(R.fightCost(tid,rounds),Math.min(tid,Math.max(5,rounds)));
-    const fav=ri(0,100);const cw=R.crowd(fav,lvl);assert.equal(cw.gift,fav>=40?Math.round(fav/100*(4+lvl*1.5)):0);assert.equal(cw.pop,Math.round(fav/10));
+    const fav=ri(0,100),lvl=ri(1,60);const cw=R.crowd(fav,lvl);assert.equal(cw.gift,fav>=40?Math.round(fav/100*20):0);assert.equal(cw.pop,Math.round(fav/10));
   }
   assert.equal(R.injury('school',false,.01),'school');assert.equal(R.injury('pvp',true,.99),'die');assert.equal(R.injury('pvp',false,.09),'die');assert.equal(R.injury('pvp',false,.1),'sick');
   assert.equal(R.foeDown(false,.079),'kill');assert.equal(R.foeDown(false,.08),'sick');assert.equal(R.foeDown(true,.9),'kill');
   assert.equal(R.deathResult('man',true),'undead');assert.equal(R.deathResult('odo',true),'dead');assert.equal(R.deathResult('man',false),'dead');
   assert.equal(R.clanXp(100,0),100);assert.equal(R.clanXp(100,5),110);
+});
+
+test('belöningen beror inte på grad (december 2026)',()=>{
+  const R=C.RULES;
+  for(let i=0;i<3000;i++){const lvl=1+(i%60),lvO=1+((i*7)%60);
+    const w=R.baseReward('pvp',true,lvO,lvl,{});assert.ok(w.xp>=80&&w.xp<=140&&w.g>=20&&w.g<=40,'vinst '+JSON.stringify(w));
+    assert.deepEqual(R.baseReward('pvp',false,lvO,lvl,{}),{xp:12,g:0});
+    const t=R.baseReward('team',true,lvO,lvl,{team:true});assert.ok(t.xp>=104&&t.xp<=182);
+    assert.deepEqual(R.baseReward('beast',true,lvO,lvl,{beast:{xp:30,g:3}}),{xp:30,g:3});
+    assert.deepEqual(R.teamReward(lvl,true),{xp:140,gold:30})}
+  // Gladiatorskolan: 12 vinster (utan bonusar) räcker till grad 4, 11 räcker inte.
+  const sc=R.baseReward('school',true,1,1,{school:1}).xp;
+  assert.equal(R.levelUp(1,0,0,sc*12).lvl,4);assert.ok(R.levelUp(1,0,0,sc*11).lvl<4);
+  assert.equal(R.baseReward('school',false,1,1,{school:1}).xp,0);
 });
 
 test('fix() fyller i saknade fält i gamla sparfiler utan att skriva över befintliga',()=>{

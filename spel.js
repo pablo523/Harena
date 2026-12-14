@@ -40,7 +40,7 @@ const SPEL={
  st('dd',P.st.dd);st('dt',P.st.dt);
  ({xp,g}=RULES.baseReward(kind,won,lvO,S.lvl,{school:S.school,beast:extra.beast,team:extra.team,xpMult:extra.xpMult,gMult:extra.gMult,noGold:extra.noGold}));
  if(kind==='beast'&&won){const b=extra.beast;st('beasts');if(S.stats.beasts>500)ach('beast500');const l=b.loot.length&&rand()<.45?pick(b.loot):null;if(l){addMat(l);lines.push(`Du hittar ${MAT[l].n.toLowerCase()} bland resterna.`)}}
- xp=xpGain(xp);S.gold+=g;
+ xp=kind==='school'?xp:xpGain(xp);S.gold+=g; // skolan: exakt 12 vinster till examen, utan bonusar
  S.hp=Math.max(0,P.hp);
  if(!extra.noForm){S.form=RULES.formAfter(S.form,won,K().e.dis)}
  // fallen?

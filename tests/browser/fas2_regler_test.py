@@ -21,6 +21,21 @@ def page(name, files):
         out = f'_ekv_{name}_{src}'
         open(os.path.join(ROOT, out), 'w', encoding='utf8').write(js)
         html = re.sub(r'<script src="' + re.escape(src) + r'\?v=\d*"></script>', f'<script src="{out}"></script>', html)
+    if name == 'ny':
+        # Belöningarna ändrades med flit i december 2026 (inte efter grad). Testet gäller
+        # omskrivningen i fas 2, så den nya sidan får här de gamla belöningsreglerna.
+        OLDR = '''<script>(()=>{XPNEXT.splice(0,XPNEXT.length,...OLDXP);
+ RULES.baseReward=function(kind,won,oppLvl,lvl,o={}){const lvO=oppLvl||1,ratio=Math.max(.5,Math.min(1.8,lvO/lvl));let xp,g;
+  if(kind==='school'){xp=won?18+o.school*7:5;g=won?2+o.school:0}
+  else if(kind==='beast'){xp=won?Math.round(o.beast.xp*(1+lvO/10)):6;g=won?o.beast.g+Math.round(lvO/3):0}
+  else{xp=won?Math.round((40+lvO*9)*ratio*(o.team?1.3:1)):12;g=won?Math.round((6+lvO*2.5)*ratio):0}
+  if(o.xpMult)xp=Math.round(xp*o.xpMult);if(o.gMult)g=Math.round(g*o.gMult);if(o.noGold)g=0;return {xp,g}};
+ const c0=RULES.crowd;RULES.crowd=(fav,lvl)=>({...c0(fav,lvl),gift:fav>=40?Math.round(fav/100*(4+lvl*1.5)):0});
+ RULES.teamReward=(lvl,won)=>({xp:won?Math.round(25+lvl*7):Math.round(8+lvl*2.5),gold:won?10+lvl*3:0});})()</script>'''.replace('OLDXP', '[100,335,508,687,872,1063,1261,1467,1680,1901,2130,2369,2616,2873,3139,3416,3702,3999,4307,4625,4955,5296,5649,6013,6389,9386,10080,10808,11568,12364,15389,16470,17601,18782,20016,24987,26642,28370,30172,32048,34001,36032,38143,40334,42608,44965,47407,49935,52552,55257,58053,60941,63922,66997,70168,73437,76804,80271,83839,87509]')
+        html = re.sub(r'(<script src="rules\.js\?v=\d*"></script>)', lambda m: m.group(1) + OLDR, html)
+        sp = open(os.path.join(ROOT, 'spel.js'), encoding='utf8').read().replace("xp=kind==='school'?xp:xpGain(xp);", "xp=xpGain(xp);")
+        open(os.path.join(ROOT, '_ekv_ny_spel.js'), 'w', encoding='utf8').write(sp)
+        html = re.sub(r'<script src="spel\.js\?v=\d*"></script>', '<script src="_ekv_ny_spel.js"></script>', html)
     if name == 'gammal':
         html = re.sub(r'<script src="(rules|spel)\.js\?v=\d*"></script>\n?', '', html)
     p = os.path.join(ROOT, f'_ekv_{name}.html')

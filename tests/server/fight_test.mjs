@@ -142,7 +142,7 @@ try{
 
   // 30 strider i följd, varje kontrollerad mot lokal uträkning
   {let same=0;const S=glad(A).data;S.hp=999;S.tid=999;S.lvl=1;S.school=1;clientSave(A,S);
-   for(let i=0;i<30;i++){const g=glad(A);g.data.tid=999;g.data.hp=9999;clientSave(A,g.data);const pre=glad(A),id=randomUUID();
+   for(let i=0;i<30;i++){const g=glad(A);g.data.tid=999;g.data.hp=9999;g.data.lvl=1;g.data.xp=0;clientSave(A,g.data); /* examen efter 12 vinster: börja om på grad 1 */const pre=glad(A),id=randomUUID();
      const rr=await call('tok-anna',{kind:'school',request_id:id});if(!rr.j.ok){console.log('   ',rr.j.error);continue}
      const f=JSON.parse(q1(`select row_to_json(f) from public.fights f where request_id='${id}'`));let ap;
      const l=await C.STRID.run({uid:A,body:{kind:'school',request_id:id},nowMs:+f.server_ms,seed:+f.seed,db:{context:async()=>({glad:pre,action:null,world:{}}),apply:async a=>{ap=a;return {ok:true,ver:pre.ver+1}}}});

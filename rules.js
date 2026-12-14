@@ -22,11 +22,17 @@ const RULES={
 
   // Grundbelöning före bonusar. kind: school, beast, team, adv, pvp.
   // o: {school, beast:{xp,g}, team, xpMult, gMult}
+  // Belöningen beror inte på gladiatorns eller motståndarens grad (december 2026):
+  //  * dueller, utmaningar, äventyr, bataljer och turneringar: vinst ger slumpvis
+  //    WIN_XP erfarenhet och WIN_SM silver, förlust LOSS_XP erfarenhet;
+  //  * bestar ger sin fasta erfarenhet och sitt fasta silver (t.ex. ung tiger 30 EP);
+  //  * gladiatorskolan: SCHOOL_XP per vinst, så att 12 vunna matcher räcker till examen (grad 4).
+  WIN_XP:[80,140],WIN_SM:[20,40],LOSS_XP:12,SCHOOL_XP:141,
   baseReward(kind,won,oppLvl,lvl,o={}){
-    const lvO=oppLvl||1,ratio=Math.max(.5,Math.min(1.8,lvO/lvl));let xp,g;
-    if(kind==='school'){xp=won?18+o.school*7:5;g=won?2+o.school:0}
-    else if(kind==='beast'){xp=won?Math.round(o.beast.xp*(1+lvO/10)):6;g=won?o.beast.g+Math.round(lvO/3):0}
-    else{xp=won?Math.round((40+lvO*9)*ratio*(o.team?1.3:1)):12;g=won?Math.round((6+lvO*2.5)*ratio):0}
+    const r=([a,b])=>a+Math.floor(rand()*(b-a+1));let xp,g;
+    if(kind==='school'){xp=won?RULES.SCHOOL_XP:0;g=won?2+o.school:0}
+    else if(kind==='beast'){xp=won?o.beast.xp:6;g=won?o.beast.g:0}
+    else{xp=won?Math.round(r(RULES.WIN_XP)*(o.team?1.3:1)):RULES.LOSS_XP;g=won?r(RULES.WIN_SM):0}
     if(o.xpMult)xp=Math.round(xp*o.xpMult);if(o.gMult)g=Math.round(g*o.gMult);
     if(o.noGold)g=0; // turneringar: silvret kommer från prispotten
     return {xp,g}},
@@ -40,7 +46,8 @@ const RULES={
   formAfter(form,won,dis){return Math.max(30,form-Math.round((won?3:6)*(1-dis/400)))},
 
   // Publikens gåva och popularitet.
-  crowd(fav,lvl){return {gift:fav>=40?Math.round(fav/100*(4+lvl*1.5)):0,pop:Math.round(fav/10),word:fav<10?'iskall':fav<30?'ljum':fav<55?'varm':fav<80?'het':'extatisk'}},
+  crowd(fav,lvl){return {gift:fav>=40?Math.round(fav/100*20):0, // inte efter grad
+    pop:Math.round(fav/10),word:fav<10?'iskall':fav<30?'ljum':fav<55?'varm':fav<80?'het':'extatisk'}},
 
   // Lägg till erfarenhet och höj graden så långt den räcker.
   levelUp(lvl,xp,pts,add){let up=0;xp+=add;while(lvl<60&&xp>=XPNEXT[lvl-1]){xp-=XPNEXT[lvl-1];lvl++;pts+=PER_LVL;up++}return {lvl,xp,pts,up}},
@@ -54,5 +61,6 @@ const RULES={
   foeDown(death,r){return death||r<.08?'kill':'sick'},
 
   // Belöning för lagspel med riktiga spelare.
-  teamReward(lvl,won){return {xp:won?Math.round(25+lvl*7):Math.round(8+lvl*2.5),gold:won?10+lvl*3:0}}
+  // Lagspel: samma på alla grader (december 2026).
+  teamReward(lvl,won){return {xp:won?140:15,gold:won?30:0}}
 };

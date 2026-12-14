@@ -4,7 +4,9 @@
 const CITY='Aurelia';
 const START_PTS=150,PER_LVL=20;
 /* Erfarenhet till nästa grad, grad 1–60 */
-const XPNEXT=[100,335,508,687,872,1063,1261,1467,1680,1901,2130,2369,2616,2873,3139,3416,3702,3999,4307,4625,4955,5296,5649,6013,6389,9386,10080,10808,11568,12364,15389,16470,17601,18782,20016,24987,26642,28370,30172,32048,34001,36032,38143,40334,42608,44965,47407,49935,52552,55257,58053,60941,63922,66997,70168,73437,76804,80271,83839,87509];
+// Erfarenhet till nästa grad. Belöningen per vinst är densamma på alla grader (80–140 EP), så kravet är
+// satt så att varje grad kostar lika många vinster som förut (december 2026).
+const XPNEXT=[220,640,830,990,1130,1240,1350,1440,1530,1610,1690,1760,1830,1900,1970,2040,2110,2180,2250,2310,2380,2450,2520,2580,2650,3770,3920,4070,4230,4390,5310,5520,5750,5970,6200,7550,7860,8170,8490,8810,9140,9480,9830,10180,10530,10890,11260,11640,12020,12400,12800,13200,13600,14010,14430,14850,15280,15710,16150,16600];
 
 /* ---------- egenskaper ---------- */
 const STATS=[
@@ -497,11 +499,17 @@ const RULES={
 
   // Grundbelöning före bonusar. kind: school, beast, team, adv, pvp.
   // o: {school, beast:{xp,g}, team, xpMult, gMult}
+  // Belöningen beror inte på gladiatorns eller motståndarens grad (december 2026):
+  //  * dueller, utmaningar, äventyr, bataljer och turneringar: vinst ger slumpvis
+  //    WIN_XP erfarenhet och WIN_SM silver, förlust LOSS_XP erfarenhet;
+  //  * bestar ger sin fasta erfarenhet och sitt fasta silver (t.ex. ung tiger 30 EP);
+  //  * gladiatorskolan: SCHOOL_XP per vinst, så att 12 vunna matcher räcker till examen (grad 4).
+  WIN_XP:[80,140],WIN_SM:[20,40],LOSS_XP:12,SCHOOL_XP:141,
   baseReward(kind,won,oppLvl,lvl,o={}){
-    const lvO=oppLvl||1,ratio=Math.max(.5,Math.min(1.8,lvO/lvl));let xp,g;
-    if(kind==='school'){xp=won?18+o.school*7:5;g=won?2+o.school:0}
-    else if(kind==='beast'){xp=won?Math.round(o.beast.xp*(1+lvO/10)):6;g=won?o.beast.g+Math.round(lvO/3):0}
-    else{xp=won?Math.round((40+lvO*9)*ratio*(o.team?1.3:1)):12;g=won?Math.round((6+lvO*2.5)*ratio):0}
+    const r=([a,b])=>a+Math.floor(rand()*(b-a+1));let xp,g;
+    if(kind==='school'){xp=won?RULES.SCHOOL_XP:0;g=won?2+o.school:0}
+    else if(kind==='beast'){xp=won?o.beast.xp:6;g=won?o.beast.g:0}
+    else{xp=won?Math.round(r(RULES.WIN_XP)*(o.team?1.3:1)):RULES.LOSS_XP;g=won?r(RULES.WIN_SM):0}
     if(o.xpMult)xp=Math.round(xp*o.xpMult);if(o.gMult)g=Math.round(g*o.gMult);
     if(o.noGold)g=0; // turneringar: silvret kommer från prispotten
     return {xp,g}},
@@ -515,7 +523,8 @@ const RULES={
   formAfter(form,won,dis){return Math.max(30,form-Math.round((won?3:6)*(1-dis/400)))},
 
   // Publikens gåva och popularitet.
-  crowd(fav,lvl){return {gift:fav>=40?Math.round(fav/100*(4+lvl*1.5)):0,pop:Math.round(fav/10),word:fav<10?'iskall':fav<30?'ljum':fav<55?'varm':fav<80?'het':'extatisk'}},
+  crowd(fav,lvl){return {gift:fav>=40?Math.round(fav/100*20):0, // inte efter grad
+    pop:Math.round(fav/10),word:fav<10?'iskall':fav<30?'ljum':fav<55?'varm':fav<80?'het':'extatisk'}},
 
   // Lägg till erfarenhet och höj graden så långt den räcker.
   levelUp(lvl,xp,pts,add){let up=0;xp+=add;while(lvl<60&&xp>=XPNEXT[lvl-1]){xp-=XPNEXT[lvl-1];lvl++;pts+=PER_LVL;up++}return {lvl,xp,pts,up}},
@@ -529,7 +538,8 @@ const RULES={
   foeDown(death,r){return death||r<.08?'kill':'sick'},
 
   // Belöning för lagspel med riktiga spelare.
-  teamReward(lvl,won){return {xp:won?Math.round(25+lvl*7):Math.round(8+lvl*2.5),gold:won?10+lvl*3:0}}
+  // Lagspel: samma på alla grader (december 2026).
+  teamReward(lvl,won){return {xp:won?140:15,gold:won?30:0}}
 };
 
 // ---- spel.js ----
@@ -575,7 +585,7 @@ const SPEL={
  st('dd',P.st.dd);st('dt',P.st.dt);
  ({xp,g}=RULES.baseReward(kind,won,lvO,S.lvl,{school:S.school,beast:extra.beast,team:extra.team,xpMult:extra.xpMult,gMult:extra.gMult,noGold:extra.noGold}));
  if(kind==='beast'&&won){const b=extra.beast;st('beasts');if(S.stats.beasts>500)ach('beast500');const l=b.loot.length&&rand()<.45?pick(b.loot):null;if(l){addMat(l);lines.push(`Du hittar ${MAT[l].n.toLowerCase()} bland resterna.`)}}
- xp=xpGain(xp);S.gold+=g;
+ xp=kind==='school'?xp:xpGain(xp);S.gold+=g; // skolan: exakt 12 vinster till examen, utan bonusar
  S.hp=Math.max(0,P.hp);
  if(!extra.noForm){S.form=RULES.formAfter(S.form,won,K().e.dis)}
  // fallen?
@@ -682,7 +692,8 @@ const HANDL={
       if(a.dir==='out'){const v=Math.min(n,S.bank);S.bank-=v;S.gold+=v;return {toast:`Du tog ut ${v} sm.`}}
       return {error:'Okänd bankhandling.'}},
     kneg(S,a,ctx){const n=clamp(Math.floor(+a.rounds||0),0,S.tid);if(!n)return {error:'Du har ingen tid att kneg.'};
-      const rate=.3+S.lvl*.04;S.tid-=n;const g=Math.round(n*rate);S.gold+=g;ctx.g.st('kneg',n);if(S.stats.kneg>5000)ctx.g.ach('kneg5k');if(S.stats.kneg>15000)ctx.g.ach('kneg15k');
+      const rate=.7;S.tid-=n; // rate: samma på alla grader (december 2026)
+     const g=Math.round(n*rate);S.gold+=g;ctx.g.st('kneg',n);if(S.stats.kneg>5000)ctx.g.ach('kneg5k');if(S.stats.kneg>15000)ctx.g.ach('kneg15k');
       return {toast:`Du knegade i ${n} rundor och tjänade ${g} silvermynt.`}},
     haggis(S,a,ctx){if(S.gold<10)return {error:'Du har inte råd.'};if(S.form>=100)return {error:'Din form är redan full.'};
       S.gold-=10;S.form=Math.min(100,S.form+5);ctx.g.st('haggis');if(S.stats.haggis>75)ctx.g.ach('haggis');return {toast:'Du äter en rykande grythaggis.'}},
