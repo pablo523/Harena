@@ -300,7 +300,7 @@ $('#snd').onclick=()=>{DB.sound=!sndOn();persist();sndIcon();if(sndOn()){ac();sf
 
 /* ================= portal ================= */
 const PNAV=[['aktuellt','Aktuellt'],['info','Info'],['community','Community'],['topp','Topplistor'],['spel','Spel'],['profil','Min profil']];
-function portal(p){mode='portal';page=p||page;$('#game').hidden=true;$('#portal').hidden=false;$('#pbanner').innerHTML=bannerArt()+'<div class="lg">Harena</div>';
+function portal(p){mode='portal';temaSet(false);page=p||page;$('#game').hidden=true;$('#portal').hidden=false;$('#pbanner').innerHTML=bannerArt()+'<div class="lg">Harena</div>';
  $('#pnav').innerHTML=PNAV.map(([id,n])=>`<button data-p="${id}" aria-current="${id===page}">${n}</button>`).join('')+`<span class="on"><b>${DB.cur?1:0}</b> online</span>`;
  ({aktuellt:pHome,info:pInfo,community:pComm,topp:pTopp,spel:pSpel,profil:pProf,medlem:pJoin})[page]();if(NET.on)NET.online().then(n=>{const b=$('#pnav .on b');if(b)b.textContent=n}).catch(()=>{});$$('[data-p]').forEach(b=>b.onclick=()=>portal(b.dataset.p));window.scrollTo({top:0})}
 function sideLogin(){return `<div class="side"><h5>Logga in</h5><form class="sbox" id="login"><label for="lu">${NET.on?'E-post:':'Profilnamn:'}</label><input type="${NET.on?'email':'text'}" id="lu" autocomplete="username"><label for="lp">Lösenord:</label><input type="password" id="lp" autocomplete="current-password"><p style="margin:8px 0 4px"><button class="btn">Logga in</button></p><p class="small" style="margin:0" id="lerr"></p></form><div class="bubble bd"><b>Inte medlem?</b><br>Att bli medlem är gratis och enkelt.<br><button class="lnk" data-p="medlem">» Bli medlem nu!</button></div><div style="max-width:190px;margin:20px 0 0 30px">${krax()}</div></div>`}
@@ -372,13 +372,15 @@ const MENU=[['Arenan',[['skola','Gladiatorskolan'],['lagspel','Lagspel'],['slump
 const ME=[['info','Info'],['biografi','Biografi'],['egenskaper','Egenskaper'],['historia','Historia'],['statistik','Statistik'],['utrustning','Utrustning'],['bedrifter','Bedrifter']];
 const POP=location.hash==='#spel';
 function openGame(v){if(POP||!DB.cur)return enterGame(v);sel.start=v;const w=window.open(location.href.split('#')[0]+'#spel','harena_spel','width=1010,height=820,menubar=no,toolbar=no,location=no,status=no,resizable=yes,scrollbars=yes');if(!w)return enterGame(v);try{w.focus()}catch(e){}}
-function enterGame(v){if(!DB.cur)return portal('medlem');mode='game';$('#portal').hidden=true;$('#game').hidden=false;go(S&&!S.dead?v:'skapa')}
+function enterGame(v){if(!DB.cur)return portal('medlem');mode='game';temaSet(temaPref());$('#portal').hidden=true;$('#game').hidden=false;go(S&&!S.dead?v:'skapa')}
 function bindV(scope){$$(scope+' [data-v]').forEach(b=>b.onclick=()=>go(b.dataset.v))}
 function navEv(kinds){if(!S||S.dead)return[];const now=Date.now(),sm=signedMap();return Object.values(sm).filter(e=>e&&kinds.includes(e.kind)&&e.at>now-30*60000).sort((a,b)=>a.at-b.at)}
 function navBadge(id){if(!S||S.dead||!exam())return '';const now=Date.now(),sm=signedMap();const k=id==='batalj'?['daily']:id==='turnering'?['tour','legend']:null;if(!k)return '';const n=events(now).filter(e=>k.includes(e.kind)&&e.at>now&&!sm[e.id]&&S.lvl>=e.lo&&S.lvl<=e.hi).length;return n?` <span class="nbadge">${n}</span>`:''}
 function navSubs(id){if(!S||S.dead)return '';let l=[];if(id==='lagspel'&&S.myTg)l=[`<li class="nsub"><button data-tgo="${S.myTg.id}">Mitt lagspel</button></li>`];
  if(id==='batalj')l=navEv(['daily']).map(e=>`<li class="nsub"><button data-v="batalj">${esc(e.n.replace('Daglig batalj – ',''))} <span class="small">${clock(e.at)}</span></button></li>`);
  if(id==='turnering')l=navEv(['tour','legend']).map(e=>`<li class="nsub"><button data-v="turnering">${esc(e.n)} <span class="small">${clock(e.at)}</span></button></li>`);return l.join('')}
+const temaPref=()=>{try{return localStorage.getItem('harena.tema')!=='klassisk'}catch(e){return true}};
+const temaSet=on=>{document.documentElement.classList.toggle('modern',!!on);try{fit()}catch(e){}};
 function temaByt(){const m=document.documentElement.classList.toggle('modern');try{localStorage.setItem('harena.tema',m?'modern':'klassisk')}catch(e){}fit();chrome()}
 function chrome(){const tt=$('#temaTop');if(tt)tt.onclick=temaByt;setTimeout(()=>{try{hdrIcons()}catch(e){}},0);const items=l=>l.map(([id,n])=>`<li><button data-v="${id}" aria-current="${id===view}">${n}${navBadge(id)}</button></li>${navSubs(id)}`).join('');
  const isLeg=S&&((S.merits&&S.merits.legend&&S.merits.legend.length)||Object.values(S.legTok||{}).some(n=>n>0));

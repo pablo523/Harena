@@ -7,8 +7,8 @@
 <meta name="claude:search" content="Harena är en webbspelsportal i klassisk svensk stil med ett textbaserat gladiatorspel. Du skapar en gladiator med 150 poäng, väljer bland sju raser med åldrande och rasförmågor, går gladiatorskolan, slumpdueller, lagspel, dagliga bataljer, turneringar, bestar och äventyr, handlar hos köpmän och på auktioner, smider i verkstaden och bygger staden. Pergament, tre kolumner. Liknar Arenan och Lanista.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<script>/* Utseende: modernt som standard, klassiskt om spelaren valt det */try{var q=/[?&]tema=(modern|klassisk)/.exec(location.search);if(q)localStorage.setItem('harena.tema',q[1]);if(localStorage.getItem('harena.tema')!=='klassisk')document.documentElement.classList.add('modern')}catch(e){document.documentElement.classList.add('modern')}</script>
-<link rel="stylesheet" href="modern.css?v=1797353115">
+<script>/* Utseende: modernt som standard, klassiskt om spelaren valt det *//* bara inne i spelet; startsidan behåller alltid sitt originalutseende */try{var q=/[?&]tema=(modern|klassisk)/.exec(location.search);if(q)localStorage.setItem('harena.tema',q[1])}catch(e){}</script>
+<link rel="stylesheet" href="modern.css?v=1797354606">
 <style>
 /* VOICE: gammalt svenskt webbspel, tätt och berättande
    IDEA: en sida i en sliten pergamentbok med en vit stridsrapport i mitten
@@ -397,18 +397,18 @@ table.shop2{width:100%;border-collapse:collapse}
 
 <!-- Supabase-klienten 2.45.4 ligger i repot (oförändrad från npm) i stället för på ett externt CDN. -->
 <script src="vendor/supabase/supabase.js?v=2.45.4"></script>
-<script src="bilder.js?v=1797353115"></script>
-<script src="config.js?v=1797353115"></script>
-<script src="net.js?v=1797353115"></script>
-<script src="data.js?v=1797353115"></script>
-<script src="engine.js?v=1797353115"></script>
-<script src="rules.js?v=1797353115"></script>
-<script src="spel.js?v=1797353115"></script>
-<script src="handling.js?v=1797353115"></script>
-<script src="art.js?v=1797353115"></script>
-<script src="figur.js?v=1797353115"></script>
-<script src="portrait.js?v=1797353115"></script>
-<script src="sanitize.js?v=1797353115"></script>
-<script src="game.js?v=1797353115"></script>
+<script src="bilder.js?v=1797354606"></script>
+<script src="config.js?v=1797354606"></script>
+<script src="net.js?v=1797354606"></script>
+<script src="data.js?v=1797354606"></script>
+<script src="engine.js?v=1797354606"></script>
+<script src="rules.js?v=1797354606"></script>
+<script src="spel.js?v=1797354606"></script>
+<script src="handling.js?v=1797354606"></script>
+<script src="art.js?v=1797354606"></script>
+<script src="figur.js?v=1797354606"></script>
+<script src="portrait.js?v=1797354606"></script>
+<script src="sanitize.js?v=1797354606"></script>
+<script src="game.js?v=1797354606"></script>
 </body>
 </html>
