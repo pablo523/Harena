@@ -180,3 +180,5 @@ html.modern .lvwrap .lvstage{height:400px}
 html.modern .lvwrap .report{max-height:none;padding:4px 4px 0 0}
 html.modern .lvwrap .report .rtab{display:block;overflow-x:auto}
 html.modern .lvwrap .lvtop{flex-wrap:wrap}
+html.modern .lvrn .btn{background:var(--raise);color:var(--txt);box-shadow:inset 0 0 0 1px var(--line);min-height:24px;font-size:11px}
+html.modern .lvrn .btn.on,html.modern .lvrn .btn:hover{background:var(--au);color:#1d1307}

@@ -257,9 +257,16 @@ function livePlay(root,ev){
  const prep=el=>{const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);const t=[];let n;while(n=w.nextNode()){t.push([n,n.nodeValue]);n.nodeValue=''}return t};
  // Inledningen (typ, info, lagen) och tabeller visas direkt; själva striden skrivs fram.
  const instant=el=>el.matches('table,.rs,.rtab,.sum,.hd')||!!el.querySelector('table')||(!el.closest('.rcard')&&!el.matches('.ropen,.fin'));
- const finishAll=()=>{clearInterval(timer);LIVEPLAY=false;if(root.isConnected)chrome();cards.forEach(x=>x.style.display='');units.forEach(x=>x.style.display='');if(texts)texts.forEach(([n,v])=>n.nodeValue=v);
+ // En runda i taget: bara den pågående rundan syns. Efteråt kan man bläddra mellan rundorna eller visa allt.
+ const firstCard=cards[0],pre=units.filter(u=>!u.closest('.rcard')&&firstCard&&(u.compareDocumentPosition(firstCard)&Node.DOCUMENT_POSITION_FOLLOWING)),post=units.filter(u=>!u.closest('.rcard')&&!pre.includes(u));let curCard=null;
+ const showRound=k=>{const all=k==='all';cards.forEach((x,j)=>x.style.display=all||j===k?'':'none');pre.forEach(x=>x.style.display=all?'':'none');post.forEach(x=>x.style.display=all||k===cards.length-1?'':'none');
+  $$('[data-lvr]').forEach(b=>b.classList.toggle('on',b.dataset.lvr===String(k)))};
+ const roundNav=k=>{if(!cards.length||$('#lvrn'))return;const nav=document.createElement('div');nav.id='lvrn';nav.className='lvrn';
+  nav.innerHTML=cards.map((x,j)=>{const r=x.querySelector('.rd'),t=r&&/\d/.test(r.textContent)?r.textContent.trim().replace(/^runda/i,'Runda'):'Slut';return `<button class="btn" data-lvr="${j}">${esc(t)}</button>`}).join('')+'<button class="btn" data-lvr="all">Hela rapporten</button>';root.prepend(nav);
+  nav.querySelectorAll('[data-lvr]').forEach(b=>b.onclick=()=>showRound(b.dataset.lvr==='all'?'all':+b.dataset.lvr));showRound(k)};
+ const finishAll=(k)=>{clearInterval(timer);LIVEPLAY=false;if(root.isConnected)chrome();cards.forEach(x=>x.style.display='');units.forEach(x=>x.style.display='');if(texts)texts.forEach(([n,v])=>n.nodeValue=v);roundNav(k==='all'||!cards.length?'all':cards.length-1);
   const end=ev.find(e=>e.t==='end');if(end)F.forEach(f=>{hp[f.i]=end.hp[f.i];bar(f.i);const fg=$('#lvp'+f.i);if(fg)fg.classList.toggle('down',end.hp[f.i]<=0||!!(end.out&&end.out[f.i]))});const b=$('#lvbadge');if(b){b.textContent='AVGJORD';b.classList.add('done')}const p=$('#lvpause');if(p)p.disabled=true};
- const start=()=>{const el=units[u];if(!el)return finishAll();const card=el.parentElement&&el.parentElement.classList.contains('rcard')?el.parentElement:null;if(card)card.style.display='';el.style.display='';
+ const start=()=>{const el=units[u];if(!el)return finishAll(0);const card=el.parentElement&&el.parentElement.classList.contains('rcard')?el.parentElement:null;if(card&&card!==curCard){cards.forEach(x=>{if(x!==card)x.style.display='none'});pre.forEach(x=>x.style.display='none');curCard=card}if(card)card.style.display='';el.style.display='';
   if(el.matches('.rd')){const m=/(\d+)/.exec(el.textContent);if(m){round=+m[1];const r=$('#lvround');if(r){r.textContent='Runda '+round;r.classList.remove('new');void r.offsetWidth;r.classList.add('new')}}}
   texts=instant(el)?null:prep(el);total=texts?texts.reduce((s,[,v])=>s+v.length,0):0;c=0;wait=0;
   el.scrollIntoView({block:'nearest'})};
@@ -268,13 +275,13 @@ function livePlay(root,ev){
   else if(el.closest('.rcard')&&!el.matches('.rd,.rs')){while(ai<acts.length&&acts[ai].r<round)ai++;const e=acts[ai];if(e&&e.r===round&&named(el,e)){ai++;lvAnim(e,F,speed)}}
   if(el.matches('.rs')||el.querySelector('.rs1'))syncRound(round);
   u++;start()};
- const tick=()=>{if(!root.isConnected){LIVEPLAY=false;return clearInterval(timer)}if(paused)return;const el=units[u];if(!el)return finishAll();
+ const tick=()=>{if(!root.isConnected){LIVEPLAY=false;return clearInterval(timer)}if(paused)return;const el=units[u];if(!el)return finishAll(0);
   if(texts&&c<total){c=Math.min(total,c+Math.ceil(7*speed));let left=c;texts.forEach(([n,v])=>{const k=Math.min(v.length,Math.max(0,left));n.nodeValue=v.slice(0,k);left-=v.length});return}
   const big=el.querySelector&&(el.querySelector('.crit')||el.matches('.fin')),pause=texts?Math.round((big?12:el.matches('.rd')?3:5)/speed):0;
   if(wait++<pause)return;texts=null;done1()};
  $('#lvpause').onclick=e=>{paused=!paused;e.target.textContent=paused?'Fortsätt':'Pausa'};
  $$('[data-lvs]').forEach(b=>b.onclick=()=>{speed=+b.dataset.lvs;$$('[data-lvs]').forEach(x=>x.classList.toggle('on',x===b))});
- $('#lvall').onclick=finishAll;
+ $('#lvall').onclick=()=>finishAll('all');
  const off=$('#lvoff');off.onchange=()=>{try{localStorage.setItem('harena.live',off.checked?'0':'1')}catch(e){}};
  start();timer=setInterval(tick,60)}
 function duel(opp,kind,back,extra={}){if(!canFight())return;const P=mkF(S,0,tacOpt());const E=extra.fighter||mkF(opp,1,{give:extra.death?0:.15,tac:opp.tac});

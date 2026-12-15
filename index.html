@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script>/* Utseende: modernt som standard, klassiskt om spelaren valt det *//* bara inne i spelet; startsidan behåller alltid sitt originalutseende */try{var q=/[?&]tema=(modern|klassisk)/.exec(location.search);if(q)localStorage.setItem('harena.tema',q[1])}catch(e){}</script>
-<link rel="stylesheet" href="modern.css?v=1797354606">
+<link rel="stylesheet" href="modern.css?v=1797355677">
 <style>
 /* VOICE: gammalt svenskt webbspel, tätt och berättande
    IDEA: en sida i en sliten pergamentbok med en vit stridsrapport i mitten
@@ -243,6 +243,7 @@ tr.det td{background:#fffbe9!important}
 .lvstage.quake{animation:lvqk calc(var(--ms,700ms)*.7) linear}@keyframes lvqk{0%,100%{transform:none}20%{transform:translate(-6px,3px)}40%{transform:translate(6px,-3px)}60%{transform:translate(-4px,2px)}80%{transform:translate(3px,-1px)}}
 .lvfig.lvhit:not(.hurt):not(.atk):not(.dodge):not(.guard){animation:none}
 @media (prefers-reduced-motion:reduce){.lvfig,.lvpop,.lvstage,.lvbig,.lvround{animation:none!important}}
+.lvrn{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 10px}.lvrn .btn{padding:2px 8px}.lvrn .btn.on{background:#3a2814;color:#fbf7ee}
 .lvsides{display:grid;grid-template-columns:minmax(0,1fr) 40px minmax(0,1fr);gap:8px;align-items:start}.lvvs{text-align:center;font:italic 12px Georgia,serif;color:#6a5a48;padding-top:4px}
 .lvf{margin-bottom:5px}.lvn{display:flex;justify-content:space-between;gap:6px}.lvb{height:9px;background:#e3d8c4;border:1px solid #8a7a5e;margin-top:2px}
 .lvb i{display:block;height:100%;transition:width .4s}.lvb i.p{background:#2d6a2d}.lvb i.e{background:#a8180c}
@@ -397,18 +398,18 @@ table.shop2{width:100%;border-collapse:collapse}
 
 <!-- Supabase-klienten 2.45.4 ligger i repot (oförändrad från npm) i stället för på ett externt CDN. -->
 <script src="vendor/supabase/supabase.js?v=2.45.4"></script>
-<script src="bilder.js?v=1797354606"></script>
-<script src="config.js?v=1797354606"></script>
-<script src="net.js?v=1797354606"></script>
-<script src="data.js?v=1797354606"></script>
-<script src="engine.js?v=1797354606"></script>
-<script src="rules.js?v=1797354606"></script>
-<script src="spel.js?v=1797354606"></script>
-<script src="handling.js?v=1797354606"></script>
-<script src="art.js?v=1797354606"></script>
-<script src="figur.js?v=1797354606"></script>
-<script src="portrait.js?v=1797354606"></script>
-<script src="sanitize.js?v=1797354606"></script>
-<script src="game.js?v=1797354606"></script>
+<script src="bilder.js?v=1797355677"></script>
+<script src="config.js?v=1797355677"></script>
+<script src="net.js?v=1797355677"></script>
+<script src="data.js?v=1797355677"></script>
+<script src="engine.js?v=1797355677"></script>
+<script src="rules.js?v=1797355677"></script>
+<script src="spel.js?v=1797355677"></script>
+<script src="handling.js?v=1797355677"></script>
+<script src="art.js?v=1797355677"></script>
+<script src="figur.js?v=1797355677"></script>
+<script src="portrait.js?v=1797355677"></script>
+<script src="sanitize.js?v=1797355677"></script>
+<script src="game.js?v=1797355677"></script>
 </body>
 </html>
