@@ -210,7 +210,7 @@ function actLocal(kind,args,back,done){const r=HANDL.run(S,kind,args,hctx());if(
 function showReport(rep,back,ev){sfxFight(rep);
  if(ev===undefined){const L=globalThis.LASTEV,st=L&&L[0];if(st&&st.t==='start'&&st.f.every(f=>rep.includes(esc(f.name))))ev=L}
  const hasEv=!!(ev&&ev.length&&ev[0].t==='start'),live=ev!==false&&liveOn();if(!hasEv)ev=null;
- render(P(`${live?liveHead(ev?ev[0].f:[]):''}<div class="report" id="rep">${cleanReport(rep)}</div><div class="row" style="margin-top:12px"><button class="btn" id="back">Tillbaka</button>${S.pts?'<button class="btn" data-v="poang">Fördela poäng</button>':''}</div>`,'Stridsrapport'));chrome();$('#back').onclick=()=>go(back);
+ render(P(`<div class="${live&&ev?'lvwrap':''}">${live?liveHead(ev?ev[0].f:[]):''}<div class="report" id="rep">${cleanReport(rep)}</div></div><div class="row" style="margin-top:12px"><button class="btn" id="back">Tillbaka</button>${S.pts?'<button class="btn" data-v="poang">Fördela poäng</button>':''}</div>`,'Stridsrapport'));chrome();$('#back').onclick=()=>go(back);
  if(live)livePlay($('#rep'),ev)}
 let LIVEPLAY=false; // en stridsrapport spelas upp just nu
 const liveOn=()=>{try{return localStorage.getItem('harena.live')!=='0'}catch(e){return true}};
@@ -223,16 +223,16 @@ function livePic(f){const mine=S&&f.name===S.name&&f.race===S.race;
 function liveHead(F){
  // 2,5D-arena: deltagarna står på arenagolvet och rör sig efter stridens händelser. Texten skrivs fram under.
  const fig=f=>{const n=F.filter(x=>x.side===f.side),k=n.indexOf(f),c=n.length,dir=f.side?-1:1;
-  const x=f.side?76+(k-(c-1)/2)*-9+(c>1?(k%2?4:-4):0):24+(k-(c-1)/2)*9+(c>1?(k%2?-4:4):0),y=c>1?(k%2?6:30):18,sc=c>1?(k%2?.78:.9):1;
-  return `<div class="lvfig s${f.side}" id="lvp${f.i}" style="left:${x}%;bottom:${y}px;--dir:${dir};--sc:${sc};z-index:${50-y}"><div class="lvf lvtag"><div class="lvn"><b>${esc(f.name)}</b><span id="lvk${f.i}">${f.hp}/${f.max} KP</span></div><div class="lvb"><i id="lvh${f.i}" class="${f.side?'e':'p'}" style="width:${Math.round(f.hp/f.max*100)}%"></i></div></div><div class="lvcard">${livePic(f)}</div><div class="lvbase"></div><div class="lvfx"></div></div>`};
- return `<div class="lvhead" id="lvhead">${F.length?`<div class="lvstage" id="lvstage"><div class="lvfloor"></div><div class="lvround" id="lvround">Striden börjar</div><div class="lvbig" id="lvbig"></div>${F.map(fig).join('')}</div>`:''}<div class="lvtop"><span class="lvlive" id="lvbadge">● DIREKT</span>${F.length?'':'<span id="lvround">Striden börjar</span>'}<span class="lvsp"></span>
+  const x=f.side?66+(k-(c-1)/2)*-9:34+(k-(c-1)/2)*9,y=c>1?(k%2?132:82):104,sc=c>1?(k%2?.72:.86):1;
+  return `<div class="lvfig s${f.side}" id="lvp${f.i}" style="left:${x}%;bottom:${y}px;--dir:${dir};--sc:${sc};z-index:${200-y}"><div class="lvf lvtag"><div class="lvn"><b>${esc(f.name)}</b><span id="lvk${f.i}">${f.hp}/${f.max} KP</span></div><div class="lvb"><i id="lvh${f.i}" class="${f.side?'e':'p'}" style="width:${Math.round(f.hp/f.max*100)}%"></i></div></div><div class="lvcard">${typeof lvFigure==='function'?lvFigure(f):livePic(f)}</div><div class="lvbase"></div><div class="lvfx"></div></div>`};
+ return `<div class="lvhead" id="lvhead">${F.length?`<div class="lvstage" id="lvstage"><div class="lvsky"></div><div class="lvfloor"><i></i></div><div class="lvround" id="lvround">Striden börjar</div><div class="lvbig" id="lvbig"></div>${F.map(fig).join('')}</div>`:''}<div class="lvtop"><span class="lvlive" id="lvbadge">● DIREKT</span>${F.length?'':'<span id="lvround">Striden börjar</span>'}<span class="lvsp"></span>
   <button class="btn" id="lvpause">Pausa</button>${[1,2,4].map(v=>`<button class="btn${v===1?' on':''}" data-lvs="${v}">${v}×</button>`).join('')}<button class="btn" id="lvall">Visa allt</button>
   <label class="small" title="Gäller nästa stridsrapport"><input type="checkbox" id="lvoff"> Visa alltid hela rapporten direkt</label></div></div>`}
 // Animationer på arenan. a = anfallare, d = försvarare (index i F), t = händelsetyp.
 function lvAnim(e,F,speed){const st=$('#lvstage');if(!st)return;const A=e.a!=null?$('#lvp'+e.a):null,D=e.d!=null?$('#lvp'+e.d):null,ms=Math.round(700/speed);
  const play=(el,cls)=>{if(!el)return;el.style.setProperty('--ms',ms+'ms');el.classList.remove(cls);void el.offsetWidth;el.classList.add(cls);setTimeout(()=>el.classList.remove(cls),ms+40)};
  const pop=(el,txt,cls)=>{if(!el)return;const fx=el.querySelector('.lvfx'),s=document.createElement('span');s.className='lvpop '+cls;s.textContent=txt;s.style.setProperty('--ms',Math.round(1100/speed)+'ms');fx.appendChild(s);setTimeout(()=>s.remove(),Math.round(1150/speed))};
- if(A&&A!==D)play(A,'atk');
+ if(A&&D&&A!==D)A.style.setProperty('--reach',Math.max(30,Math.abs(D.offsetLeft-A.offsetLeft)-85)+'px');if(A&&A!==D)play(A,'atk');
  const later=f=>setTimeout(f,Math.round(ms*.35));
  if(e.t==='hit'||e.t==='pet'){later(()=>{play(D,'hurt');pop(D,'−'+e.dmg,e.crit?'crit':'dmg');if(e.crit){play(st,'quake');const b=$('#lvbig');if(b){b.textContent='Perfekt träff!';play(b,'show')}}if(e.hp!=null&&e.hp<=0&&D)D.classList.add('down')})}
  else if(e.t==='miss')later(()=>pop(D,'Miss','miss'));

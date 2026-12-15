@@ -171,3 +171,12 @@ html.modern .lvb{background:#0f0b08;border:0;border-radius:4px;overflow:hidden;h
 html.modern .lvb i.p{background:linear-gradient(90deg,#3f8a4a,#6fcf7c)}html.modern .lvb i.e{background:linear-gradient(90deg,#a8261a,#ff6a5a)}
 html.modern .lvvs{color:var(--mu)}
 html.modern .lvstage{margin:0 0 8px}
+/* stridsrapport: arenan till vänster, texten bredvid */
+html.modern .layout:has(.lvwrap){grid-template-columns:196px minmax(0,1fr)}
+html.modern .layout:has(.lvwrap) .me{display:none}
+html.modern .lvwrap{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;align-items:start}
+html.modern .lvwrap .lvhead{position:sticky;top:8px;margin:0}
+html.modern .lvwrap .lvstage{height:400px}
+html.modern .lvwrap .report{max-height:none;padding:4px 4px 0 0}
+html.modern .lvwrap .report .rtab{display:block;overflow-x:auto}
+html.modern .lvwrap .lvtop{flex-wrap:wrap}
