@@ -13,7 +13,7 @@ let T=1797000000000;Date.now=()=>T;window.__clock=ms=>{T+=ms};})()</script>'''
 def page(name, files):
     html = open(os.path.join(ROOT, 'index.html'), encoding='utf8').read()
     html = re.sub(r'<script src="vendor/supabase/[^"]*"></script>\n?', '', html)
-    html = html.replace('<head>', '<head>' + SEED, 1)
+    html = html.replace('<head>', '<head>' + SEED + "<script>try{localStorage.setItem('harena.utseende','pergament')}catch(e){}</script>", 1)  # reglerna jämförs utan 3D-scenen
     for src, path in files.items():
         js = open(path, encoding='utf8').read()
         if src == 'game.js':

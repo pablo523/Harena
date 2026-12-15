@@ -3,7 +3,7 @@
    Funktionerna efterliknar databasfunktionerna i supabase/migrations/000_init.sql
    i de delar klienten är beroende av (version, konflikt, ignorerade fält). */
 // Testerna läser rapporten direkt: stäng av uppspelningen (utom där window.__LIVE är satt).
-try{const _cl=localStorage.clear.bind(localStorage);const off=()=>{if(!window.__LIVE)localStorage.setItem('harena.live','0');else localStorage.setItem('harena.utseende','modern')};off();localStorage.clear=()=>{_cl();off()}}catch(e){}
+try{const _cl=localStorage.clear.bind(localStorage);const off=()=>{if(!window.__LIVE){localStorage.setItem('harena.live','0');if(!localStorage.getItem('harena.utseende'))localStorage.setItem('harena.utseende','pergament')}else if(!localStorage.getItem('harena.utseende'))localStorage.setItem('harena.utseende','modern')};off();localStorage.clear=()=>{_cl();off()}}catch(e){}
 
 (function(){
   const KEY='__mockdb';
