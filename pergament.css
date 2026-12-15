@@ -1,0 +1,105 @@
+/* Pergament-utseendet (html.perg), efter skissen "E · Rent pergament".
+   Bara utseende: inga regler, ingen logik. Bygger på det klassiska utseendet. */
+html.perg{--ink:#2a1c0c;--mute:#6a5236;--link:#7a1c10;--red:#8a1a0e;--blue:#2f4a7a;--gold:#7a5000;--tan:#e6d6b0;--seal:#8a1a0e}
+html.perg,html.perg body,html.perg body.pop,html.perg:has(body.pop){background:#cbb48a url(tex/pergament.jpg) 0 0/512px}
+html.perg body{color:var(--ink)}
+html.perg #game{width:1100px}
+html.perg body.pop #game{width:1100px}
+html.perg #game *{font-family:"EB Garamond",Garamond,Georgia,serif}
+
+/* ---------- skal ---------- */
+html.perg #game .gframe,html.perg #game .gframe.parch{background:#d6c29a url(tex/pergament.jpg) 0 0/512px;border:0;box-shadow:inset 0 0 140px rgba(90,55,20,.45),0 10px 40px rgba(40,20,5,.35)}
+html.perg .ghead{height:86px;padding:16px 36px 0;background:transparent;border-bottom:2px solid #3a2814;box-shadow:0 3px 0 -1px #d6c29a,0 4px 0 -1px #3a2814}
+html.perg .ghead .lg{color:var(--ink);text-shadow:none}
+html.perg .ghead .lg small{font:600 13px Cinzel,serif;letter-spacing:4px;color:#5a4630}
+html.perg .ghead .lg b{font:700 34px/1 Cinzel,serif;letter-spacing:6px}
+html.perg .rumor{height:34px;padding:0 36px;margin-top:4px;background:transparent;border:0;border-bottom:1px solid rgba(58,40,20,.35);font:italic 16px "EB Garamond",serif;color:var(--ink)}
+html.perg .rumor span#rumor::before{content:"Rykte på torget: ";font-style:normal;font-weight:700}
+html.perg .rumor button{color:#3a2814;opacity:.85}
+html.perg .rumor button.temab{font:600 14px "EB Garamond",serif;color:#7a1c10}
+
+html.perg .layout{grid-template-columns:190px minmax(0,1fr) 250px;gap:26px;padding:22px 30px 30px}
+html.perg .nav,html.perg .me{border:0;background:transparent;box-shadow:none;padding:0}
+html.perg .nav h3{font:400 15px "IM Fell English SC",serif;letter-spacing:2px;color:var(--ink);text-shadow:none;margin:16px 0 6px;font-variant:normal}
+html.perg .nav h3:first-child{margin-top:0}
+html.perg .nav li button{padding:7px 12px 7px 14px;margin:0 0 4px;font:600 16px/1.2 "EB Garamond",serif;color:#3a2814;background:rgba(255,248,230,.28);border-left:3px solid transparent}
+html.perg .nav li button::before{display:none}
+html.perg .nav li button:hover{background:rgba(255,248,230,.6);color:#1e140a;text-decoration:none}
+html.perg .nav li button[aria-current=true]{border-left-color:var(--seal);background:rgba(255,248,230,.75);font-weight:700}
+html.perg .nav li.nsub button{padding-left:26px;font-size:14px;font-weight:500;background:transparent}
+html.perg .nav li.nsub button::before{display:inline;content:"└";color:#8a7450;margin-right:3px}
+html.perg .nbadge{background:var(--seal);color:#fbe9c8}
+html.perg .tema{border-top:1px solid rgba(58,40,20,.35)}
+html.perg .tema .lnk{font:italic 14px "EB Garamond";color:#5a4630}
+
+/* sidopanelen som ett fasttejpat gladiatorbrev */
+html.perg .me{position:relative;align-self:start;transform:rotate(1deg);background:#efe2c2 url(tex/pergament.jpg) 120px 40px/512px;border:1px solid #8a7450;box-shadow:4px 6px 14px rgba(60,35,10,.4);padding:16px 16px 14px}
+html.perg .me::before{content:"";position:absolute;top:-10px;left:50%;width:70px;height:22px;margin-left:-35px;background:rgba(220,200,150,.8);transform:rotate(-3deg);box-shadow:0 1px 2px rgba(0,0,0,.2)}
+html.perg .me h3{font:400 15px "IM Fell English SC",serif;letter-spacing:2px;text-align:center;color:var(--ink);margin:0 0 6px;text-shadow:none;font-variant:normal}
+html.perg .me .portrait{border:1px solid #3a2814;outline:0;background:transparent;margin:4px 8px 10px}
+html.perg .me .portrait svg,html.perg .me .portrait img{mix-blend-mode:multiply}
+html.perg .me dl{font-size:15px;line-height:21px;gap:0 8px}
+html.perg .me dt{font-weight:500}html.perg .me dd{text-align:right;font-weight:700}
+html.perg .me dt.nm{display:none}html.perg .me dd.nm{text-align:center;font:700 22px Cinzel,serif;margin:0 0 6px}
+html.perg .me ul{margin-left:0}
+html.perg .me li button{padding:3px 0;font:600 15px "EB Garamond",serif;color:#3a2814}
+html.perg .me li button::before{content:"❧";width:auto;height:auto;border:0;background:none;color:#7a1c10;margin-right:4px}
+html.perg .me li button:hover{color:#7a1c10;text-decoration:none}
+html.perg .me .lvbox{background:rgba(255,250,235,.5);border:1.5px solid var(--seal);box-shadow:none;border-radius:2px;animation:none}
+
+/* ---------- innehåll ---------- */
+html.perg .panel{background:transparent;border:0;box-shadow:none;padding:0;min-height:600px;font-size:16px;line-height:1.5;color:var(--ink)}
+html.perg #game .panel h2{font:700 28px Cinzel,serif;letter-spacing:1px;text-transform:none;color:var(--ink);margin:0 0 14px;padding-bottom:6px;border-bottom:1px solid #3a2814}
+html.perg .panel h4,html.perg #main h4.lh,html.perg .lh,html.perg .sh,html.perg .nh{font:400 17px "IM Fell English SC",serif;letter-spacing:1px;color:var(--ink);text-transform:none}
+html.perg .small{font-size:13px;color:var(--mute)}
+html.perg .lnk,html.perg #game a{color:var(--link);font-weight:600;font-size:inherit}
+html.perg .back{color:var(--ink)}
+
+html.perg .btn{min-height:30px;padding:4px 18px;border:0;border-radius:999px;background:radial-gradient(circle at 35% 30%,#c8402a,#8a1a0e 70%);color:#fbe9c8;font:700 15px "EB Garamond",serif;letter-spacing:.5px;box-shadow:0 2px 0 #5a0e06,0 4px 10px rgba(60,20,5,.3)}
+html.perg .btn:hover{background:radial-gradient(circle at 35% 30%,#d8503a,#9a2214 70%);color:#fff}
+html.perg .btn:disabled{opacity:.4}
+html.perg .pm,html.perg .q,html.perg .qi{background:rgba(255,250,235,.6);border:1px solid #3a2814;color:var(--ink);border-radius:3px}
+html.perg .q,html.perg .qi{border-radius:50%}
+html.perg select,html.perg input[type=text],html.perg input[type=password],html.perg input[type=number],html.perg input[type=search],html.perg input[type=email],html.perg textarea{height:28px;border:1px solid #3a2814;border-radius:2px;background:rgba(255,250,235,.55);color:var(--ink);font-size:15px;padding:1px 6px}
+html.perg textarea{height:auto}
+html.perg input[type=checkbox],html.perg input[type=radio]{accent-color:#8a1a0e}
+
+html.perg table.t th{border-bottom:1.5px solid #3a2814;font-size:14px}
+html.perg table.t td{border-bottom:1px dotted #3a2814}
+html.perg .tablinks{gap:4px 16px;margin:0 0 14px}
+html.perg .tablinks button{font:600 16px "EB Garamond",serif;color:var(--link)}
+html.perg .tablinks button::before{display:none}
+html.perg .tablinks button[aria-current=true]{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+
+/* bläckrutor i stället för vita och färgade lådor */
+html.perg .sbox,html.perg .fbox,html.perg .cbox,html.perg .hhead,html.perg .cpts,html.perg .linfo,html.perg .nstrip,html.perg .stile,html.perg .srec,html.perg .cbio,html.perg .bm,html.perg .merits details,html.perg .warn,html.perg .stall,html.perg .stallhd,html.perg .ledger,html.perg .sbody,html.perg .cbody,html.perg .hrow,html.perg .sgrp{background:rgba(255,250,235,.3);border:1.5px solid #3a2814;border-radius:2px;box-shadow:3px 3px 0 rgba(58,40,20,.22)}
+html.perg .stall:hover{background:rgba(255,250,235,.55)}
+html.perg .warn{color:#6a2a00}
+html.perg .lside,html.perg .sgh,html.perg .ctbl th,html.perg .lt th,html.perg .cpt tr.gh td{background:rgba(255,250,235,.4)!important}
+html.perg table.shop{background:none}html.perg table.shop2 tr.it:hover td{background:rgba(255,250,235,.45)}
+html.perg .stab,html.perg .ctab,html.perg .stab2{background:rgba(255,250,235,.25);border-color:#3a2814;color:#3a2814;font-size:13px}
+html.perg .stab.on,html.perg .ctab.on,html.perg .stab2.on{background:rgba(255,250,235,.6)}
+html.perg .pill{background:rgba(255,250,235,.4);border-color:#3a2814;color:var(--ink)}
+html.perg .pill.on{background:#3a2814;color:#efe2c2}
+html.perg .pimg .uimg,html.perg .lart .uimg,html.perg .art .uimg{border:1px solid #3a2814;filter:sepia(.35)}
+html.perg [style*="background:#f3e8cc"]{background:rgba(255,250,235,.6)!important}
+html.perg #toast{background:#efe2c2;border:1.5px solid #3a2814;color:var(--ink);font-family:"EB Garamond",serif;font-size:15px}
+html.perg .icard{background:#efe2c2 url(tex/pergament.jpg) 0 0/512px;border:1.5px solid #3a2814;box-shadow:4px 6px 20px rgba(40,20,5,.5)}
+
+/* ---------- stridsrapporten: originaltexten i bläck ---------- */
+html.perg .report{font-size:16px;line-height:1.55;color:var(--ink)}
+html.perg .report .hd,html.perg .report .ropen{font-size:16px}
+html.perg .report .rcard{border-bottom:0;padding:0 0 6px;margin:0 0 14px}
+html.perg .report .rcard .rd{text-decoration:none;font:700 15px Cinzel,serif;letter-spacing:3px;text-transform:uppercase;margin:0 0 6px;display:flex;align-items:center;gap:10px}
+html.perg .report .rcard .rd::after{content:"";flex:1;height:1px;background:#3a2814;opacity:.5}
+html.perg .report .p{color:#2f5a1a}html.perg .report .e{color:#8a1a0e}
+html.perg .report .dmg{color:var(--ink)}
+html.perg .report .arm{color:#7a6a52;font-size:13px}
+html.perg .report .crit{background:none;color:#8a1a0e;border:1.5px solid #8a1a0e;font:700 13px Cinzel,serif;letter-spacing:2px;padding:0 6px;border-radius:2px}
+html.perg .report .finb{color:#8a1a0e}
+html.perg .report .rs,html.perg .report .sum{font-size:13px;color:#5a4630}
+html.perg .report .rs1{font-size:14px}
+html.perg .report .rtab{font-size:13px}
+html.perg .report .rtab th{background:rgba(255,250,235,.4);border-bottom:1.5px solid #3a2814}
+html.perg .report .rtab td{border-bottom:1px dotted #3a2814}
+html.perg .report .fin b{font:700 18px Cinzel,serif}
