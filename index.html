@@ -7,8 +7,8 @@
 <meta name="claude:search" content="Harena är en webbspelsportal i klassisk svensk stil med ett textbaserat gladiatorspel. Du skapar en gladiator med 150 poäng, väljer bland sju raser med åldrande och rasförmågor, går gladiatorskolan, slumpdueller, lagspel, dagliga bataljer, turneringar, bestar och äventyr, handlar hos köpmän och på auktioner, smider i verkstaden och bygger staden. Pergament, tre kolumner. Liknar Arenan och Lanista.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<script>/* Utseende: modernt som standard, klassiskt om spelaren valt det */try{if(localStorage.getItem('harena.tema')!=='klassisk')document.documentElement.classList.add('modern')}catch(e){document.documentElement.classList.add('modern')}</script>
-<link rel="stylesheet" href="modern.css?v=1797352894">
+<script>/* Utseende: modernt som standard, klassiskt om spelaren valt det */try{var q=/[?&]tema=(modern|klassisk)/.exec(location.search);if(q)localStorage.setItem('harena.tema',q[1]);if(localStorage.getItem('harena.tema')!=='klassisk')document.documentElement.classList.add('modern')}catch(e){document.documentElement.classList.add('modern')}</script>
+<link rel="stylesheet" href="modern.css?v=1797353000">
 <style>
 /* VOICE: gammalt svenskt webbspel, tätt och berättande
    IDEA: en sida i en sliten pergamentbok med en vit stridsrapport i mitten
@@ -362,6 +362,7 @@ table.shop2{width:100%;border-collapse:collapse}
 .nbadge{display:inline-block;min-width:14px;padding:0 4px;margin-left:4px;border-radius:7px;background:#8a6a3a;color:#fff;font-size:9px;line-height:13px;text-align:center}
 #toast{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:#fffbe8;color:#000;border:1px solid #6a5a44;padding:6px 14px;font-size:12px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:40;box-shadow:0 2px 8px #0005}
 #toast.on{opacity:1}
+.rumor button.temab{width:auto;padding:0 8px;font:bold 11px Verdana,sans-serif;white-space:nowrap;opacity:1}
 .mebars{display:none}.tema{margin:12px 0 0;padding-top:6px;border-top:1px solid #b9a37a}
 </style>
 </head>
@@ -381,7 +382,7 @@ table.shop2{width:100%;border-collapse:collapse}
 <div id="game" hidden>
 <div class="gframe parch">
 <header class="ghead"><div class="lg"><small>Harena</small><b>Gladiator</b></div></header>
-<div class="rumor"><span id="rumor"></span><button id="toPortal" title="Utmaningar" aria-label="Utmaningar"><svg viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg></button><button id="snd" title="Ljud av/på" aria-label="Ljud av/på"></button><button id="toTop" title="Turneringar" aria-label="Turneringar"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M3 18V8l4 4 5-7 5 7 4-4v10z" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>
+<div class="rumor"><span id="rumor"></span><button id="temaTop" class="temab" title="Byt utseende" aria-label="Byt utseende">◐ Utseende</button><button id="toPortal" title="Utmaningar" aria-label="Utmaningar"><svg viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg></button><button id="snd" title="Ljud av/på" aria-label="Ljud av/på"></button><button id="toTop" title="Turneringar" aria-label="Turneringar"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M3 18V8l4 4 5-7 5 7 4-4v10z" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>
 <div class="mbar"><button class="ham" id="ham" aria-label="Öppna menyn" aria-expanded="false">☰</button><div class="ttl">HARENA<small id="mrank"></small></div><div class="row" style="gap:8px;flex-wrap:nowrap"><div class="st" id="mst"></div><button class="pic" id="mpic" aria-label="Min gladiator"></button></div></div>
 <div class="layout">
 <nav class="nav parch" id="nav" aria-label="Spelmeny"></nav>
@@ -396,18 +397,18 @@ table.shop2{width:100%;border-collapse:collapse}
 
 <!-- Supabase-klienten 2.45.4 ligger i repot (oförändrad från npm) i stället för på ett externt CDN. -->
 <script src="vendor/supabase/supabase.js?v=2.45.4"></script>
-<script src="bilder.js?v=1797352894"></script>
-<script src="config.js?v=1797352894"></script>
-<script src="net.js?v=1797352894"></script>
-<script src="data.js?v=1797352894"></script>
-<script src="engine.js?v=1797352894"></script>
-<script src="rules.js?v=1797352894"></script>
-<script src="spel.js?v=1797352894"></script>
-<script src="handling.js?v=1797352894"></script>
-<script src="art.js?v=1797352894"></script>
-<script src="figur.js?v=1797352894"></script>
-<script src="portrait.js?v=1797352894"></script>
-<script src="sanitize.js?v=1797352894"></script>
-<script src="game.js?v=1797352894"></script>
+<script src="bilder.js?v=1797353000"></script>
+<script src="config.js?v=1797353000"></script>
+<script src="net.js?v=1797353000"></script>
+<script src="data.js?v=1797353000"></script>
+<script src="engine.js?v=1797353000"></script>
+<script src="rules.js?v=1797353000"></script>
+<script src="spel.js?v=1797353000"></script>
+<script src="handling.js?v=1797353000"></script>
+<script src="art.js?v=1797353000"></script>
+<script src="figur.js?v=1797353000"></script>
+<script src="portrait.js?v=1797353000"></script>
+<script src="sanitize.js?v=1797353000"></script>
+<script src="game.js?v=1797353000"></script>
 </body>
 </html>
