@@ -210,7 +210,9 @@ function actLocal(kind,args,back,done){const r=HANDL.run(S,kind,args,hctx());if(
 function showReport(rep,back,ev){sfxFight(rep);
  if(ev===undefined){const L=globalThis.LASTEV,st=L&&L[0];if(st&&st.t==='start'&&st.f.every(f=>rep.includes(esc(f.name))))ev=L}
  const hasEv=!!(ev&&ev.length&&ev[0].t==='start'),live=ev!==false&&liveOn();if(!hasEv)ev=null;
- render(P(`<div class="${live&&ev?'lvwrap':''}">${live?liveHead(ev?ev[0].f:[]):''}<div class="report" id="rep">${cleanReport(rep)}</div></div><div class="row" style="margin-top:12px"><button class="btn" id="back">Tillbaka</button>${S.pts?'<button class="btn" data-v="poang">Fördela poäng</button>':''}</div>`,'Stridsrapport'));chrome();$('#back').onclick=()=>go(back);
+ const why=ev===false?'':!liveOn()?`<div class="warn">Uppspelningen med arenan är avstängd (du har kryssat i "Visa alltid hela rapporten direkt"). <button class="lnk" id="lvon">Slå på arenan igen</button></div>`:!hasEv?`<div class="warn">Arenan kan inte visas för den här striden: servern skickade inte stridens händelser. Servern behöver den senaste versionen av fight-funktionen (index.ts) inklistrad i Supabase.</div>`:'';
+ render(P(`${why}<div class="${live&&ev?'lvwrap':''}">${live?liveHead(ev?ev[0].f:[]):''}<div class="report" id="rep">${cleanReport(rep)}</div></div><div class="row" style="margin-top:12px"><button class="btn" id="back">Tillbaka</button>${S.pts?'<button class="btn" data-v="poang">Fördela poäng</button>':''}</div>`,'Stridsrapport'));chrome();$('#back').onclick=()=>go(back);
+ const lo=$('#lvon');if(lo)lo.onclick=()=>{try{localStorage.setItem('harena.live','1')}catch(e){}lo.closest('.warn').textContent='Arenan är påslagen igen och visas från nästa strid.'};
  if(live)livePlay($('#rep'),ev)}
 let LIVEPLAY=false; // en stridsrapport spelas upp just nu
 const liveOn=()=>{try{return localStorage.getItem('harena.live')!=='0'}catch(e){return true}};
