@@ -220,12 +220,26 @@ function livePic(f){const mine=S&&f.name===S.name&&f.race===S.race;
  const sl=String(f.name).toLowerCase().replace(/[åä]/g,'a').replace(/ö/g,'o').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
  const b=BEASTS.find(x=>x.n===f.name),art=typeof beastPic==='function'?beastPic(f.name,b?b.look:'cat'):'';
  return `<img src="bilder/${sl}.png" alt="${esc(f.name)}" onerror="var t=this.nextElementSibling;if(t)this.replaceWith(t.content.cloneNode(true))"><template>${art}</template>`}
-function liveHead(F){const side=n=>F.filter(f=>f.side===n).map(f=>`<div class="lvf"><div class="lvn"><b>${esc(f.name)}</b><span id="lvk${f.i}">${f.hp}/${f.max} KP</span></div><div class="lvb"><i id="lvh${f.i}" class="${n?'e':'p'}" style="width:${Math.round(f.hp/f.max*100)}%"></i></div></div>`).join('');
- const pics=n=>F.filter(f=>f.side===n).slice(0,3).map(f=>`<div class="lvpic${F.filter(x=>x.side===n).length>1?' sm':''}" id="lvp${f.i}">${livePic(f)}</div>`).join('');
- return `<div class="lvhead" id="lvhead">${F.length?`<div class="lvarena"><div class="lvpics">${pics(0)}</div><div class="lvmid"><span id="lvround">Striden börjar</span></div><div class="lvpics r">${pics(1)}</div></div>`:''}<div class="lvtop"><span class="lvlive" id="lvbadge">● DIREKT</span>${F.length?'':'<span id="lvround">Striden börjar</span>'}<span class="lvsp"></span>
+function liveHead(F){
+ // 2,5D-arena: deltagarna står på arenagolvet och rör sig efter stridens händelser. Texten skrivs fram under.
+ const fig=f=>{const n=F.filter(x=>x.side===f.side),k=n.indexOf(f),c=n.length,dir=f.side?-1:1;
+  const x=f.side?76+(k-(c-1)/2)*-9+(c>1?(k%2?4:-4):0):24+(k-(c-1)/2)*9+(c>1?(k%2?-4:4):0),y=c>1?(k%2?6:30):18,sc=c>1?(k%2?.78:.9):1;
+  return `<div class="lvfig s${f.side}" id="lvp${f.i}" style="left:${x}%;bottom:${y}px;--dir:${dir};--sc:${sc};z-index:${50-y}"><div class="lvf lvtag"><div class="lvn"><b>${esc(f.name)}</b><span id="lvk${f.i}">${f.hp}/${f.max} KP</span></div><div class="lvb"><i id="lvh${f.i}" class="${f.side?'e':'p'}" style="width:${Math.round(f.hp/f.max*100)}%"></i></div></div><div class="lvcard">${livePic(f)}</div><div class="lvbase"></div><div class="lvfx"></div></div>`};
+ return `<div class="lvhead" id="lvhead">${F.length?`<div class="lvstage" id="lvstage"><div class="lvfloor"></div><div class="lvround" id="lvround">Striden börjar</div><div class="lvbig" id="lvbig"></div>${F.map(fig).join('')}</div>`:''}<div class="lvtop"><span class="lvlive" id="lvbadge">● DIREKT</span>${F.length?'':'<span id="lvround">Striden börjar</span>'}<span class="lvsp"></span>
   <button class="btn" id="lvpause">Pausa</button>${[1,2,4].map(v=>`<button class="btn${v===1?' on':''}" data-lvs="${v}">${v}×</button>`).join('')}<button class="btn" id="lvall">Visa allt</button>
-  <label class="small" title="Gäller nästa stridsrapport"><input type="checkbox" id="lvoff"> Visa alltid hela rapporten direkt</label></div>
-  ${F.length?`<div class="lvsides"><div>${side(0)}</div><div class="lvvs">mot</div><div>${side(1)}</div></div>`:''}</div>`}
+  <label class="small" title="Gäller nästa stridsrapport"><input type="checkbox" id="lvoff"> Visa alltid hela rapporten direkt</label></div></div>`}
+// Animationer på arenan. a = anfallare, d = försvarare (index i F), t = händelsetyp.
+function lvAnim(e,F,speed){const st=$('#lvstage');if(!st)return;const A=e.a!=null?$('#lvp'+e.a):null,D=e.d!=null?$('#lvp'+e.d):null,ms=Math.round(700/speed);
+ const play=(el,cls)=>{if(!el)return;el.style.setProperty('--ms',ms+'ms');el.classList.remove(cls);void el.offsetWidth;el.classList.add(cls);setTimeout(()=>el.classList.remove(cls),ms+40)};
+ const pop=(el,txt,cls)=>{if(!el)return;const fx=el.querySelector('.lvfx'),s=document.createElement('span');s.className='lvpop '+cls;s.textContent=txt;s.style.setProperty('--ms',Math.round(1100/speed)+'ms');fx.appendChild(s);setTimeout(()=>s.remove(),Math.round(1150/speed))};
+ if(A&&A!==D)play(A,'atk');
+ const later=f=>setTimeout(f,Math.round(ms*.35));
+ if(e.t==='hit'||e.t==='pet'){later(()=>{play(D,'hurt');pop(D,'−'+e.dmg,e.crit?'crit':'dmg');if(e.crit){play(st,'quake');const b=$('#lvbig');if(b){b.textContent='Perfekt träff!';play(b,'show')}}if(e.hp!=null&&e.hp<=0&&D)D.classList.add('down')})}
+ else if(e.t==='miss')later(()=>pop(D,'Miss','miss'));
+ else if(e.t==='dodge')later(()=>{play(D,'dodge');pop(D,'Undviker','miss')});
+ else if(e.t==='block')later(()=>{play(D,'guard');pop(D,'Block','guard')});
+ else if(e.t==='parry')later(()=>{play(D,'guard');pop(D,'Parerar','guard')});
+ else if(e.t==='fumble')later(()=>{play(A,'hurt');pop(A,'Fumlar','miss')})}
 function livePlay(root,ev){
  // Enheter: varje stycke i varje runda, och övriga block. Allt döljs och visas sedan i tur och ordning.
  const units=[];[...root.children].forEach(el=>{if(el.classList.contains('rcard'))[...el.children].forEach(c=>units.push(c));else units.push(el)});
@@ -233,6 +247,7 @@ function livePlay(root,ev){
  ev=ev||[{t:'start',f:[]}];const F=ev[0].f,hp={},mx={};F.forEach(f=>{hp[f.i]=f.hp;mx[f.i]=f.max});
  LIVEPLAY=true;const sk=$('#sidekp');if(sk)sk.textContent='…';const kb=$('#mekp');if(kb)kb.hidden=true; // visa inte utgången i sidopanelen innan striden är slut
  const hits=ev.filter(e=>(e.t==='hit'||e.t==='pet')&&e.dmg>0&&e.hp!=null);let hi=0,round=0;
+ const acts=ev.filter(e=>['miss','dodge','block','parry','fumble'].includes(e.t));let ai=0;const named=(el,e)=>{const t=el.textContent||'';return [e.a,e.d].some(i=>F[i]&&F[i].name&&(t.includes(F[i].name)||t.includes(String(F[i].name).split(' ')[0])))};
  const bar=i=>{const b=$('#lvh'+i),k=$('#lvk'+i);if(b)b.style.width=Math.max(0,Math.round(hp[i]/mx[i]*100))+'%';if(k)k.textContent=`${Math.max(0,Math.round(hp[i]))}/${mx[i]} KP`};
  const shake=i=>{const b=$('#lvh'+i);[b&&b.closest('.lvf'),$('#lvp'+i)].forEach(box=>{if(box){box.classList.remove('lvhit');void box.offsetWidth;box.classList.add('lvhit')}})};
  const syncRound=r=>{hits.forEach((e,j)=>{if(e.r<=r){hp[e.d]=e.hp;if(j>=hi)hi=j+1}});F.forEach(f=>bar(f.i))};
@@ -241,13 +256,14 @@ function livePlay(root,ev){
  // Inledningen (typ, info, lagen) och tabeller visas direkt; själva striden skrivs fram.
  const instant=el=>el.matches('table,.rs,.rtab,.sum,.hd')||!!el.querySelector('table')||(!el.closest('.rcard')&&!el.matches('.ropen,.fin'));
  const finishAll=()=>{clearInterval(timer);LIVEPLAY=false;if(root.isConnected)chrome();cards.forEach(x=>x.style.display='');units.forEach(x=>x.style.display='');if(texts)texts.forEach(([n,v])=>n.nodeValue=v);
-  const end=ev.find(e=>e.t==='end');if(end)F.forEach(f=>{hp[f.i]=end.hp[f.i];bar(f.i)});const b=$('#lvbadge');if(b){b.textContent='AVGJORD';b.classList.add('done')}const p=$('#lvpause');if(p)p.disabled=true};
+  const end=ev.find(e=>e.t==='end');if(end)F.forEach(f=>{hp[f.i]=end.hp[f.i];bar(f.i);const fg=$('#lvp'+f.i);if(fg)fg.classList.toggle('down',end.hp[f.i]<=0||!!(end.out&&end.out[f.i]))});const b=$('#lvbadge');if(b){b.textContent='AVGJORD';b.classList.add('done')}const p=$('#lvpause');if(p)p.disabled=true};
  const start=()=>{const el=units[u];if(!el)return finishAll();const card=el.parentElement&&el.parentElement.classList.contains('rcard')?el.parentElement:null;if(card)card.style.display='';el.style.display='';
-  if(el.matches('.rd')){const m=/(\d+)/.exec(el.textContent);if(m){round=+m[1];const r=$('#lvround');if(r)r.textContent='Runda '+round}}
+  if(el.matches('.rd')){const m=/(\d+)/.exec(el.textContent);if(m){round=+m[1];const r=$('#lvround');if(r){r.textContent='Runda '+round;r.classList.remove('new');void r.offsetWidth;r.classList.add('new')}}}
   texts=instant(el)?null:prep(el);total=texts?texts.reduce((s,[,v])=>s+v.length,0):0;c=0;wait=0;
   el.scrollIntoView({block:'nearest'})};
  const done1=()=>{const el=units[u];
-  if(el.querySelector('b.dmg')||/class="dmg"/.test(el.innerHTML)){const n=el.querySelectorAll('b.dmg').length||1;for(let k=0;k<n&&hi<hits.length;k++){const e=hits[hi++];hp[e.d]=e.hp;bar(e.d);shake(e.d)}}
+  if(el.querySelector('b.dmg')||/class="dmg"/.test(el.innerHTML)){const n=el.querySelectorAll('b.dmg').length||1;for(let k=0;k<n&&hi<hits.length;k++){const e=hits[hi++];hp[e.d]=e.hp;bar(e.d);shake(e.d);lvAnim(e,F,speed)}}
+  else if(el.closest('.rcard')&&!el.matches('.rd,.rs')){while(ai<acts.length&&acts[ai].r<round)ai++;const e=acts[ai];if(e&&e.r===round&&named(el,e)){ai++;lvAnim(e,F,speed)}}
   if(el.matches('.rs')||el.querySelector('.rs1'))syncRound(round);
   u++;start()};
  const tick=()=>{if(!root.isConnected){LIVEPLAY=false;return clearInterval(timer)}if(paused)return;const el=units[u];if(!el)return finishAll();

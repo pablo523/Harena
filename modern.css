@@ -1,79 +1,173 @@
 /* Modernt utseende för spelet (html.modern). Klassiskt utseende = ingen klass.
-   Bara utseende: inga regler, ingen logik. Mörkt skal (meny, sidopanel, huvud),
-   ljust innehållskort så att alla befintliga sidor och färger förblir läsbara. */
-html.modern{background:#14100c;--link:#93590a;--gold:#8a5a00;--mute:#7a6a52}
-html.modern body{background:#14100c;color:#2a1c0c}
-html.modern body.pop,html.modern:has(body.pop){background:#14100c}
+   Bara utseende: inga regler, ingen logik. Helt mörkt tema med guld som accent. */
+html.modern{--bg:#110d0a;--shell:#17120e;--card:#1d1712;--raise:#251e17;--line:#3a2e22;--line2:#2c231a;--txt:#ece0c6;--mu:#a3917a;--au:#e2ac4a;--au2:#f2c76f;
+ --ink:#ece0c6;--mute:#a3917a;--blue:#8db7ff;--red:#ff7b6b;--link:#e6b456;--gold:#e6b456;--tan:#2a2119;color-scheme:dark}
+html.modern,html.modern body,html.modern body.pop,html.modern:has(body.pop){background:#0d0a08 radial-gradient(ellipse 80% 50% at 50% 0,#2a1d12 0,transparent 70%) no-repeat}
+html.modern body{color:var(--txt)}
 html.modern #game{width:1100px}
 html.modern body.pop #game{width:1100px}
 html.modern #game *{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+html.modern #game ::selection{background:#5a4320}
 
-/* skal */
-html.modern #game .gframe,html.modern #game .gframe.parch{background:#18130e;border:1px solid #2e251c;border-top:0;border-radius:0 0 18px 18px;box-shadow:0 20px 50px rgba(0,0,0,.5);overflow:hidden}
+/* ---------- skal ---------- */
+html.modern #game .gframe,html.modern #game .gframe.parch{background:var(--shell);border:1px solid var(--line2);border-top:0;border-radius:0 0 20px 20px;box-shadow:0 30px 60px rgba(0,0,0,.6);overflow:hidden}
 html.modern body.pop .gframe{border-radius:0}
-html.modern .ghead{height:74px;padding:12px 24px 0;background:linear-gradient(90deg,rgba(20,16,12,.96) 0%,rgba(20,16,12,.7) 45%,rgba(20,16,12,.35) 100%),#2a2016 url(bilder/slumpduell-start.png) center 42%/cover;border-bottom:1px solid #3a2e22;box-shadow:none}
-html.modern .ghead .lg{color:#e6b456;text-shadow:0 2px 6px #000}
-html.modern .ghead .lg small{font-family:Cinzel,Georgia,serif;color:#c9b998;letter-spacing:3px}
-html.modern .ghead .lg b{font-family:Cinzel,Georgia,serif;font-weight:700;letter-spacing:3px}
-html.modern .rumor{height:32px;padding:0 20px;background:#1f1913;border-top:0;border-bottom:1px solid #2e251c;color:#c9b998;font-size:12px}
-html.modern .rumor b{color:#e6b456}
-html.modern .rumor button{color:#c9b998;opacity:.9}
-html.modern .rumor button.hot{color:#e6b456}html.modern .rumor button.hot::after{background:#e6b456}
+html.modern .ghead{height:84px;padding:14px 26px 0;background:linear-gradient(90deg,rgba(17,13,10,.97) 0%,rgba(17,13,10,.75) 40%,rgba(17,13,10,.3) 100%),linear-gradient(0deg,rgba(17,13,10,.9),transparent 60%),#2a2016 url(bilder/slumpduell-start.png) center 38%/cover;border-bottom:1px solid var(--line);box-shadow:none}
+html.modern .ghead .lg{color:var(--au);text-shadow:0 2px 8px #000}
+html.modern .ghead .lg small{font-family:Cinzel,Georgia,serif;color:#c9b998;letter-spacing:4px}
+html.modern .ghead .lg b{font-family:Cinzel,Georgia,serif;font-weight:700;letter-spacing:4px;background:linear-gradient(#f8dc95,#c98a2a);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none}
+html.modern .rumor{height:34px;padding:0 22px;background:#140f0b;border:0;border-bottom:1px solid var(--line2);color:var(--mu);font-size:12px}
+html.modern .rumor::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--au);box-shadow:0 0 8px var(--au);flex:none}
+html.modern .rumor b{color:var(--au)}
+html.modern .rumor button{color:var(--mu);opacity:.9}html.modern .rumor button:hover{color:var(--txt)}
+html.modern .rumor button.hot{color:var(--au)}html.modern .rumor button.hot::after{background:var(--au)}
 
-html.modern .layout{grid-template-columns:190px minmax(0,1fr) 210px;gap:16px;padding:16px}
-html.modern .nav,html.modern .me{background:#1c1610;border:1px solid #2e251c;border-radius:14px;box-shadow:none;padding:10px 8px 14px;color:#efe3c8}
-html.modern .nav h3,html.modern .me h3{font:600 10.5px Inter,sans-serif;letter-spacing:1.6px;text-transform:uppercase;font-variant:normal;color:#8f7f66;text-shadow:none;margin:14px 8px 4px}
-html.modern .nav h3:first-child,html.modern .me h3:first-child{margin-top:4px}
-html.modern .nav li button,html.modern .me li button{padding:5px 10px;border-radius:8px;color:#c9b998;font-size:12px;line-height:17px;font-weight:500}
+html.modern .layout{grid-template-columns:196px minmax(0,1fr) 214px;gap:16px;padding:18px}
+html.modern .nav,html.modern .me{background:var(--card);border:1px solid var(--line2);border-radius:16px;box-shadow:none;padding:10px 8px 14px;color:var(--txt);align-self:start}
+html.modern .nav h3,html.modern .me h3{font:600 10px Inter,sans-serif;letter-spacing:1.8px;text-transform:uppercase;font-variant:normal;color:#7d6d57;text-shadow:none;margin:16px 10px 5px}
+html.modern .nav h3:first-child,html.modern .me h3:first-child{margin-top:6px}
+html.modern .nav li button,html.modern .me li button{padding:6px 10px;border-radius:9px;color:#c4b394;font-size:12.5px;line-height:17px;font-weight:500;transition:background .15s,color .15s}
 html.modern .nav li button::before,html.modern .me li button::before{display:none}
-html.modern .nav li button:hover,html.modern .me li button:hover{background:#2a2119;color:#efe3c8;text-decoration:none}
-html.modern .nav li button[aria-current=true],html.modern .me li button[aria-current=true]{background:#2a2119;color:#efe3c8;font-weight:600;box-shadow:inset 3px 0 0 #d9a441}
-html.modern .nav li.nsub button{padding-left:20px;font-size:11px;color:#a8977a}
+html.modern .nav li button:hover,html.modern .me li button:hover{background:var(--raise);color:var(--txt);text-decoration:none}
+html.modern .nav li button[aria-current=true],html.modern .me li button[aria-current=true]{background:linear-gradient(90deg,#3a2a14,#251e17);color:#fff3d6;font-weight:600;box-shadow:inset 3px 0 0 var(--au)}
+html.modern .nav li.nsub button{padding-left:22px;font-size:11.5px;color:#94836a}
 html.modern .nav li.nsub button::before{display:inline;content:"└";color:#5a4a36}
-html.modern .nav .small,html.modern .me .small{color:#8f7f66}
-html.modern .nbadge{background:#d9a441;color:#1a1208;font-weight:700}
-html.modern .tema{display:block;margin:16px 10px 0;padding-top:10px;border-top:1px solid #2e251c}
-html.modern .tema .lnk{color:#8f7f66;font-weight:500;font-size:11px}html.modern .tema .lnk:hover{color:#e6b456}
+html.modern .nav .small,html.modern .me .small{color:#7d6d57}
+html.modern .nbadge{background:var(--au);color:#1a1208;font-weight:700}
+html.modern .tema{display:block;margin:16px 10px 0;padding-top:10px;border-top:1px solid var(--line2)}
+html.modern .tema .lnk{color:#7d6d57;font-weight:500;font-size:11px}html.modern .tema .lnk:hover{color:var(--au)}
 
-html.modern .me .portrait{border:0;outline:0;border-radius:12px;overflow:hidden;background:#2a2119;margin:4px 0 10px}
-html.modern .me .pet{color:#c9b998}html.modern .me .pet svg{background:#2a2119;border-color:#3a2e22;border-radius:6px}
-html.modern .me dl{gap:2px 8px;color:#efe3c8;font-size:11.5px;line-height:18px;margin:0 4px 8px}
-html.modern .me dt{font-weight:500;color:#8f7f66}html.modern .me dd{text-align:right;font-weight:600}
-html.modern .me dt.nm,html.modern .me dd.nm{text-align:left}
-html.modern .me dd.nm{font:700 15px Cinzel,Georgia,serif;color:#efe3c8;margin-top:-2px}
-html.modern .me .e{color:#ff9a8a}
-html.modern .mebars{display:flex;flex-direction:column;gap:8px;margin:2px 4px 12px}
-html.modern .mebars>div{display:grid;grid-template-columns:1fr auto;font-size:11px;color:#c9b998}
-html.modern .mebars b{font-weight:600;color:#efe3c8}
-html.modern .mebars i{grid-column:1/-1;display:block;height:6px;border-radius:3px;background:#2e251c;margin-top:3px;overflow:hidden}
-html.modern .mebars u{display:block;height:100%;border-radius:3px;text-decoration:none}
-html.modern .mebars u.kp{background:#4f9a5a}html.modern .mebars u.ep{background:#d9a441}
-html.modern .me .lvbox{background:#2a2119;border:1px solid #d9a441;box-shadow:none;border-radius:10px;color:#efe3c8}
-
-/* innehållskortet */
-html.modern .panel{background:#faf6ee;border:0;border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.35);padding:18px 22px 26px;color:#2a1c0c;line-height:1.5}
-html.modern #game .panel h2{font-family:Cinzel,Georgia,serif;font-weight:700;font-size:21px;letter-spacing:.5px;text-transform:none;color:#2a1c0c;margin:0 0 10px}
-html.modern .panel h4{font-weight:700;color:#3a2814}
-html.modern .lnk,html.modern #game a{color:var(--link)}
-html.modern .btn{min-height:26px;padding:3px 12px;border:1px solid #2a2119;border-radius:8px;background:#2a2119;color:#efe3c8;font-weight:600;box-shadow:0 1px 0 rgba(0,0,0,.15)}
-html.modern .btn:hover{background:#3a2d20;border-color:#d9a441}
-html.modern .btn:disabled{opacity:.45}
-html.modern .pm{border-radius:6px;border-color:#b9a882;background:#fff}
-html.modern select,html.modern input[type=text],html.modern input[type=password],html.modern input[type=number],html.modern input[type=search],html.modern textarea{height:24px;border:1px solid #cdbfa6;border-radius:6px;padding:1px 6px;background:#fff}
-html.modern textarea{height:auto}
-html.modern table.t th{border-bottom:1px solid #d9cbb0;color:#5a4a30;font-weight:600}
-html.modern table.t td{border-bottom:1px solid #eee4d2}
-html.modern .warn{border-radius:8px}
-html.modern .sbox,html.modern .fbox,html.modern .cbox,html.modern .hhead,html.modern .cpts,html.modern .linfo,html.modern .nstrip,html.modern .stile,html.modern .srec,html.modern .lvhead{border-radius:10px}
-html.modern .hrow{border-radius:8px;overflow:hidden}
-html.modern .pimg .uimg,html.modern .lart .uimg{border-radius:10px}
-html.modern .lvhead{overflow:hidden}
-html.modern #toast{border-radius:10px;background:#2a2119;color:#efe3c8;border-color:#d9a441}
-html.modern .icard{border-radius:14px}
+html.modern .me .portrait{border:0;outline:0;border-radius:12px;overflow:hidden;background:var(--raise);margin:4px 2px 12px;box-shadow:0 0 0 1px var(--line),0 8px 20px rgba(0,0,0,.4)}
+html.modern .me .pet{color:#c4b394;margin:0 4px 10px}html.modern .me .pet svg{background:var(--raise);border-color:var(--line);border-radius:6px}
+html.modern .me dl{gap:3px 8px;color:var(--txt);font-size:11.5px;line-height:18px;margin:0 6px 8px}
+html.modern .me dt{font-weight:500;color:var(--mu)}html.modern .me dd{text-align:right;font-weight:600}
+html.modern .me dt.nm{display:none}html.modern .me dd.nm{text-align:left;font:700 17px Cinzel,Georgia,serif;color:#fff3d6;margin:-2px 0 4px}
 html.modern .me .mdup{display:none}
-html.modern .tablinks{gap:4px;margin:0 0 14px;padding-bottom:8px;border-bottom:1px solid #e6dac4}
-html.modern .tablinks button{padding:4px 12px;border-radius:999px;font-weight:600;color:#6a5a48}
-html.modern .tablinks button::before{display:none}
-html.modern .tablinks button:hover{background:#efe6d4;color:#2a1c0c;text-decoration:none}
-html.modern .tablinks button[aria-current=true]{background:#2a2119;color:#efe3c8}
+html.modern .me .e{color:var(--red)}
+html.modern .mebars{display:flex;flex-direction:column;gap:9px;margin:4px 6px 12px}
+html.modern .mebars>div{display:grid;grid-template-columns:1fr auto;font-size:11px;color:var(--mu)}
 html.modern .mebars>div[hidden]{display:none}
+html.modern .mebars b{font-weight:600;color:var(--txt)}
+html.modern .mebars i{grid-column:1/-1;display:block;height:7px;border-radius:4px;background:#0f0b08;margin-top:4px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--line2)}
+html.modern .mebars u{display:block;height:100%;border-radius:4px;text-decoration:none}
+html.modern .mebars u.kp{background:linear-gradient(90deg,#3f8a4a,#6fcf7c)}html.modern .mebars u.ep{background:linear-gradient(90deg,#b07a20,var(--au2))}
+html.modern .me .lvbox{background:#2a2010;border:1px solid var(--au);box-shadow:none;border-radius:12px;color:var(--txt)}
+
+/* ---------- innehåll ---------- */
+html.modern .panel{background:var(--card);border:1px solid var(--line2);border-radius:16px;box-shadow:none;padding:20px 24px 28px;color:var(--txt);line-height:1.55;font-size:12px}
+html.modern #game .panel h2{font-family:Cinzel,Georgia,serif;font-weight:700;font-size:23px;letter-spacing:.5px;text-transform:none;color:#fff3d6;margin:0 0 12px}
+html.modern .panel h4,html.modern #main h4.lh,html.modern .lh,html.modern .nh,html.modern .lname,html.modern .chead h3,html.modern .lhead{color:#f3e6c8}
+html.modern .small{color:var(--mu)}
+html.modern .up{color:#6fcf7c}html.modern .down{color:var(--red)}
+html.modern .back{color:var(--txt)}
+html.modern .links .lnk::before{color:var(--mu)}
+html.modern .lnk:hover,html.modern #game a:hover{color:var(--au2)}
+
+html.modern .btn{min-height:27px;padding:3px 13px;border:0;border-radius:9px;background:linear-gradient(#ebb956,#c98f2c);color:#1d1307;font-weight:700;box-shadow:0 1px 0 rgba(255,255,255,.25) inset,0 2px 6px rgba(0,0,0,.35)}
+html.modern .btn:hover{background:linear-gradient(#f6c96a,#d89c36)}
+html.modern .btn:disabled{opacity:.35;filter:grayscale(.6)}
+html.modern .lvtop .btn{background:var(--raise);color:var(--txt);box-shadow:inset 0 0 0 1px var(--line)}
+html.modern .lvtop .btn.on,html.modern .lvtop .btn:hover{background:var(--au);color:#1d1307}
+html.modern .pm,html.modern .q,html.modern .qi{background:var(--raise);color:var(--txt);border:1px solid var(--line);border-radius:6px}
+html.modern .q,html.modern .qi{border-radius:50%}
+html.modern select,html.modern input[type=text],html.modern input[type=password],html.modern input[type=number],html.modern input[type=search],html.modern input[type=email],html.modern textarea{height:27px;border:1px solid var(--line);border-radius:8px;padding:1px 8px;background:#120e0b;color:var(--txt)}
+html.modern textarea{height:auto}
+html.modern select:focus,html.modern input:focus,html.modern textarea:focus{outline:2px solid #7a5a20;outline-offset:0}
+html.modern input[type=checkbox],html.modern input[type=radio]{accent-color:var(--au)}
+
+html.modern table.t th{border-bottom:1px solid var(--line);color:var(--mu);font-weight:600}
+html.modern table.t td{border-bottom:1px solid var(--line2)}
+html.modern tr.sec td{border-bottom-color:var(--line)}
+html.modern tr.pend td,html.modern tr.det td{background:#2a2010!important}
+html.modern [style*="background:#f3e8cc"]{background:#3a2a12!important}
+html.modern .warn,html.modern .warn[style]{background:#2c2010!important;border:1px solid #7a5a20!important;color:#f2cf86!important;border-radius:10px}
+html.modern .warn[style] *{color:inherit!important}
+html.modern [style*="background:#e6dcc2"]{background:#120e0b!important;border-color:var(--line)!important}
+
+/* rutor och kort */
+html.modern .sbox,html.modern .fbox,html.modern .cbox,html.modern .hhead,html.modern .cpts,html.modern .linfo,html.modern .nstrip,html.modern .stile,html.modern .srec,html.modern .lvhead,html.modern .cbio,html.modern .bm,html.modern .merits details,html.modern .hbox{background:var(--raise);border:1px solid var(--line);border-radius:12px;box-shadow:none;color:var(--txt)}
+html.modern .stile b,html.modern .srec b,html.modern .cpts .cleft b,html.modern .fleft .big,html.modern .hstk b{color:var(--au2)}
+html.modern .srec{border-top:3px solid var(--au)}
+html.modern .sh,html.modern .sgh,html.modern .iccols h4{color:var(--au);border-color:var(--line)}
+html.modern .sgrp{border-color:var(--line);border-radius:10px;overflow:hidden}html.modern .sgh{background:var(--raise)}
+html.modern .csteps{border-color:var(--line);color:#6d5d48}html.modern .csteps .on{color:var(--au2)}html.modern .csteps .done{color:var(--mu)}
+html.modern .rinfo{border-color:var(--line)}
+html.modern .lookc{background:#efe6d4;border-radius:10px;color:#2a1c0c}html.modern .lookc.on{border-color:var(--au)}
+html.modern .bm.win{background:#33260f;border-color:var(--au)}html.modern .bt .lost{color:#7d6d57}
+html.modern .tbar,html.modern .cbar,html.modern .nbar,html.modern .wbar{background:#120e0b;border-color:var(--line)}
+html.modern .hrow{background:var(--raise);border-color:var(--line);border-radius:10px;overflow:hidden}
+html.modern .hstamp{background:#1c2a18;color:#8fd88a}html.modern .hrow.l .hstamp{background:#2e1814;color:#ff9a8a}
+html.modern .hcat{color:var(--au)}html.modern .hnums{color:var(--mu)}html.modern .hnums .up{color:#6fcf7c}html.modern .hnums .gold{color:var(--au2)}
+html.modern .hact{border-color:var(--line)}
+html.modern .pill{background:var(--raise);border-color:var(--line);color:var(--txt)}html.modern .pill:hover{border-color:var(--au)}html.modern .pill.on{background:var(--au);border-color:var(--au);color:#1d1307}
+html.modern .tablinks{gap:4px;margin:0 0 16px;padding-bottom:10px;border-bottom:1px solid var(--line2)}
+html.modern .tablinks button{padding:5px 13px;border-radius:999px;font-weight:600;color:var(--mu)}
+html.modern .tablinks button::before{display:none}
+html.modern .tablinks button:hover{background:var(--raise);color:var(--txt);text-decoration:none}
+html.modern .tablinks button[aria-current=true]{background:var(--au);color:#1d1307}
+
+/* flikar (köpmän, klan, lagspel) */
+html.modern .sbar,html.modern .ctabs,html.modern .ltabs{border-bottom:1px solid var(--line)}
+html.modern .stab,html.modern .ctab,html.modern .stab2{background:var(--raise);border-color:var(--line);color:var(--mu)}
+html.modern .stab:hover,html.modern .ctab:hover{background:#2e251c;color:var(--txt)}
+html.modern .stab.on,html.modern .ctab.on,html.modern .stab2.on{background:var(--card);border-color:var(--line);color:var(--au2)}
+html.modern .sbody,html.modern .cbody{background:var(--card);border-color:var(--line);border-radius:0 0 12px 12px}
+html.modern .ltabs2{border-color:var(--line)}
+html.modern .sortbar{color:var(--mu)}html.modern .sortbar .on{color:var(--au2)}
+html.modern .shop2 tr.ggh td{color:var(--au);border-color:var(--line)}
+html.modern .shop2 tr.it td{border-color:var(--line2)}html.modern .shop2 tr.it:hover td{background:#2a2119}
+html.modern .shop2 .ico .sico{background:var(--raise);border-color:var(--line);color:var(--txt)}
+html.modern .shop2 .isub{color:var(--mu)}html.modern .shop2 .iprice{color:var(--au2)}html.modern .shop2 .iprice.e{color:var(--red)}
+html.modern .owned{background:#1c2a18;color:#8fd88a;border-color:#2e4a28}
+html.modern .wthumb{background:#efe6d4;border-radius:7px}
+html.modern .cnews,html.modern .cbuild,html.modern .tpanel{border-color:var(--line)}
+html.modern .cchat{background:#120e0b;border-color:var(--line);border-radius:10px}
+html.modern .cempty{color:var(--mu)}
+html.modern .ctbl th,html.modern .cpt tr.gh td,html.modern .lt th{background:var(--raise)!important;color:var(--au)}
+html.modern .cpt tr.on td{background:#2a2119}html.modern .cq{color:var(--txt)}
+html.modern .npin{background:#120e0b;color:var(--txt);border-color:var(--line)}
+html.modern .ntbl th,html.modern .ntbl td,html.modern .npack td{border-color:var(--line2)}
+
+/* marknaden */
+html.modern .stall,html.modern .stallhd{background:var(--raise);border-color:var(--line);box-shadow:0 6px 16px rgba(0,0,0,.35);border-radius:0 0 12px 12px}
+html.modern .stall:hover{background:#2e251c;box-shadow:0 0 0 1px var(--au),0 8px 20px rgba(0,0,0,.4)}
+html.modern .stall.shut:hover{background:var(--raise)}
+html.modern .tags{color:var(--mu)}
+html.modern .sframe{border:0;border-radius:8px;overflow:hidden}
+html.modern .ledger{background:var(--card);border-color:var(--line);border-radius:12px;overflow:hidden}
+html.modern .lside{background:var(--raise);border-color:var(--line)}html.modern .lside li button{color:var(--txt)}html.modern .lside li button::before{display:none}
+html.modern .lside li button[aria-current=true]{color:var(--au2)}
+html.modern .lhead{border-color:var(--line)}html.modern .subs .on{color:var(--au2)}
+html.modern table.shop{background:none}html.modern table.shop thead th{color:var(--au);border-color:var(--line)}html.modern table.shop tr:nth-child(even) td{background:#211a14}
+html.modern .bubble{color:var(--txt)}
+
+/* föremålskort */
+html.modern #icov{background:rgba(5,3,2,.75)}
+html.modern .icard{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.7);color:var(--txt)}
+html.modern .icx{background:var(--raise);border-color:var(--line);color:var(--txt);border-radius:8px}
+html.modern .ichead{border-color:var(--line)}html.modern .ichead h3{color:#fff3d6}html.modern .ickind{color:var(--au)}html.modern .icdesc{color:var(--mu)}
+html.modern .icpic{border:0;border-radius:12px;background:#efe6d4}
+html.modern .ictab th{color:var(--mu);border-color:var(--line2)}html.modern .ictab td{border-color:var(--line2)}
+html.modern .icreq li{border-color:var(--line2)}html.modern .icbon b{color:#6fcf7c}html.modern .icact{border-color:var(--line)}
+
+/* bilder */
+html.modern .pimg .uimg,html.modern .lart .uimg,html.modern .lart svg{border:0;border-radius:12px}
+html.modern .art .uimg,html.modern .art svg{border-radius:12px}
+html.modern #toast{border-radius:12px;background:#2a2010;color:var(--txt);border-color:var(--au)}
+
+/* ---------- stridsrapport ---------- */
+html.modern .report{font-size:12.5px;line-height:1.6;color:#e2d5b9}
+html.modern .report .p{color:#7fdc8a}html.modern .report .e{color:#ff8a7a}
+html.modern .report .dmg{color:#fff}html.modern .report .arm{color:#8a7a62}
+html.modern .report .finb{color:#ff9a8a}html.modern .report .rs,html.modern .report .sum{color:var(--mu)}html.modern .report .rs1{color:var(--txt)}
+html.modern .report .rcard{border-color:var(--line2)}
+html.modern .report .rcard .rd{text-decoration:none;font:700 11px Inter,sans-serif;letter-spacing:2px;text-transform:uppercase;color:var(--au)}
+html.modern .report .rtab th{background:var(--raise);border-color:var(--line);color:var(--mu)}html.modern .report .rtab td{border-color:var(--line2)}
+html.modern .report .crit{background:linear-gradient(#b8261a,#7a0e06);border-radius:4px;font-family:Inter,sans-serif}
+html.modern .lvhead{padding:0;overflow:hidden;top:8px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+html.modern .lvtop{padding:10px 12px 0;margin-bottom:8px}
+html.modern .lvsides{padding:0 12px 10px}
+html.modern .lvb{background:#0f0b08;border:0;border-radius:4px;overflow:hidden;height:8px}
+html.modern .lvb i.p{background:linear-gradient(90deg,#3f8a4a,#6fcf7c)}html.modern .lvb i.e{background:linear-gradient(90deg,#a8261a,#ff6a5a)}
+html.modern .lvvs{color:var(--mu)}
+html.modern .lvstage{margin:0 0 8px}

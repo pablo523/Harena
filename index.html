@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script>/* Utseende: modernt som standard, klassiskt om spelaren valt det */try{if(localStorage.getItem('harena.tema')!=='klassisk')document.documentElement.classList.add('modern')}catch(e){document.documentElement.classList.add('modern')}</script>
-<link rel="stylesheet" href="modern.css?v=1797349216">
+<link rel="stylesheet" href="modern.css?v=1797350928">
 <style>
 /* VOICE: gammalt svenskt webbspel, tätt och berättande
    IDEA: en sida i en sliten pergamentbok med en vit stridsrapport i mitten
@@ -207,6 +207,40 @@ tr.det td{background:#fffbe9!important}
 .lvsp{flex:1}.lvlive{font:bold 11px Verdana,sans-serif;color:#fff;background:#a8180c;padding:2px 7px;border-radius:3px;animation:lvp 1.2s ease-in-out infinite}.lvlive.done{background:#3a2814;animation:none}
 @keyframes lvp{50%{opacity:.4}}
 #lvround{font:bold 13px Georgia,serif;margin-left:6px}
+/* 2,5D-arena i stridsrapporten */
+.lvstage{position:relative;height:270px;margin:-8px -10px 8px;overflow:hidden;background:#2a2016 url(bilder/slumpduell-start.png) center 28%/cover;perspective:900px}
+.lvstage::before{content:"";position:absolute;inset:0;background:linear-gradient(#0d0a08cc,#0d0a0855 40%,#0d0a0800 60%);pointer-events:none}
+.lvfloor{position:absolute;left:-12%;right:-12%;bottom:-150px;height:340px;border-radius:50%;background:radial-gradient(ellipse at 50% 40%,#e2c592 0,#c7a167 38%,#8a6a3e 70%,#3a2a18 100%);transform:rotateX(58deg);box-shadow:0 0 0 10px #4a3622,0 0 40px 20px #0008;pointer-events:none}
+.lvfloor::after{content:"";position:absolute;inset:22% 28%;border-radius:50%;border:2px dashed #6a4e2e88}
+.lvround{position:absolute;left:0;right:0;top:12px;text-align:center;font:700 22px Cinzel,Georgia,serif;letter-spacing:2px;color:#fff3d6;text-shadow:0 2px 6px #000;z-index:60}
+.lvround.new{animation:lvrn .5s ease-out}@keyframes lvrn{0%{transform:scale(1.6);opacity:0}100%{transform:scale(1);opacity:1}}
+.lvbig{position:absolute;left:0;right:0;top:64px;text-align:center;font:700 34px Cinzel,Georgia,serif;letter-spacing:4px;text-transform:uppercase;color:#fff1b8;text-shadow:0 0 18px #ff9a2a,0 3px 0 #000;opacity:0;z-index:61;pointer-events:none}
+.lvbig.show{animation:lvbg calc(var(--ms,700ms)*2.2) ease-out}@keyframes lvbg{0%{opacity:0;transform:scale(.6)}20%{opacity:1;transform:scale(1.08)}75%{opacity:1;transform:scale(1)}100%{opacity:0}}
+.lvfig{position:absolute;width:128px;margin-left:-64px;transform:scale(var(--sc,1));transform-origin:50% 100%;transition:filter .4s}
+.lvfig .lvcard{position:relative;width:112px;height:140px;margin:0 auto;border-radius:12px;overflow:hidden;background:#efe6d4;border:3px solid #3f8a4a;box-shadow:0 10px 18px #000a;transform:rotateY(calc(var(--dir)*14deg));transition:transform .5s,opacity .5s,filter .5s}
+.lvfig.s1 .lvcard{border-color:#c0392b}
+.lvfig .lvcard img,.lvfig .lvcard svg,.lvfig .lvcard .uimg{width:100%;height:100%;object-fit:cover;display:block}
+.lvfig .lvcard::after{content:"";position:absolute;inset:0;background:#ff2a1a;opacity:0;mix-blend-mode:screen}
+.lvbase{width:120px;height:22px;margin:-8px auto 0;border-radius:50%;background:radial-gradient(#000a,#0000 70%)}
+.lvtag{width:128px;margin:0 0 6px;padding:4px 6px;border-radius:8px;background:#120e0bd9;color:#f3e6c8;font:600 10px/1.2 Verdana,sans-serif;box-shadow:0 2px 6px #0008}
+.lvtag .lvn{gap:4px}.lvtag .lvn b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lvtag .lvn span{white-space:nowrap;opacity:.85}
+.lvtag .lvb{height:6px;margin-top:3px;background:#000;border:0;border-radius:3px;overflow:hidden}
+.lvfx{position:absolute;left:0;right:0;top:80px;height:0;text-align:center;pointer-events:none;z-index:5}
+.lvpop{position:absolute;left:50%;top:0;transform:translateX(-50%);white-space:nowrap;font:800 26px Verdana,sans-serif;text-shadow:0 2px 0 #000,0 0 8px #000;animation:lvup var(--ms,1100ms) ease-out forwards}
+.lvpop.dmg{color:#ffd34d}.lvpop.crit{color:#fff1b8;font-size:36px;text-shadow:0 0 14px #ff7a1a,0 3px 0 #000}.lvpop.miss{color:#e6e0d4;font-size:16px}.lvpop.guard{color:#9fd3ff;font-size:16px}
+@keyframes lvup{0%{opacity:0;transform:translate(-50%,10px) scale(.6)}15%{opacity:1;transform:translate(-50%,-6px) scale(1.15)}70%{opacity:1;transform:translate(-50%,-34px) scale(1)}100%{opacity:0;transform:translate(-50%,-48px)}}
+.lvfig.atk{animation:lvatk var(--ms,700ms) ease-in-out}
+@keyframes lvatk{0%{transform:scale(var(--sc,1))}40%,55%{transform:translate(calc(var(--dir)*130px),-10px) rotate(calc(var(--dir)*7deg)) scale(var(--sc,1))}100%{transform:scale(var(--sc,1))}}
+.lvfig.hurt{animation:lvhurt var(--ms,700ms) ease-out}.lvfig.hurt .lvcard::after{animation:lvred var(--ms,700ms) ease-out}
+@keyframes lvhurt{0%{transform:scale(var(--sc,1))}25%{transform:translateX(calc(var(--dir)*-26px)) rotate(calc(var(--dir)*-5deg)) scale(var(--sc,1))}100%{transform:scale(var(--sc,1))}}
+@keyframes lvred{0%{opacity:0}20%{opacity:.6}100%{opacity:0}}
+.lvfig.dodge{animation:lvdg var(--ms,700ms) ease-out}@keyframes lvdg{0%{transform:scale(var(--sc,1))}35%{transform:translate(calc(var(--dir)*-48px),-26px) scale(var(--sc,1))}100%{transform:scale(var(--sc,1))}}
+.lvfig.guard{animation:lvgd var(--ms,700ms) ease-out}@keyframes lvgd{0%,100%{transform:scale(var(--sc,1))}20%{transform:translateX(calc(var(--dir)*-8px)) scale(var(--sc,1))}40%{transform:translateX(calc(var(--dir)*4px)) scale(var(--sc,1))}}
+.lvfig.guard .lvcard{box-shadow:0 0 0 4px #9fd3ff88,0 10px 18px #000a}
+.lvfig.down .lvcard{transform:rotateX(64deg) translateY(30px);opacity:.6;filter:grayscale(1)}.lvfig.down .lvtag{opacity:.5}
+.lvstage.quake{animation:lvqk calc(var(--ms,700ms)*.7) linear}@keyframes lvqk{0%,100%{transform:none}20%{transform:translate(-6px,3px)}40%{transform:translate(6px,-3px)}60%{transform:translate(-4px,2px)}80%{transform:translate(3px,-1px)}}
+.lvfig.lvhit:not(.hurt):not(.atk):not(.dodge):not(.guard){animation:none}
+@media (prefers-reduced-motion:reduce){.lvfig,.lvpop,.lvstage,.lvbig,.lvround{animation:none!important}}
 .lvsides{display:grid;grid-template-columns:minmax(0,1fr) 40px minmax(0,1fr);gap:8px;align-items:start}.lvvs{text-align:center;font:italic 12px Georgia,serif;color:#6a5a48;padding-top:4px}
 .lvf{margin-bottom:5px}.lvn{display:flex;justify-content:space-between;gap:6px}.lvb{height:9px;background:#e3d8c4;border:1px solid #8a7a5e;margin-top:2px}
 .lvb i{display:block;height:100%;transition:width .4s}.lvb i.p{background:#2d6a2d}.lvb i.e{background:#a8180c}
@@ -360,17 +394,17 @@ table.shop2{width:100%;border-collapse:collapse}
 
 <!-- Supabase-klienten 2.45.4 ligger i repot (oförändrad från npm) i stället för på ett externt CDN. -->
 <script src="vendor/supabase/supabase.js?v=2.45.4"></script>
-<script src="bilder.js?v=1797349216"></script>
-<script src="config.js?v=1797349216"></script>
-<script src="net.js?v=1797349216"></script>
-<script src="data.js?v=1797349216"></script>
-<script src="engine.js?v=1797349216"></script>
-<script src="rules.js?v=1797349216"></script>
-<script src="spel.js?v=1797349216"></script>
-<script src="handling.js?v=1797349216"></script>
-<script src="art.js?v=1797349216"></script>
-<script src="portrait.js?v=1797349216"></script>
-<script src="sanitize.js?v=1797349216"></script>
-<script src="game.js?v=1797349216"></script>
+<script src="bilder.js?v=1797350928"></script>
+<script src="config.js?v=1797350928"></script>
+<script src="net.js?v=1797350928"></script>
+<script src="data.js?v=1797350928"></script>
+<script src="engine.js?v=1797350928"></script>
+<script src="rules.js?v=1797350928"></script>
+<script src="spel.js?v=1797350928"></script>
+<script src="handling.js?v=1797350928"></script>
+<script src="art.js?v=1797350928"></script>
+<script src="portrait.js?v=1797350928"></script>
+<script src="sanitize.js?v=1797350928"></script>
+<script src="game.js?v=1797350928"></script>
 </body>
 </html>
